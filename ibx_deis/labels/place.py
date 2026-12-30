@@ -1,21 +1,23 @@
 """Turn readings into real text: name each one, and fit it to the ink it replaces."""
 
+import itertools
 import json
 import math
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 from pathlib import Path
 from typing import NamedTuple
 
 import cv2
 import numpy as np
-from numpy.typing import NDArray
 from PIL import ImageFont
+from shapely import LineString, Polygon, STRtree, get_coordinates
+from shapely import Point as Dot
 
 from ibx_deis.files import load_json
-from ibx_deis.geometry import Floats, load_affine
+from ibx_deis.geometry import Affine, load_affine
 from ibx_deis.georeference import Osm
-from ibx_deis.labels.names import ByHand, Move, Name, load_corrections, name_of, plain
-from ibx_deis.labels.placed import TEXT, Lettering, Text
+from ibx_deis.labels.names import ByHand, Move, Name, blocks, load_corrections, name_of, plain
+from ibx_deis.labels.placed import TEXT, UNREAD, Lettering, Text
 from ibx_deis.labels.readings import Reading, load_readings
 from ibx_deis.mapdata import Label
 from ibx_deis.raster import Raster, brightest, open_raster
@@ -24,7 +26,10 @@ from ibx_deis.step import Inputs
 
 type Fonts = dict[bool, ImageFont.FreeTypeFont]  # by whether it is bold
 
-NEAR_FEET = 1200
+NEAR = 770  # pixels, about 1,200 feet: how far away a street can be for a full reading of its name
+ASIDE = 45  # pixels: how far off its street a name can be
+TURN = 12  # degrees between a name and its street
+LIKELY = 0.8  # a reading less sure than this may not be lettering at all
 MARGIN = 6  # around a reading's box, in case it cuts off some ink
 INK = 120  # darker than this is lettering
 GROUND = 204  # the gray of the map's background
@@ -33,17 +38,36 @@ UNITS = 1000  # the size fonts are measured at
 # 0.85 to 1.18 suited Tahoma; Open Sans is wider for its height, mostly in the regular weight.
 LEAST_STRETCH = {False: 0.75, True: 0.86}  # by whether it is bold
 MOST_STRETCH = 1.18
+USUAL_STRETCH = {False: 0.89, True: 0.95}
+SMALLEST, LARGEST = 15, 50  # pixels: the sizes of the maps' lettering
 
 
-class Streets(NamedTuple):
-    """Every point of every street, and the street's name."""
+class Streets:
+    """The streets' names, by where they run, in map pixels."""
 
-    points: Floats
-    names: NDArray[np.str_]
+    def __init__(self, ways: Sequence[Way], affine: Affine) -> None:
+        self.names: list[str] = []
+        pieces: list[LineString] = []
+        for way in ways:
+            if way["kind"] == "street" and way["tags"]["name"]:
+                points = affine.to_pixels(way["xy"])
+                pieces += [LineString(ends) for ends in itertools.pairwise(points)]
+                self.names += [plain(way["tags"]["name"])] * (len(points) - 1)
+        self.pieces = STRtree(pieces)
 
-    def near(self, at: Floats, reach: float) -> set[str]:
-        gaps = self.points - at
-        return set(np.unique(self.names[np.hypot(gaps[:, 0], gaps[:, 1]) < reach]).tolist())
+    def near(self, at: Dot, reach: float) -> set[str]:
+        found = self.pieces.query(at, predicate="dwithin", distance=reach)
+        return {self.names[i] for i in found.tolist()}
+
+    def through(self, at: Dot, angle: float) -> set[str]:
+        """The names of the streets that run through a spot in about this direction."""
+        out: set[str] = set()
+        for i in self.pieces.query(at, predicate="dwithin", distance=ASIDE).tolist():
+            (x0, y0), (x1, y1) = get_coordinates(self.pieces.geometries[i]).tolist()
+            turn = math.degrees(math.atan2(y1 - y0, x1 - x0)) - angle
+            if abs((turn + 90) % 180 - 90) < TURN:
+                out.add(self.names[i])
+        return out
 
 
 class Extent(NamedTuple):
@@ -51,14 +75,6 @@ class Extent(NamedTuple):
     top: float
     right: float
     bottom: float
-
-
-def streets_of(ways: Sequence[Way]) -> Streets:
-    named = [way for way in ways if way["kind"] == "street" and way["tags"]["name"]]
-    names = [plain(way["tags"]["name"]) for way in named]
-    counts = [len(way["xy"]) for way in named]
-    points = np.concatenate([np.array(way["xy"]) for way in named])
-    return Streets(points, np.repeat(np.array(names), counts))
 
 
 def ink_extent(raster: Raster, reading: Reading) -> Extent | None:
@@ -94,25 +110,60 @@ def ink_extent(raster: Raster, reading: Reading) -> Extent | None:
 
 def fit(reading: Reading, name: Name, ink: Extent, font: ImageFont.FreeTypeFont) -> Label | None:
     """Size and place the text so that it covers the ink."""
-    left, top, right, bottom = font.getbbox(name.text, anchor="ls")
+    left, top, right, bottom = font.getbbox(name.read, anchor="ls")
     size = (ink.bottom - ink.top) / (bottom - top)
     stretch = (ink.right - ink.left) / ((right - left) * size)
-    if not LEAST_STRETCH[name.bold] < stretch < MOST_STRETCH:
-        return None
-    start = ink.left - left * size * stretch
     base = ink.bottom - bottom * size
-    along = math.radians(reading["angle"])
+    if not LEAST_STRETCH[name.bold] < stretch < MOST_STRETCH:
+        # Something that touches the letters is measured with them. Their length is still right.
+        stretch = USUAL_STRETCH[name.bold]
+        size = (ink.right - ink.left) / ((right - left) * stretch)
+        base = -(top + bottom) / 2 * size
+    if not SMALLEST < size * UNITS < LARGEST:
+        return None
+    # Where the name starts, if the reading is only a part of it.
+    shared = max(blocks(name.read, name.text), key=lambda block: block[2], default=(0, 0, 0))
+    before = font.getlength(name.read[: shared[0]]) - font.getlength(name.text[: shared[1]])
+    start = ink.left + (before - left) * size * stretch
+    turn = math.radians(reading["angle"])
     return {
         "text": name.text,
         "at": (
-            round(reading["x"] + start * math.cos(along) - base * math.sin(along), 1),
-            round(reading["y"] + start * math.sin(along) + base * math.cos(along), 1),
+            round(reading["x"] + start * math.cos(turn) - base * math.sin(turn), 1),
+            round(reading["y"] + start * math.sin(turn) + base * math.cos(turn), 1),
         ),
         "angle": round(reading["angle"], 1),
         "size": round(size * UNITS, 1),
         "length": round(font.getlength(name.text) * size * stretch, 1),
         "bold": name.bold,
     }
+
+
+def area_of(label: Label) -> Polygon:
+    """The box around a label's letters."""
+    turn = math.radians(label["angle"])
+    ahead = np.array([math.cos(turn), math.sin(turn)])
+    up = np.array([ahead[1], -ahead[0]]) * label["size"] * 0.7
+    start = np.array(label["at"])
+    end = start + ahead * label["length"]
+    return Polygon([start, end, end + up, start + up])
+
+
+def without_repeats(found: Sequence[tuple[Text, float]]) -> list[Text]:
+    """The labels without those over another one of the same street. Each has how sure it is.
+
+    A name can be read in two pieces, or twice where two sheets meet.
+    """
+    kept: list[tuple[Text, Polygon]] = []
+    for text, _ in sorted(found, key=lambda each: -each[1]):
+        area = area_of(text["label"])
+        repeats = any(
+            other["label"]["text"] == text["label"]["text"] and area.intersects(around)
+            for other, around in kept
+        )
+        if not repeats:
+            kept.append((text, area))
+    return [text for text, _ in kept]
 
 
 def lettering(reading: Reading) -> Lettering:
@@ -154,24 +205,30 @@ def run(inputs: Inputs, out: Path) -> None:
     corrections = load_corrections(inputs["corrections"])
     raster = open_raster(inputs["map"])
     affine = load_affine(inputs["georeference"])
-    streets = streets_of(load_json(inputs["osm"] / "osm-rail.json", Osm)["ways"])
+    streets = Streets(load_json(inputs["osm"] / "osm-rail.json", Osm)["ways"], affine)
     fonts: Fonts = {
         bold: ImageFont.truetype(inputs[kind] / corrections["font"][kind]["name"], UNITS)
         for bold, kind in ((False, "regular"), (True, "bold"))
     }
 
-    def placed() -> Iterator[Text]:
-        for reading in load_readings(inputs["readings"]):
-            at = affine.to_feet([(reading["x"], reading["y"])])[0]
-            near = streets.near(at, NEAR_FEET + reading["width"])
-            name = name_of(reading, near, corrections)
-            ink = ink_extent(raster, reading) if name else None
-            label = fit(reading, name, ink, fonts[name.bold]) if name and ink else None
-            label = label or by_hand(reading, corrections["by_hand"])
-            if label:
-                yield {"label": label, "lettering": lettering(reading)}
-
-    found = list(placed())
-    embolden([text["label"] for text in found])
-    found = [moved(text, corrections["move"]) for text in found]
-    (out / TEXT).write_text(json.dumps(found, indent=0))
+    found: list[tuple[Text, float]] = []
+    unread: list[Lettering] = []
+    for reading in load_readings(inputs["readings"]):
+        at = Dot(reading["x"], reading["y"])
+        near = streets.near(at, NEAR + reading["width"])
+        here = streets.through(at, reading["angle"])
+        name = name_of(reading, near, here, corrections)
+        ink = ink_extent(raster, reading) if name else None
+        label = fit(reading, name, ink, fonts[name.bold]) if name and ink else None
+        label = label or by_hand(reading, corrections["by_hand"])
+        if label:
+            text: Text = {"label": label, "lettering": lettering(reading)}
+            found.append((text, reading["score"] * len(name.read if name else label["text"])))
+        elif reading["score"] > LIKELY and len(reading["text"].strip()) > 1:
+            unread.append(lettering(reading))
+    texts = without_repeats(found)
+    embolden([text["label"] for text in texts])
+    texts = [moved(text, corrections["move"]) for text in texts]
+    print(f"  {len(texts)} names, {len(found) - len(texts)} repeats, {len(unread)} not read")
+    (out / TEXT).write_text(json.dumps(texts, indent=0))
+    (out / UNREAD).write_text(json.dumps(unread))

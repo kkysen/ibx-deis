@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 
 from ibx_deis.labels.merge import merge
-from ibx_deis.labels.names import load_corrections, name_of, settle, tidy
-from ibx_deis.labels.place import embolden, moved
+from ibx_deis.labels.names import along, load_corrections, name_of, tidy
+from ibx_deis.labels.place import embolden, moved, without_repeats
 from ibx_deis.labels.placed import Text
 from ibx_deis.labels.readings import Reading
 from ibx_deis.mapdata import Label
@@ -40,18 +40,34 @@ def test_tidy(text: str, expected: str) -> None:
     assert tidy(text) == expected
 
 
-def test_settle() -> None:
-    assert settle("Van Sinderen Averue", STREETS) == "Van Sinderen Avenue"
-    assert settle("Sinderen Avenue", STREETS) == "Sinderen Avenue"  # cut off by a sheet's edge
-    assert settle("74 Street", STREETS) is None  # a wrong number is another street
-    assert settle("Nowhere Lane", STREETS) is None
+def test_a_partial_reading_is_the_street_that_runs_through_it() -> None:
+    assert along("Jcker Avenue", {"Knickerbocker Avenue", "Troutman Street"}) == (
+        "Knickerbocker Avenue"
+    )
+    assert along("Ireland Street Ireland Street", {"Ireland Street"}) == "Ireland Street"
+    assert along("Avenue", {"4 Avenue", "5 Avenue"}) is None  # it could be either
+    assert along("School", {"East 89 Street"}) is None
+    assert along("73", {"73 Street"}) is None  # it could be a route or a house
 
 
-def test_only_checked_misreadings_are_corrected() -> None:
-    known = name_of(reading("Van Sinderen Averue"), STREETS, CORRECTIONS)
-    assert known == ("Van Sinderen Avenue", False)
-    assert name_of(reading("Van Sindern Avenue"), STREETS, CORRECTIONS) is None
-    assert name_of(reading("Utice Ave"), STREETS, CORRECTIONS) == ("Utica Ave", True)
+def test_name_of() -> None:
+    def name(text: str, here: set[str], score: float = 0.9) -> tuple[str, bool] | None:
+        found = name_of(reading(text, score=score), STREETS, here, CORRECTIONS)
+        return (found.text, found.bold) if found else None
+
+    assert name("Van Sindern Avenue", {"Van Sinderen Avenue"}) == ("Van Sinderen Avenue", False)
+    assert name("Van Sindern Avenue", set()) is None
+    assert name("Utice Ave", set()) == ("Utica Ave", True)
+    assert name("Henry Avenue", set(), 0.99) == ("Henry Avenue", False)
+    assert name("Henry Avenue", set(), 0.8) is None
+
+
+def test_a_name_read_twice_is_drawn_once() -> None:
+    def text(name: str, x: float) -> Text:
+        return {"label": {**label(name, 0), "at": (x, 0)}, "lettering": (x, 0, 90, 30, 0)}
+
+    whole, part, far = text("Broadway", 0), text("Broadway", 30), text("Broadway", 400)
+    assert without_repeats([(part, 4), (whole, 8), (far, 8)]) == [whole, far]
 
 
 def test_merge_keeps_the_longest() -> None:
@@ -69,7 +85,7 @@ def test_embolden_the_middle_of_a_station_name() -> None:
 
 
 def test_move_applies_only_at_its_place() -> None:
-    [move] = CORRECTIONS["move"]
+    move, *_ = CORRECTIONS["move"]
     x, y = move["read_at"]
     here: Text = {"label": label("Ave Station", 0), "lettering": (x, y, 200, 38, 0.9)}
     there: Text = {"label": label("Ave Station", 0), "lettering": (x + 900, y, 200, 38, 0.9)}

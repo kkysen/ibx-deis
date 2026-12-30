@@ -29,27 +29,6 @@ bold = [
     "in a tunnel in this segment",
 ]
 
-# Misread letters whose street is the one nearby with almost the same name.
-# Any other near match is the map's own spelling, or a name that a sheet's edge cuts off.
-misread = [
-    "38 Averue",
-    "73 street",
-    "74 Avenye",
-    "Bristok Street",
-    "Broadwav",
-    "Cabot Read",
-    "Dqrset Street",
-    "Hillel Placce",
-    "Iinden Street",
-    "Kenilworth/Place",
-    "KenilworthPlace",
-    "Parkville Avenu",
-    "Pilling S'treet",
-    "Schenectady Avenu",
-    "Van Sinderen Averue",
-    "street",
-]
-
 # Names the map spells differently from OpenStreetMap, kept as printed.
 as_written = [
     "Beverly Road",
@@ -62,7 +41,6 @@ as_written = [
 
 # Misreadings of station names, and of streets that are too far off to match by themselves.
 [read_as]
-"BristoKStreet" = "Bristol Street"
 "Utice Ave" = "Utica Ave"
 "EliotAve" = "Eliot Ave"
 "Brogklyn Army" = "Brooklyn Army"

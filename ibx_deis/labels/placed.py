@@ -9,6 +9,7 @@ from ibx_deis.mapdata import Label
 type Lettering = tuple[float, float, float, float, float]  # middle, width, height, and angle
 
 TEXT = "map-text.json"
+UNREAD = "unread.json"  # the lettering that got no name, as a list of `Lettering`
 
 
 class Text(TypedDict):
@@ -18,3 +19,7 @@ class Text(TypedDict):
 
 def load_texts(folder: Path) -> list[Text]:
     return load_json(folder / TEXT, list[Text])
+
+
+def load_unread(folder: Path) -> list[Lettering]:
+    return load_json(folder / UNREAD, list[Lettering])
