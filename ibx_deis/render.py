@@ -1,6 +1,7 @@
 """The map's SVG, drawn as one PNG.
 
-All the pixels wouldn't fit in memory, so it's drawn and written a strip at a time.
+All the pixels wouldn't fit in memory, so it's drawn in strips, several at once,
+each of which is compressed where it's drawn.
 """
 
 import io
@@ -8,8 +9,11 @@ import json
 import re
 import struct
 import zlib
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
+from functools import partial
+from multiprocessing import get_context
 from pathlib import Path
 from typing import TypedDict
 
@@ -25,6 +29,8 @@ NAMED = re.compile(r'"(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})"')
 STRIP = 1000  # rows drawn at once
 BLOCK = 256  # rows looked up at once
 COLORS = 256
+WORKERS = 4
+ADLER = 65521
 
 
 class Settings(TypedDict):
@@ -90,32 +96,65 @@ def chunk(kind: bytes, data: bytes) -> bytes:
     return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
 
-def write_png(path: Path, size: tuple[int, int], palette: Bytes, strips: Iterable[Bytes]) -> None:
-    """Write strips of RGB rows as one PNG with a palette, holding only one strip at a time."""
+@dataclass(frozen=True)
+class Packed:
+    """Some rows of a PNG, compressed so that they can follow or be followed by others."""
+
+    data: bytes
+    checksum: int  # of the rows before they were compressed
+    length: int  # in bytes, before they were compressed
+
+
+def pack(rows: Bytes, table: Bytes) -> Packed:
+    """RGB rows as palette entries, compressed."""
+    squeeze = zlib.compressobj(9, zlib.DEFLATED, -15, 9)
+    data: list[bytes] = []
+    checksum, length = 1, 0
+    for top in range(0, len(rows), BLOCK):
+        red, green, blue = np.moveaxis(rows[top : top + BLOCK].astype(np.int32) >> 2, 2, 0)
+        # Each row starts with a zero, which says that it isn't filtered.
+        entries = np.zeros((len(red), rows.shape[1] + 1), np.uint8)
+        entries[:, 1:] = table[(red << 12) | (green << 6) | blue]
+        plain = entries.tobytes()
+        data.append(squeeze.compress(plain))
+        checksum = zlib.adler32(plain, checksum)
+        length += len(plain)
+    # Ends on a whole byte without ending the stream, so that the next strip can follow.
+    data.append(squeeze.flush(zlib.Z_FULL_FLUSH))
+    return Packed(b"".join(data), checksum, length)
+
+
+def joined_checksum(first: int, second: int, length: int) -> int:
+    """The Adler-32 checksum of two runs of bytes together, from each one's own.
+
+    `length` is how many bytes the second has.
+    """
+    low = ((first & 0xFFFF) + (second & 0xFFFF) - 1) % ADLER
+    high = ((first >> 16) + (second >> 16) + length * ((first & 0xFFFF) - 1)) % ADLER
+    return high << 16 | low
+
+
+def write_png(path: Path, size: tuple[int, int], palette: Bytes, strips: Iterable[Packed]) -> None:
+    """Write packed strips, in order, as one PNG with a palette."""
     width, height = size
-    table = nearest_in(palette)
-    squeeze = zlib.compressobj(9, zlib.DEFLATED, 15, 9)
-    written = 0
+    checksum, length = 1, 0
     with path.open("wb") as out:
         header = struct.pack(">IIBBBBB", width, height, 8, 3, 0, 0, 0)
         out.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"PLTE", palette.tobytes()))
+        out.write(chunk(b"IDAT", b"\x78\xda"))  # the start of a zlib stream
         for strip in strips:
-            for top in range(0, len(strip), BLOCK):
-                red, green, blue = np.moveaxis(strip[top : top + BLOCK].astype(np.int32) >> 2, 2, 0)
-                # Each row starts with a zero, which says that it isn't filtered.
-                rows = np.zeros((len(red), width + 1), np.uint8)
-                rows[:, 1:] = table[(red << 12) | (green << 6) | blue]
-                if data := squeeze.compress(rows.tobytes()):
-                    out.write(chunk(b"IDAT", data))
-                written += len(rows)
-        out.write(chunk(b"IDAT", squeeze.flush()) + chunk(b"IEND", b""))
-    if written != height:
-        raise ValueError(f"{written} rows written, not {height}")
+            out.write(chunk(b"IDAT", strip.data))
+            checksum = joined_checksum(checksum, strip.checksum, strip.length)
+            length += strip.length
+        # An empty last block, and then the checksum of everything.
+        end = zlib.compressobj(9, zlib.DEFLATED, -15).flush() + struct.pack(">I", checksum)
+        out.write(chunk(b"IDAT", end) + chunk(b"IEND", b""))
+    if length != height * (width + 1):
+        raise ValueError(f"{length} bytes written, not {height} rows of {width + 1}")
 
 
-def strips_of(drawing: Drawing, height: int, scale: float) -> Iterator[Bytes]:
-    for top in range(0, height, STRIP):
-        yield drawing.strip(top, min(STRIP, height - top), scale)
+def packed_strip(drawing: Drawing, height: int, scale: float, table: Bytes, top: int) -> Packed:
+    return pack(drawing.strip(top, min(STRIP, height - top), scale), table)
 
 
 def draw(drawing: Drawing, out: Path, scale: float) -> None:
@@ -123,7 +162,9 @@ def draw(drawing: Drawing, out: Path, scale: float) -> None:
     # A small drawing of the whole map has all of its colors.
     palette = palette_of(drawing.svg, drawing.strip(0, round(drawing.height / 10), 1 / 10))
     size = (round(drawing.width * scale), height)
-    write_png(out, size, palette, strips_of(drawing, height, scale))
+    one = partial(packed_strip, drawing, height, scale, nearest_in(palette))
+    with ProcessPoolExecutor(WORKERS, mp_context=get_context("spawn")) as pool:
+        write_png(out, size, palette, pool.map(one, range(0, height, STRIP)))
 
 
 def run(inputs: Inputs, out: Path) -> None:

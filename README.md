@@ -90,7 +90,7 @@ The build makes these:
 
 - `out/map.json`, the map's data.
 - `out/ibx-map.svg`, the map.
-- `out/ibx-map.png`, the map as an image at half size (14,368 × 15,000 pixels).
+- `out/ibx-map.png`, the map as an image (28,736 × 30,000 pixels).
 - `site/dist/`, the website.
 
 The first build downloads about 700 MB, mostly OpenStreetMap's New York extract and the MTA's PDFs.

@@ -17,7 +17,7 @@ from ibx_deis.sheets.steps import joined_map, registration
 from ibx_deis.sources.steps import sources
 from ibx_deis.trace.steps import sheet_map
 
-PNG_SCALE = 0.5  # half size, as most programs can't open an image of the full size
+PNG_SCALE = 1  # pixels per unit of the SVG
 BIGGEST_KEPT = 200_000_000  # bytes: an output bigger than this isn't worth keeping in CI's cache
 
 
