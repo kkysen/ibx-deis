@@ -17,7 +17,7 @@ type ShapeLayer = Literal[
     "park-dots", "vibration-impacts", "noise-impacts", "study-area", "other-lines",
     "freight-tracks", "freight-tracks-under", "ibx-tracks", "ibx-tracks-under",
     "platform-dots", "ventilation",
-    "substations", "no-impact", "moderate", "severe", "indoor", "ibx-stations",
+    "substations", "no-impact", "moderate", "severe", "indoor",
     # From the DEIS's tables and drawings.
     "property-full", "property-partial", "property-easement", "property-air",
     "tunnel-works", "tunnel-buildings", "tunnel-tracks", "study-tracks", "study-freight",

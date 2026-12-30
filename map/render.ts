@@ -305,7 +305,7 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
     "existing-elevators": marks("existing-elevators").map((mark) => square(mark, 7)),
     "existing-subway-names": names("subway"),
     "existing-lirr-names": names("lirr"),
-    "ibx-station-names": names("ibx"),
+    "ibx-stations": names("ibx"),
     "speed-limit": marks("speed-limit").map(({ label: words = "", at }) =>
       label(text(words, at, { "text-anchor": "start", ...HALO }), [
         at[0],

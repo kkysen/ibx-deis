@@ -488,6 +488,7 @@ def run(inputs: Inputs, out: Path) -> None:
     boxes = squares(black)
     letterings = load_unread(inputs["text"])
     unread = [Polygon(corners_of(each)) for each in letterings]
+    # The stations' markers aren't drawn, since the platforms and names show where they are.
     stations = triangles(shapes["ibx-stations"], outlines[: -len(shapes["ibx-tracks"])])
     outlined = [
         polygon_of(shape["d"]).boundary
@@ -549,7 +550,6 @@ def run(inputs: Inputs, out: Path) -> None:
         "platform-dots": [{"d": each.dots()} for each in platforms],
         "ventilation": frames(shapes["ventilation"]),
         "substations": rectangles(shapes["substations"]),
-        "ibx-stations": stations,
         "moderate": whole_dots(shapes["moderate"], marks.get("moderate", [])),
         "severe": whole_dots(shapes["severe"], marks.get("severe", [])),
         "indoor": diamonds(shapes["indoor"]),

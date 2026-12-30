@@ -32,7 +32,6 @@ export const SHAPE_LAYERS = [
   "moderate",
   "severe",
   "indoor",
-  "ibx-stations",
   "property-full",
   "property-partial",
   "property-easement",

@@ -418,14 +418,6 @@ const TABLE = [
     legend: deis(0, 2, "Indoor Impact"),
   },
   {
-    id: "ibx-stations",
-    name: "ibx-stations",
-    group: "line",
-    style: { ...solid("#ffbebe"), ...EDGED },
-    symbol: '<path d="M0-130 140 110h-280z" fill="#ffbebe" stroke="#000" stroke-width="20"/>',
-    legend: deis(1, 3, "IBX Station"),
-  },
-  {
     id: "labels",
     name: "labels",
     group: "base",
@@ -473,12 +465,15 @@ const TABLE = [
     with: "existing-lirr",
   },
   {
-    id: "ibx-station-names",
-    name: "ibx-station-names",
+    id: "ibx-stations",
+    name: "IBX station names",
     group: "line",
     style: { fill: "#111", ...NAMES },
     parts: [],
-    with: "ibx-stations",
+    symbol:
+      `<circle r="130" fill="${IBX_PINK}"/>` +
+      '<path d="M-52-65 52 65M52-65-52 65" stroke="#fff" stroke-width="38"/>',
+    legend: deis(1, 3, "IBX Station"),
   },
   {
     id: "tunnel-works",

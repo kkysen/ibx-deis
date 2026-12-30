@@ -237,7 +237,7 @@ describe("IBX station names", () => {
     expect(drawing).not.toContain(">Wilson Ave<");
     expect(drawing).toContain(">Wilson Avenue<");
     expect(drawing).toContain(">Wilson Av<");
-    expect(drawing).toMatch(/id="ibx-station-names"[\s\S]*fill="#f04e98"[\s\S]*>X</);
+    expect(drawing).toMatch(/id="ibx-stations"[\s\S]*fill="#f04e98"[\s\S]*>X</);
   });
 
   test("are placed before the other names, without overlapping them", () => {

@@ -126,8 +126,6 @@ def test_black_shapes() -> None:
     out = sorted_from(black)
     layers = ("freight-tracks", "study-area", "no-impact", "ibx-stations-edge")
     assert [out.paths(layer) for layer in layers] == [[data] for data in black["black"]]
-    [marker] = out.shapes["ibx-stations-edge"]
-    assert marker.get("title") == "Queens Blvd (optional station): IBX station"
     dropped = sorted_from(black, [(1990, 2990, 2050, 3010)])
     assert dropped.paths("study-area") == []
 

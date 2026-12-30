@@ -15,7 +15,7 @@ from ibx_deis.geometry import Floats, TracedLayer, rings
 from ibx_deis.mapdata import Mark, MarkLayer, Shape
 from ibx_deis.sheets.catalog import Box
 from ibx_deis.trace.forms import Form, form, outer_edge
-from ibx_deis.trace.stations import Proposed, titled
+from ibx_deis.trace.stations import Proposed
 from ibx_deis.trace.traced import Group, Traced
 
 EDGES: dict[TracedLayer, TracedLayer] = {
@@ -161,7 +161,7 @@ def sort(
         for data in found.get(group, []):
             out.add(layer, {"d": data})
     for data in found.get("pink", []):
-        out.add("ibx-stations", titled(data, form(data), stations))
+        out.add("ibx-stations", {"d": data})
 
     for data in [*found.get("purple", []), *found.get("blue", [])]:
         big = form(data).edge.area > 1200
@@ -199,7 +199,5 @@ def sort(
         shape = form(data)
         if shape.long < 90 and any(within(shape, b) for b in leftover):
             continue
-        layer = kind_of_black(shape, around)
-        is_station = layer == "ibx-stations-edge"
-        out.add(layer, titled(data, shape, stations) if is_station else {"d": data})
+        out.add(kind_of_black(shape, around), {"d": data})
     return out

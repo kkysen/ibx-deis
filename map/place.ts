@@ -141,7 +141,7 @@ export function placeStops(map: MapData, reserved: readonly Box[], measure: Meas
   const taken = [
     ...reserved,
     ...marked,
-    ...(map.shapes["ibx-stations"] ?? []).map(({ d }) => pathBox(d)),
+    ...(map.shapes.platforms ?? []).map(({ d }) => pathBox(d)),
   ];
   for (const {
     bold,

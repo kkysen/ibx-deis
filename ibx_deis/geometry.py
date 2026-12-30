@@ -34,7 +34,8 @@ class Layers(TypedDict):
 
 # The black outlines of symbols, traced by themselves. The map draws each as its symbol's own edge.
 type EdgeLayer = Literal[
-    "substations-edge", "moderate-edge", "severe-edge", "indoor-edge", "ibx-stations-edge"
+    "substations-edge", "moderate-edge", "severe-edge", "indoor-edge",
+    "ibx-stations", "ibx-stations-edge",
 ]  # fmt: skip
 type TracedLayer = ShapeLayer | EdgeLayer
 
