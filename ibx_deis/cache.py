@@ -5,6 +5,8 @@ its settings, its code and the code in this package it imports,
 the versions of the packages that code uses, and the contents of its inputs.
 Since inputs count by content, a step that reruns but makes the same files
 doesn't cause the steps after it to rerun.
+
+Steps that don't need each other run at once, each in a process of its own.
 """
 
 import ast
@@ -15,15 +17,22 @@ import shutil
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from functools import cache
 from importlib.metadata import packages_distributions, version
 from importlib.util import find_spec
+from multiprocessing import get_context
 from pathlib import Path
-from types import FunctionType
+from threading import RLock
+from types import FunctionType, TracebackType
+from typing import Self
+
+import cv2
 
 KEY_LENGTH = 24
+MEMORY = 2 * 1024**3  # bytes: enough for any one step
 
 type Setting = str | int | float | bool | None | Sequence[Setting] | Mapping[str, Setting]
 type Inputs = Mapping[str, Path]
@@ -121,9 +130,23 @@ def code_of(module: str) -> dict[str, str]:
     return own | versions
 
 
+def workers() -> int:
+    """How many steps this machine has the cores and the memory to run at once."""
+    memory = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    return max(1, min(len(os.sched_getaffinity(0)), memory // MEMORY))
+
+
+def use_one_thread() -> None:
+    """Keep OpenCV from using every core in every step."""
+    cv2.setNumThreads(1)
+
+
 @dataclass
 class Build:
-    """Runs steps, each at most once, keeping their outputs in `root`.
+    """Runs steps, each at most once, keeping their outputs in `root`: `with Build(root) as run`.
+
+    A thread waits on each step, which holds the step's lock, and the step itself runs in a process.
+    A thread only takes the locks of its step's inputs, so threads can't wait in a circle.
 
     An output's hash is kept beside it as `<key>.sha256`, and that's all the steps after it need
     to know whether they're up to date. So a big output can be deleted while its hash stays,
@@ -134,19 +157,41 @@ class Build:
     log: Callable[[str], None] = print
     outs: dict[Step, Path] = field(default_factory=dict)
     ran: list[str] = field(default_factory=list)
+    locks: dict[Step, RLock] = field(default_factory=dict)
+    pool: ProcessPoolExecutor = field(
+        default_factory=lambda: ProcessPoolExecutor(
+            workers(), mp_context=get_context("spawn"), initializer=use_one_thread
+        )
+    )
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(
+        self,
+        kind: type[BaseException] | None,
+        error: BaseException | None,
+        trace: TracebackType | None,
+    ) -> None:
+        self.pool.shutdown(cancel_futures=True)
+
+    def lock(self, step: Step) -> RLock:
+        return self.locks.setdefault(step, RLock())
 
     def __call__(self, step: Step) -> Path:
         """The folder of a step's output, made now if it isn't in the cache."""
-        out = self.out(step)
-        if not (out.exists() and hash_file(out).exists()):
-            self.make(step, out)
-        return out
+        with self.lock(step):
+            out = self.out(step)
+            if not (out.exists() and hash_file(out).exists()):
+                self.make(step, out)
+            return out
 
     def out(self, step: Step) -> Path:
         """Where a step's output is, or would be."""
-        if step not in self.outs:
-            self.outs[step] = self.root / step.name / self.key(step)
-        return self.outs[step]
+        with self.lock(step):
+            if step not in self.outs:
+                self.outs[step] = self.root / step.name / self.key(step)
+            return self.outs[step]
 
     def key(self, step: Step) -> str:
         run = function_of(step)
@@ -156,43 +201,44 @@ class Build:
             "code": code_of(run.__module__),
             "python": sys.version_info[:2],
             "settings": step.settings,
-            "inputs": {
-                name: self.digest(source) if isinstance(source, Step) else digest(source)
-                for name, source in step.inputs.items()
-            },
+            "inputs": at_once(self.digest_of, step.inputs),
         }
         return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()[:KEY_LENGTH]
 
-    def digest(self, step: Step) -> str:
-        """The hash of a step's output, which is made only if it never has been."""
-        kept = hash_file(self.out(step))
-        if not kept.exists():
-            self(step)
-        return kept.read_text()
+    def digest_of(self, source: Step | Path) -> str:
+        """The hash of an input. A step's output is made only if it never has been."""
+        if not isinstance(source, Step):
+            return digest(source)
+        with self.lock(source):
+            kept = hash_file(self.out(source))
+            if not kept.exists():
+                self(source)
+            return kept.read_text()
+
+    def path_of(self, source: Step | Path) -> Path:
+        return self(source) if isinstance(source, Step) else source.resolve()
 
     def make(self, step: Step, out: Path) -> None:
-        paths = {
-            name: self(source) if isinstance(source, Step) else source.resolve()
-            for name, source in step.inputs.items()
-        }
+        paths = at_once(self.path_of, step.inputs)
         home = out.parent
         home.mkdir(parents=True, exist_ok=True)
         shutil.rmtree(out, ignore_errors=True)
-        started = time.perf_counter()
         # Made elsewhere and then renamed, so that a failed step leaves nothing behind.
         with tempfile.TemporaryDirectory(dir=home, prefix=".making-") as scratch:
             made = Path(scratch) / "out"
             made.mkdir()
             settings = Path(scratch) / "settings.json"
             settings.write_text(json.dumps(step.settings))
-            step.run({**paths, "settings": settings}, made)
+            seconds = self.pool.submit(
+                timed, step.run, {**paths, "settings": settings}, made
+            ).result()
             made.rename(out)
         # Written last, so an output without a hash is left over from a stopped build.
         partial = out.with_name(f"{out.name}.{os.getpid()}.partial")
         partial.write_text(digest(out))
         partial.rename(hash_file(out))
         self.ran.append(step.name)
-        self.log(f"{step.name}: {time.perf_counter() - started:.1f} s")
+        self.log(f"{step.name}: {seconds:.1f} s")
 
     def prune(self, biggest: int | None = None) -> None:
         """Delete every output this build didn't use, and those of more than `biggest` bytes.
@@ -209,6 +255,24 @@ class Build:
                 shutil.rmtree(out, ignore_errors=True)
             elif biggest is not None and size_of(out) > biggest:
                 shutil.rmtree(out)
+
+
+def at_once[T](
+    find: Callable[["Step | Path"], T], inputs: Mapping[str, "Step | Path"]
+) -> dict[str, T]:
+    """Something about each input, found at the same time."""
+    if not inputs:
+        return {}
+    with ThreadPoolExecutor(len(inputs)) as threads:
+        found: Iterable[T] = threads.map(find, inputs.values())
+        return dict(zip(inputs, found, strict=True))
+
+
+def timed(run: Run, inputs: Inputs, out: Path) -> float:
+    """Run a step, and return how many seconds it took."""
+    started = time.perf_counter()
+    run(inputs, out)
+    return time.perf_counter() - started
 
 
 def hash_file(out: Path) -> Path:

@@ -20,7 +20,6 @@ TILE = 1100
 STEP = 750
 EDGE = 6  # lettering this near a tile's edge may be cut off; the next tile has all of it
 LETTER_HEIGHT = 48  # what the reader was trained on
-THREADS = 4
 
 
 class Settings(TypedDict):
@@ -31,7 +30,7 @@ class Reader:
     """The two halves of RapidOCR that are needed, which its own types leave out."""
 
     def __init__(self) -> None:
-        self.engine = RapidOCR(intra_op_num_threads=THREADS)
+        self.engine = RapidOCR(intra_op_num_threads=1)
 
     def find(self, tile: Bytes) -> list[NDArray[np.float32]]:
         """The four corners of each piece of lettering."""

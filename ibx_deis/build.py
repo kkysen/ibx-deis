@@ -57,18 +57,14 @@ def outputs(root: Path) -> Outputs:
 def build(root: Path, *, prune: bool) -> list[Path]:
     """Make the map and the page, and return the files to look at."""
     steps = outputs(root)
-    # Flushed, so that a log shows each step when it finishes.
-    run = Build(root / ".cache" / "steps", partial(print, flush=True))
     out = root / "out"
     out.mkdir(exist_ok=True)
-    made: list[Path] = []
-    for step, name in (
-        (steps.map, "map.json"),
-        (steps.svg, "ibx-map.svg"),
-        (steps.png, "ibx-map.png"),
-    ):
-        made.append(out / name)
-        shutil.copyfile(run(step) / name, made[-1])
+    files = {"map.json": steps.map, "ibx-map.svg": steps.svg, "ibx-map.png": steps.png}
+    # Flushed, so that a log shows each step when it finishes.
+    with Build(root / ".cache" / "steps", partial(print, flush=True)) as run:
+        for name, step in files.items():
+            shutil.copyfile(run(step) / name, out / name)
+    made = [out / name for name in files]
     subprocess.run(["bun", "install", "--frozen-lockfile"], cwd=root, check=True)
     subprocess.run(["bun", "site/build.ts", *map(str, made)], cwd=root, check=True)
     if prune:

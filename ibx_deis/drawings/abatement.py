@@ -284,7 +284,7 @@ def run_area(inputs: Inputs, out: Path) -> None:
     settings = load_json(inputs["settings"], AreaSettings)
     base = settings["base"]
     left, top, right, bottom = settings["frame"]
-    engine = RapidOCR(intra_op_num_threads=4)
+    engine = RapidOCR(intra_op_num_threads=1)
 
     def load(page: int) -> Bytes:
         return pictures.load(inputs["pictures"], page)[top:bottom, left:right]
