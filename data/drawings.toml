@@ -1,0 +1,214 @@
+# Facts read by hand from the DEIS's and the 2022 study's drawings.
+# Unless it says otherwise, places are in EPSG:2263 feet, as [east, north].
+
+# Drawings that show property lines, which are fitted to the city's tax lots.
+#
+# `starts` are two points on the page, and about where they are. The fit moves them.
+# Points on a page are in PDF points from the top left of the page as it is read.
+# `plan_rows` are the rows of the page that hold the plan, without its title block and profile.
+# `lots` is the area to get tax lots in: west, south, east, north.
+# `lines` says which of the drawing's lines to use, by PDF layer or by color and width.
+
+# The Metropolitan Avenue tunnel (App. 2A), at 1 inch to 100 feet.
+[[sheet]]
+name = "metropolitan-avenue"
+document = "229841"
+page = 280
+feet_per_point = 1.3888889
+starts = [
+    { page = [973, 330], feet = [1015076, 198801] },  # Metropolitan Avenue over the tracks
+    { page = [2081, 328], feet = [1015637, 200354] },  # 69th Place over the tracks
+]
+plan_rows = [0, 700]
+lots = [1014400, 197700, 1016300, 201000]
+
+[sheet.lines]
+lot = { color = [1, 0.5, 0], width = 0.72 }
+ibx = { color = [0, 0, 1], width = 2.88 }
+tunnel = { color = [1, 0, 1], width = 0.72 }
+tunnel-edge = { color = [0.25, 0, 0.5], width = 1 }
+building = { color = [0, 1, 1], width = 0.96 }
+
+# The East New York Tunnel in the 2022 study, by two street crossings on each sheet.
+[[sheet]]
+name = "east-new-york-south"
+document = "114891"
+page = 1009
+feet_per_point = 1.38875
+starts = [
+    { page = [241, 431], feet = [1011168, 184177] },
+    { page = [2233, 451], feet = [1010644, 186844] },
+]
+plan_rows = [145, 745]
+lots = [1010000, 183700, 1011820, 187300]
+
+[sheet.lines]
+lot = { layer = "Pluto_Property" }
+railroad = { layer = "Existing_Railroad" }
+
+[[sheet]]
+name = "east-new-york-north"
+document = "114891"
+page = 1010
+feet_per_point = 1.38875
+starts = [
+    { page = [160, 631], feet = [1010628, 186925] },
+    { page = [2029, 530], feet = [1010461, 189548] },
+]
+plan_rows = [145, 745]
+lots = [1009700, 186690, 1010990, 190210]
+
+[sheet.lines]
+lot = { layer = "Pluto_Property" }
+railroad = { layer = "Existing_Railroad" }
+
+# The 2022 study's sheets where the DEIS maps leave out IBX tracks.
+# Their `starts` were found by sliding each sheet along the freight line until its property lines fit.
+
+# 4th Avenue.
+[[sheet]]
+name = "study-994"
+document = "114891"
+page = 994
+feet_per_point = 1.38875
+starts = [
+    { page = [200, 440], feet = [977640, 171910] },
+    { page = [2200, 440], feet = [980160, 170750] },
+]
+plan_rows = [145, 745]
+lots = [976940, 169900, 980910, 172720]
+
+[sheet.lines]
+lot = { layer = "Pluto_Property" }
+ibx = { layer = "P-TRACK-CL-NB", least_width = 2 }
+ibx2 = { layer = "P-TRACK-CL-SB", least_width = 2 }
+
+# New Utrecht Avenue to 16th Avenue.
+[[sheet]]
+name = "study-996"
+document = "114891"
+page = 996
+feet_per_point = 1.38875
+starts = [
+    { page = [200, 440], feet = [982940, 169240] },
+    { page = [2200, 440], feet = [985130, 167530] },
+]
+plan_rows = [145, 745]
+lots = [982210, 166730, 985940, 170010]
+
+[sheet.lines]
+lot = { layer = "Pluto_Property" }
+ibx = { layer = "P-TRACK-CL-NB", least_width = 2 }
+ibx2 = { layer = "P-TRACK-CL-SB", least_width = 2 }
+
+[[sheet]]
+name = "study-997"
+document = "114891"
+page = 997
+feet_per_point = 1.38875
+starts = [
+    { page = [200, 440], feet = [985250, 167200] },
+    { page = [2200, 440], feet = [988030, 167070] },
+]
+plan_rows = [145, 745]
+lots = [984700, 166240, 988640, 168010]
+
+[sheet.lines]
+lot = { layer = "Pluto_Property" }
+ibx = { layer = "P-TRACK-CL-NB", least_width = 2 }
+ibx2 = { layer = "P-TRACK-CL-SB", least_width = 2 }
+
+# Nostrand Avenue to Flatbush Avenue.
+[[sheet]]
+name = "study-1001"
+document = "114891"
+page = 1001
+feet_per_point = 1.38875
+starts = [
+    { page = [200, 440], feet = [997110, 168770] },
+    { page = [2200, 440], feet = [999860, 169170] },
+]
+plan_rows = [145, 745]
+lots = [996580, 167940, 1000520, 169990]
+
+[sheet.lines]
+lot = { layer = "Pluto_Property" }
+ibx = { layer = "P-TRACK-CL-NB", least_width = 2 }
+ibx2 = { layer = "P-TRACK-CL-SB", least_width = 2 }
+
+[metropolitan_avenue]
+# Where the DEIS maps draw no IBX tracks over the tunnel drawing's stretch: from south to north.
+gaps = [[198715, 199231], [200170, 200443]]
+
+# The existing tracks on the study's sheets run in tubes 2 and 3, counted from the west.
+# The DEIS map has freight at tube 1 and IBX at tubes 2 and 4 outside both portals,
+# so the platform goes in tube 3.
+[east_new_york]
+# The brackets drawn at each portal, west end then east end, in points on the page.
+south_portal = [[1061.7, 407.5], [1061.7, 484.5]]
+north_portal = [[1444.5, 421], [1444.5, 473.5]]
+# Where tube 2's track starts on each sheet, in points on the page.
+south_track = [108.1, 449.9]
+north_track = [108.1, 641.8]
+# Feet. The study gives 14 ft tubes and 69 ft overall (PEL pages 181 and 195), so tubes are 16 ft apart.
+tube_width = 14
+tube_spacing = 16.07
+tunnel_width = 69
+# At the south portal the eastern tube swings out around the 1915 platform (PEL page 183),
+# where the DEIS map draws the eastern IBX track.
+swing = 13.5  # how far it has moved at the portal: its bracket, less the 69 ft
+swing_length = 280  # the 1915 platform's length, scaled from the 3,530 ft tunnel
+platform_length = 313  # as long as the other platforms on the DEIS maps
+bus_lot = "3015750001"  # the platform goes under this tax lot, a bus parking lot
+
+[temporal_separation]
+starts = "New Utrecht Avenue"
+ends = "East 16th Street"
+west = 985119
+east = 995014
+south_of = 170000  # leaves out the freight line's northern half
+
+# Construction staging areas (Figures 17-2 to 17-4), lined up by their IBX line.
+# `starts` are two street crossings, and their station circles in pixels of the figure's image.
+[staging]
+document = "229816"
+feet_per_pixel = 17.67  # from the printed 5,000 ft bar, the same on each figure
+
+[[staging.figure]]
+page = 7
+starts = [
+    { street = "8th Avenue", pixel = [340, 880] },
+    { street = "McDonald Avenue", pixel = [871.4, 1031.4] },
+]
+
+[[staging.figure]]
+page = 8
+starts = [
+    { street = "Utica Avenue", pixel = [391.4, 1260] },
+    { street = "Linden Boulevard", pixel = [851.4, 834.3] },
+]
+
+[[staging.figure]]
+page = 9
+starts = [
+    { street = "Myrtle Avenue", pixel = [737.1, 1025.7] },
+    { street = "Grand Avenue", pixel = [842.9, 437.1] },
+]
+
+# Noise walls and decks (App. 11E). Each area has three sheets with one frame:
+# "No Mitigation" on `areas`' pages, then Option 1, then Option 2.
+[abatement]
+document = "230061"
+areas = [5, 8, 11, 14, 17, 20, 23, 26, 29, 32, 35, 38, 41, 44, 47, 50, 53, 56]
+frame = [47, 48, 4288, 2298]  # left, top, right, bottom of the map on each sheet's image
+# Table 11-12 lists decks only in areas 3 to 8, whose Option 1 sheets are these.
+deck_pages = [12, 27]
+# Tables 11-12 and 11-13, area 15.
+absorptive_pages = [48, 49]
+# NW63, south of Caldwell Avenue, is absorptive, but the rest of its sheet isn't.
+partly_absorptive = { pages = [51, 52], south_of = 203368 }
+
+# Names on the sheets that text recognition misreads.
+[abatement.names]
+"6MN" = "NW9"
+LNW70 = "NW70"

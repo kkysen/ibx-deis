@@ -1,0 +1,352 @@
+# The bridges in the DEIS's Table 17-3 (Ch. 17, pp. 13-16), by their number there.
+#
+# `street` puts a bridge where the freight line crosses that street in OpenStreetMap.
+# `at` is a spot in EPSG:2263 feet, found from track crossings in OpenStreetMap.
+# `approximate` marks a spot the table only describes.
+# `east_of` and `west_of` pick between two streets with one name.
+
+# The table doesn't say where bridge 2, "Proposed BAT - Overbuild Access", would be.
+omitted = [2]
+
+[[bridge]]
+number = 1
+name = "Proposed BAT - 65th Street Ramp"
+kind = "new"
+at = [976937, 172461]
+approximate = true
+
+[[bridge]]
+number = 3
+name = "6th Avenue"
+kind = "modify"
+street = "6th Avenue"
+
+[[bridge]]
+number = 4
+name = "8th Avenue"
+kind = "modify"
+street = "8th Avenue"
+
+[[bridge]]
+number = 5
+name = "14th Avenue"
+kind = "replace"
+street = "14th Avenue"
+
+[[bridge]]
+number = 6
+name = "New Utrecht Avenue"
+kind = "replace"
+street = "New Utrecht Avenue"
+
+[[bridge]]
+number = 7
+name = "New Utrecht Avenue Subway Over Top"
+kind = "modify"
+at = [985116, 167542]
+
+[[bridge]]
+number = 8
+name = "15th Avenue"
+kind = "replace"
+street = "15th Avenue"
+
+[[bridge]]
+number = 9
+name = "60th Street"
+kind = "replace"
+street = "60th Street"
+
+[[bridge]]
+number = 10
+name = "16th Avenue"
+kind = "replace"
+street = "16th Avenue"
+
+[[bridge]]
+number = 11
+name = "17th Avenue"
+kind = "replace"
+street = "17th Avenue"
+
+[[bridge]]
+number = 12
+name = "18th Avenue"
+kind = "replace"
+street = "18th Avenue"
+
+[[bridge]]
+number = 13
+name = "52nd Street"
+kind = "replace"
+street = "52nd Street"
+
+[[bridge]]
+number = 14
+name = "50th Street"
+kind = "replace"
+street = "50th Street"
+west_of = 1000000
+
+[[bridge]]
+number = 15
+name = "McDonald Avenue"
+kind = "replace"
+street = "McDonald Avenue"
+
+[[bridge]]
+number = 16
+name = "McDonald Avenue Subway Over Top"
+kind = "modify"
+at = [990773, 167820]
+
+[[bridge]]
+number = 17
+name = "East 3rd Street"
+kind = "replace"
+street = "East 3rd Street"
+
+[[bridge]]
+number = 18
+name = "Ocean Parkway"
+kind = "replace"
+street = "Ocean Parkway"
+
+[[bridge]]
+number = 19
+name = "Coney Island Avenue"
+kind = "replace"
+street = "Coney Island Avenue"
+
+[[bridge]]
+number = 20
+name = "East 14th Street"
+kind = "replace"
+street = "East 14th Street"
+
+[[bridge]]
+number = 21
+name = "East 15th Street (Pedestrian)"
+kind = "replace"
+at = [994764, 168460]
+
+[[bridge]]
+number = 22
+name = "NYCT B/Q Lines over railroad"
+kind = "replace"
+at = [994910, 168482]
+
+[[bridge]]
+number = 23
+name = "Parking Lot Overbuild (1623 Flatbush Ave)"
+kind = "replace"
+at = [999560, 169110]
+approximate = true
+
+[[bridge]]
+number = 24
+name = "Glenwood Road"
+kind = "parallel"
+street = "Glenwood Road"
+
+[[bridge]]
+number = 25
+name = "Utica Avenue"
+kind = "parallel"
+street = "Utica Avenue"
+
+[[bridge]]
+number = 26
+name = "Kings Highway"
+kind = "parallel"
+street = "Kings Highway"
+
+[[bridge]]
+number = 27
+name = "Ralph Avenue"
+kind = "parallel"
+street = "Ralph Avenue"
+
+[[bridge]]
+number = 28
+name = "East 83rd Street"
+kind = "parallel"
+street = "East 83rd Street"
+
+[[bridge]]
+number = 29
+name = "Remsen Avenue"
+kind = "parallel"
+street = "Remsen Avenue"
+
+[[bridge]]
+number = 30
+name = "East 92nd Street"
+kind = "parallel"
+street = "East 92nd Street"
+
+[[bridge]]
+number = 31
+name = "East 94th Street"
+kind = "parallel"
+street = "East 94th Street"
+
+[[bridge]]
+number = 32
+name = "Proposed Southern Duckunder"
+kind = "new"
+# From where the DEIS maps draw the tracks crossing.
+at = [1009573, 176273]
+
+[[bridge]]
+number = 33
+name = "Rockaway Avenue"
+kind = "parallel"
+street = "Rockaway Avenue"
+
+[[bridge]]
+number = 34
+name = "Linden Boulevard"
+kind = "parallel"
+street = "Linden Boulevard"
+
+[[bridge]]
+number = 35
+name = "New Lots Avenue"
+kind = "parallel"
+street = "New Lots Avenue"
+
+[[bridge]]
+number = 36
+name = "NYCT Yard Lead adjacent to L-Train"
+kind = "replace"
+at = [1011934, 180425]
+
+[[bridge]]
+number = 37
+name = "Proposed Northern Duckunder"
+kind = "new"
+# From where the DEIS maps draw the tracks crossing.
+at = [1011376, 191086]
+
+[[bridge]]
+number = 38
+name = "Cooper Avenue"
+kind = "parallel"
+street = "Cooper Avenue"
+
+[[bridge]]
+number = 39
+name = "Cypress Avenue"
+kind = "parallel"
+street = "Cypress Avenue"
+
+[[bridge]]
+number = 40
+name = "Seneca Avenue"
+kind = "parallel"
+street = "Seneca Avenue"
+
+[[bridge]]
+number = 41
+name = "Forest Avenue"
+kind = "parallel"
+street = "Forest Avenue"
+
+[[bridge]]
+number = 42
+name = "Myrtle Avenue"
+kind = "parallel"
+street = "Myrtle Avenue"
+
+[[bridge]]
+number = 43
+name = "Cypress Hills Street"
+kind = "parallel"
+street = "Cypress Hills Street"
+
+[[bridge]]
+number = 44
+name = "65th Street"
+kind = "parallel"
+street = "65th Street"
+east_of = 1000000
+
+[[bridge]]
+number = 45
+name = "Fresh Pond Yard Bridge (Freight)"
+kind = "replace"
+at = [1014706, 197365]
+approximate = true
+
+[[bridge]]
+number = 46
+name = "Juniper Boulevard South"
+kind = "parallel"
+street = "Juniper Boulevard South"
+
+[[bridge]]
+number = 47
+name = "Eliot Avenue"
+kind = "replace"
+street = "Eliot Avenue"
+
+[[bridge]]
+number = 48
+name = "Caldwell Avenue"
+kind = "replace"
+street = "Caldwell Avenue"
+
+[[bridge]]
+number = 49
+name = "Long Island Expressway"
+kind = "modify"
+street = "Long Island Expressway"
+
+[[bridge]]
+number = 50
+name = "57th Avenue"
+kind = "replace"
+street = "57th Avenue"
+
+[[bridge]]
+number = 51
+name = "Grand Avenue"
+kind = "replace"
+street = "Grand Avenue"
+
+[[bridge]]
+number = 52
+name = "Calamus Avenue"
+kind = "replace"
+street = "Calamus Avenue"
+
+[[bridge]]
+number = 53
+name = "Rail over LIRR Main Line near 51st Avenue"
+kind = "replace"
+at = [1015181, 207363]
+
+[[bridge]]
+number = 54
+name = "51st Avenue"
+kind = "replace"
+street = "51st Avenue"
+
+[[bridge]]
+number = 55
+name = "Rail over LIRR Port Washington near Queens Boulevard"
+kind = "replace"
+at = [1014819, 208284]
+
+[[bridge]]
+number = 56
+name = "Queens Boulevard"
+kind = "parallel"
+street = "Queens Boulevard"
+
+[[bridge]]
+number = 57
+name = "45th Avenue"
+kind = "replace"
+street = "45th Avenue"

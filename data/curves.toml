@@ -1,0 +1,122 @@
+# The curves whose radii are labeled, measured from the red tracks on the DEIS noise maps.
+#
+# `from` and `to` are the ends of each curve, in pixels of the sheet's image.
+# They were found by looking for stretches where a track's curvature stays high.
+# The radii in the labels are from circles fitted to the track between them.
+# `track` says what is followed:
+#   "track": one track's line.
+#   "middle": halfway between the two tracks, which carries on over breaks in the lines at streets.
+#   "right": the outer edge of the pair, where they split around a platform.
+# `offset` goes from the middle of the curve to the middle of its label, in map pixels.
+
+# The loop at Brooklyn Army Terminal, north end.
+[[curve]]
+appendix = "11C"
+page = 5
+text = "Loop: 125 ft"
+size = 40
+offset = [0, -150]
+lines = [
+    { track = "track", from = [1354.7, 375.3], to = [1278.5, 315.5] },
+]
+
+# South of Brooklyn Army Terminal station near 63rd St, west track.
+[[curve]]
+appendix = "11E"
+page = 5
+text = "600 ft"
+size = 40
+offset = [330, 60]
+lines = [
+    { track = "track", from = [2559.1, 851.9], to = [2653.0, 758.7] },
+]
+
+# Yard lead, bend south of the shop.
+[[curve]]
+appendix = "11E"
+page = 5
+text = "270-300 ft"
+size = 40
+offset = [-420, -20]
+lines = [
+    { track = "track", from = [2416.7, 769.3], to = [2456.7, 697.3] },
+]
+
+# Yard lead, turn at 2nd Ave and 65th St.
+[[curve]]
+appendix = "11E"
+page = 5
+text = "150-160 ft"
+size = 40
+offset = [-400, 90]
+lines = [
+    { track = "track", from = [2325.6, 1216.6], to = [2306.0, 1082.1] },
+]
+
+# 2nd Ave and 65th St, inner track, then outer track.
+[[curve]]
+appendix = "11E"
+page = 5
+text = "170 ft inner, 180 ft outer"
+size = 40
+offset = [480, 130]
+lines = [
+    { track = "track", from = [2354.3, 1173.3], to = [2407.6, 994.4] },
+    { track = "track", from = [2348.0, 1199.6], to = [2391.3, 986.7] },
+]
+
+# 8th Ave station.
+[[curve]]
+appendix = "11C"
+page = 6
+text = "1,860 ft"
+size = 60
+offset = [220, -230]
+longest_break = 420  # feet: the station hides more of the line than a street does
+lines = [
+    { track = "middle", from = [971.0, 401.3], to = [1204.6, 522.3] },
+]
+
+# Southwest of Linden Blvd station.
+[[curve]]
+appendix = "11C"
+page = 12
+text = "1,460 ft"
+size = 60
+offset = [330, 150]
+lines = [
+    { track = "middle", from = [1731.3, 54.5], to = [1584.2, 343.0] },
+]
+
+# North of Linden Blvd station.
+[[curve]]
+appendix = "11C"
+page = 13
+text = "1,890 ft"
+size = 60
+offset = [330, -60]
+lines = [
+    { track = "middle", from = [1439.5, 1225.7], to = [1430.5, 1082.3] },
+]
+
+# South of Wilson Ave station.
+[[curve]]
+appendix = "11E"
+page = 38
+text = "1,830 ft (weak fit)"
+size = 60
+offset = [480, 100]
+lines = [
+    { track = "middle", from = [2083.6, 1566.4], to = [1953.3, 2000.2] },
+]
+
+# North end of Roosevelt Ave station, one track.
+[[curve]]
+appendix = "11C"
+page = 22
+text = "260 ft (probably a switch)"
+size = 60
+offset = [-560, 60]
+lines = [
+    { track = "right", from = [1041.1, 396.2], to = [1053.1, 429.9] },
+]

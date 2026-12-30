@@ -1,0 +1,171 @@
+"""Fitting drawings, reading tables, and sorting out what neighboring sheets repeat."""
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+from shapely import LineString
+
+from ibx_deis.drawings import abatement, bridges, curves, fit, property, study, tunnels
+from ibx_deis.drawings.abatement import Named, Settings, Traced
+from ibx_deis.drawings.fit import Drawing, Run
+from ibx_deis.drawings.steps import Facts
+from ibx_deis.files import load_toml
+from ibx_deis.geometry import Affine, dense
+
+DATA = Path(__file__).parent.parent / "data"
+
+
+def test_table_of_lots() -> None:
+    text = """
+     Table 6-21. Permanent Property Acquisitions and Easements ........ 6-46
+Brooklyn 9 9 Not in the table Air Rights
+Table 6-21. Permanent Property Acquisitions and Easements
+ BOROUGH BLOCK LOT ADDRESS ACQUISITION TYPE
+ Brooklyn 1575 18 1508 Herkimer Street Full Acquisition
+ Queens 1352 99 46-02 74th Street Partial Fee Acquisition (railroad right-of-way only)
+ Brooklyn 5806 88 2nd Avenue Sublease, Lease and/or Permanent Easement
+"""
+    rows = property.table(text.split("Not in the table Air Rights")[1])
+    assert [row["bbl"] for row in rows] == ["3015750018", "4013520099", "3058060088"]
+    assert [row["address"] for row in rows] == [
+        "1508 Herkimer Street",
+        "46-02 74th Street",
+        "2nd Avenue",
+    ]
+    assert rows[1]["kind"] == "Partial Fee Acquisition"
+
+
+def test_chained_breaks_where_pieces_do_not_meet() -> None:
+    assert fit.chained([(0j, 1 + 0j), (1 + 0j, 2 + 0j), (5 + 0j, 6 + 0j)]) == [
+        [0j, 1 + 0j, 2 + 0j],
+        [5 + 0j, 6 + 0j],
+    ]
+
+
+def test_fit_finds_a_drawing_that_starts_a_little_off() -> None:
+    corners = [(0, -100), (400, -100), (400, -300), (150, -300), (150, -420), (0, -420), (0, -100)]
+    lots: Run = [complex(x, y) for x, y in corners]
+    turn, shift = 1.4 * np.exp(0.3j), 5000 + 7000j
+    ground = dense(fit.as_pairs(np.array([turn * p + shift for p in lots])), 3)
+
+    def about(x: float, y: float) -> tuple[float, float]:
+        at = turn * complex(x, -y) + shift
+        return at.real + 9, at.imag - 7
+
+    drawing: Drawing = {
+        "page": 1,
+        "feet_per_point": 1.4,
+        "starts": [
+            {"page": (0, 100), "feet": about(0, 100)},
+            {"page": (400, 300), "feet": about(400, 300)},
+        ],
+        "plan_rows": (0, 500),
+        "lines": {},
+    }
+    found_turn, found_shift = fit.fit(drawing, [lots], ground)
+    for point in lots:
+        assert abs(found_turn * point + found_shift - (turn * point + shift)) < 1
+
+
+def test_only_lines_on_the_plan_count() -> None:
+    assert fit.on_plan([1 - 200j, 5 - 300j], (145, 745))
+    assert not fit.on_plan([1 - 200j, 5 - 1400j], (145, 745))
+
+
+def test_study_tracks_only_where_none_are_drawn() -> None:
+    line = np.column_stack((np.arange(0.0, 1000, 4), np.zeros(250)))
+    beside = np.column_stack((line[:, 0], np.full(250, 5.0)))
+    gap = (beside[:, 0] < 300) | (beside[:, 0] > 500)
+    [part] = study.missing_from(beside[gap], line)
+    assert part[0][0] == pytest.approx(312, abs=8)
+    assert part[-1][0] == pytest.approx(488, abs=8)
+    assert study.missing_from(beside, line) == []
+
+
+def test_tubes_swing_out_only_at_the_south_portal() -> None:
+    line = LineString([(0, 0), (0, 1000)])
+    moved = tunnels.beside(line, 16, 13.5, 280)
+    assert moved[0] == pytest.approx([29.5, 0])
+    assert moved[-1] == pytest.approx([16, 1000])
+    assert (np.diff(moved[:, 1]) > 0).all()
+
+
+def traced(page: int, y: float, start: float, end: float) -> Traced:
+    return {"page": page, "option": 1, "kind": "reflective", "xy": [(start, y), (end, y)]}
+
+
+def test_merge_drops_what_a_longer_wall_covers() -> None:
+    kept = abatement.merge([traced(6, 4, 300, 600), traced(9, 0, 0, 400), traced(9, 90, 0, 400)])
+    assert [shape["xy"][0][1] for shape in kept] == [0, 90, 4]
+    # Only the part past the other wall's end is left.
+    assert kept[-1]["xy"][0][0] > 400
+
+
+def test_join_connects_pieces_in_line_and_not_at_an_angle() -> None:
+    a = np.array([(0.0, 0), (100, 0), (200, 0)])
+    b = np.array([(400.0, 0), (320, 0), (250, 0)])
+    c = np.array([(210.0, 10), (210, 100), (210, 200)])
+    assert len(abatement.join([a, b])) == 1
+    assert len(abatement.join([a, c])) == 2
+
+
+def test_wall_kinds_follow_the_tables() -> None:
+    affine = Affine(np.array([[1.0, 0, 0], [0, -1, 1000]]))
+    settings: Settings = {
+        "deck_pages": (12, 27),
+        "absorptive_pages": [48],
+        "partly_absorptive": {"pages": [51], "south_of": 500},
+        "names": {},
+    }
+    line = np.array([(0.0, 100), (0, 200), (0, 700), (0, 800)])
+
+    def kinds(page: int) -> list[tuple[str, int]]:
+        found = abatement.kinds_of("reflective", page, line, affine, settings)
+        return [(kind, len(part)) for kind, part in found]
+
+    assert kinds(6) == [("reflective", 4)]
+    assert kinds(48) == [("absorptive", 4)]
+    assert kinds(51) == [("reflective", 2), ("absorptive", 2)]
+
+
+def test_names_are_corrected_and_not_repeated() -> None:
+    def named(text: str, x: float) -> Named:
+        return {"page": 6, "option": 1, "text": text, "at": (x, 0)}
+
+    names = [named("6MN", 0), named("NW9", 100), named("DS2NW1", 0), named("NW23NW25", 0)]
+    marks = abatement.name_marks([*names, named("NW9", 900)], {"6MN": "NW9"})
+    assert [(mark.get("label"), mark["at"][0]) for mark in marks] == [
+        ("NW9", 0),
+        ("NW9", 900),
+        ("DS2_NW1", 0),
+    ]
+
+
+def test_trace_goes_straight_on_at_a_junction() -> None:
+    mask = np.zeros((200, 400), bool)
+    mask[98:102, 20:380] = True
+    mask[100:180, 198:202] = True
+    paths = curves.trace(mask, 1.0)
+    longest = max(paths, key=len)
+    assert np.ptp(longest[:, 0]) > 340
+    assert np.ptp(longest[:, 1]) < 5
+
+
+def test_between_refuses_a_track_that_is_far_from_the_curve() -> None:
+    path = np.column_stack((np.arange(0.0, 100), np.zeros(100)))
+    part = curves.between([path], np.array([80.0, 1]), np.array([20.0, 1]), 1.0)
+    assert part[0].tolist() == [20, 0]
+    assert part[-1].tolist() == [80, 0]
+    with pytest.raises(ValueError, match="nearest track"):
+        curves.between([path], np.array([80.0, 60]), np.array([20.0, 1]), 1.0)
+
+
+def test_data_files() -> None:
+    table = load_toml(DATA / "bridges.toml", bridges.Table)
+    numbers = [*table["omitted"], *(bridge["number"] for bridge in table["bridge"])]
+    assert sorted(numbers) == list(range(1, bridges.LAST + 1))
+    assert all(("at" in bridge) != ("street" in bridge) for bridge in table["bridge"])
+    assert len(curves.load_catalog(DATA / "curves.toml")) == 10
+    facts = load_toml(DATA / "drawings.toml", Facts)
+    assert all("lot" in sheet["lines"] for sheet in facts["sheet"])

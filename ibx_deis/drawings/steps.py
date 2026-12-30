@@ -1,0 +1,205 @@
+"""The steps for everything taken from the DEIS's tables and drawings, and the 2022 study."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TypedDict
+
+from ibx_deis.cache import Setting, Step
+from ibx_deis.drawings import (
+    abatement,
+    bridges,
+    curves,
+    fit,
+    lots,
+    pictures,
+    property,
+    staging,
+    study,
+    temporal,
+    tunnels,
+)
+from ibx_deis.files import load_toml
+from ibx_deis.sheets.catalog import load_catalog, sheet_name
+
+CHAPTER_6 = "229756"  # the DEIS chapter with Table 6-21
+
+
+class Sheet(TypedDict):
+    """A drawing to fit to tax lots."""
+
+    name: str
+    document: str
+    page: int
+    feet_per_point: float
+    starts: list[Mapping[str, Setting]]
+    plan_rows: list[float]
+    lots: list[float]
+    lines: Mapping[str, Mapping[str, Setting]]
+
+
+class Staging(TypedDict):
+    document: str
+    feet_per_pixel: float
+    figure: list[Mapping[str, Setting]]
+
+
+class Abatement(TypedDict):
+    document: str
+    areas: list[int]
+    frame: list[int]
+    deck_pages: list[int]
+    absorptive_pages: list[int]
+    partly_absorptive: Mapping[str, Setting]
+    names: Mapping[str, Setting]
+
+
+class Facts(TypedDict):
+    """`data/drawings.toml`. What only one step uses is checked by that step."""
+
+    sheet: list[Sheet]
+    metropolitan_avenue: Mapping[str, Setting]
+    east_new_york: Mapping[str, Setting]
+    temporal_separation: Mapping[str, Setting]
+    staging: Staging
+    abatement: Abatement
+
+
+@dataclass(frozen=True)
+class Drawings:
+    curves: Step  # `curves.json`
+    temporal_separation: Step  # `temporal-separation.json`
+    layers: dict[str, Step]  # each a `layers.json`
+
+
+def fitted(sheet: Sheet, documents: dict[str, Step]) -> Step:
+    """One drawing's lines in feet, fitted to the tax lots around it."""
+    name = sheet["name"]
+    around = Step(f"lots-{name}", lots.run_area, settings={"lots": sheet["lots"]})
+    settings: dict[str, Setting] = {
+        "page": sheet["page"],
+        "feet_per_point": sheet["feet_per_point"],
+        "starts": sheet["starts"],
+        "plan_rows": sheet["plan_rows"],
+        "lines": sheet["lines"],
+    }
+    inputs = {"document": documents[sheet["document"]], "lots": around}
+    return Step(f"fitted-{name}", fit.run, inputs, settings)
+
+
+def pictures_of(documents: dict[str, Step], document: str, pages: list[int]) -> Step:
+    name = f"pictures-{document}-{pages[0]:02d}"
+    return Step(name, pictures.run, {"document": documents[document]}, {"pages": pages})
+
+
+def abatement_layers(facts: Abatement, documents: dict[str, Step], placed: dict[str, Step]) -> Step:
+    areas: dict[str, Step] = {}
+    for base in facts["areas"]:
+        images = pictures_of(documents, facts["document"], [base, base + 1, base + 2])
+        areas[f"area-{base:02d}"] = Step(
+            f"abatement-{base:02d}",
+            abatement.run_area,
+            {"pictures": images},
+            {"base": base, "frame": facts["frame"]},
+        )
+    settings: dict[str, Setting] = {
+        "deck_pages": facts["deck_pages"],
+        "absorptive_pages": facts["absorptive_pages"],
+        "partly_absorptive": facts["partly_absorptive"],
+        "names": facts["names"],
+    }
+    return Step("abatement", abatement.run_layers, {**areas, **placed}, settings)
+
+
+def curve_steps(data: Path, documents: dict[str, Step], registration: Step) -> Step:
+    path = data / "curves.toml"
+    catalog = load_catalog(data / "sheets.toml")
+    # Feet per pixel by each sheet's scale bar, end mark included.
+    scales = {
+        (sheet["appendix"], sheet["page"]): sheet["scale_bar"][0] / sheet["scale_bar"][1]
+        for sheet in catalog["sheet"]
+    }
+    by_sheet: dict[tuple[str, int], list[curves.Listed]] = {}
+    for curve in curves.load_catalog(path):
+        by_sheet.setdefault((curve["appendix"], curve["page"]), []).append(curve)
+    arcs: dict[str, Step] = {}
+    for (appendix, page), listed in by_sheet.items():
+        name = sheet_name(appendix, page)
+        settings: dict[str, Setting] = {
+            "appendix": appendix,
+            "page": page,
+            "feet_per_pixel": scales[appendix, page],
+            "longest_break": max(c.get("longest_break", curves.BREAK) for c in listed),
+            "lines": [
+                {"track": line["track"], "from": line["from"], "to": line["to"]}
+                for curve in listed
+                for line in curve["lines"]
+            ],
+        }
+        images = pictures_of(documents, catalog["appendix"][appendix]["document"], [page])
+        arcs[f"arcs-{name}"] = Step(
+            f"curves-{name}", curves.run_sheet, {"pictures": images}, settings
+        )
+    return Step(
+        "curves", curves.run_layers, {"catalog": path, "registration": registration, **arcs}
+    )
+
+
+def drawings(
+    data: Path,
+    documents: dict[str, Step],
+    osm: Step,
+    registration: Step,
+    affine: Step,
+    sheet_map: Step,
+) -> Drawings:
+    """`registration`, `affine`, and `sheet_map` are the folders of the files of those names."""
+    facts = load_toml(data / "drawings.toml", Facts)
+    sheets = {sheet["name"]: fitted(sheet, documents) for sheet in facts["sheet"]}
+    on_map = {"affine": affine}
+    on_ground = {"osm": osm, "affine": affine}
+
+    acquired = Step("acquired", property.run_acquired, {"document": documents[CHAPTER_6]})
+    tubes = facts["east_new_york"]
+    bus_lot = Step("lots-bus", lots.run_one, settings={"bbl": tubes["bus_lot"]})
+    ends = {
+        "south": sheets["east-new-york-south"],
+        "north": sheets["east-new-york-north"],
+        "bus_lot": bus_lot,
+    }
+    figures = facts["staging"]
+    pages = [page for figure in figures["figure"] if isinstance(page := figure["page"], int)]
+    staged = {"pictures": pictures_of(documents, figures["document"], pages)}
+    study_sheets = {name: sheet for name, sheet in sheets.items() if name.startswith("study-")}
+    metropolitan = {"fitted": sheets["metropolitan-avenue"], **on_map}
+    return Drawings(
+        curves=curve_steps(data, documents, registration),
+        temporal_separation=Step(
+            "temporal-separation", temporal.run, on_ground, facts["temporal_separation"]
+        ),
+        layers={
+            "property": Step("property", property.run_layers, {"acquired": acquired, **on_map}),
+            "metropolitan-avenue": Step(
+                "metropolitan-avenue",
+                tunnels.run_metropolitan,
+                metropolitan,
+                facts["metropolitan_avenue"],
+            ),
+            "east-new-york": Step(
+                "east-new-york", tunnels.run_east_new_york, {**ends, **on_map}, tubes
+            ),
+            "study": Step("study", study.run, {"sheet_map": sheet_map, **study_sheets, **on_map}),
+            "bridges": Step(
+                "bridges", bridges.run, {"bridges": data / "bridges.toml", **on_ground}
+            ),
+            "staging": Step(
+                "staging",
+                staging.run,
+                {**staged, **on_ground},
+                {"feet_per_pixel": figures["feet_per_pixel"], "figure": figures["figure"]},
+            ),
+            "abatement": abatement_layers(
+                facts["abatement"], documents, {"registration": registration, **on_map}
+            ),
+        },
+    )
