@@ -18,7 +18,6 @@ from ibx_deis.sources.steps import sources
 from ibx_deis.step import Step
 from ibx_deis.trace.steps import redrawn, sheet_map
 
-PNG_SCALE = 1  # pixels per unit of the SVG
 BIGGEST_KEPT = 200_000_000  # bytes: an output bigger than this isn't worth keeping in CI's cache
 
 
@@ -58,7 +57,7 @@ def outputs(root: Path) -> Outputs:
     return Outputs(
         map=whole,
         svg=picture,
-        png=Step("png", render.run, inputs, {"scale": PNG_SCALE}),
+        png=Step("png", render.run, inputs),
         small=Step("small-pictures", render.run_small, inputs),
     )
 

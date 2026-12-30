@@ -1,31 +1,46 @@
-"""A drawing made in strips is the same as one made whole."""
+"""A picture made in squares is the same as one drawn whole."""
 
-import zlib
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-from ibx_deis.render import Drawing, draw, joined_checksum
-
-SHAPES = '<path fill="#f00" d="M10 10h50v1500h-50z"/><path fill="#00f" d="M0 990h80v20h-80z"/>'
-SVG = (
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 2400" width="8" height="240">'
-    f"{SHAPES}</svg>"
+from ibx_deis.render import (
+    Entries,
+    Squares,
+    draw,
+    nearest_in,
+    palette_of,
+    rows,
+    squeezed,
+    write_png,
 )
 
+SHAPES = '<path fill="#f00" d="M10 10h50v150h-50z"/><path fill="#00f" d="M0 90h80v20h-80z"/>'
 
-def test_strips_join(tmp_path: Path) -> None:
-    drawing = Drawing(SVG, 80, 2400, [])
-    path = tmp_path / "map.png"
-    draw(drawing, path, 1)
-    with Image.open(path) as image:
+
+def drawing(left: int, top: int, width: int, height: int) -> str:
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg"'
+        f' viewBox="{left} {top} {width} {height}" width="{width}" height="{height}">'
+        f"{SHAPES}</svg>"
+    )
+
+
+def test_squares_join(tmp_path: Path) -> None:
+    whole = draw(drawing(0, 0, 80, 240), [])
+    squares: Squares = {
+        "size": 64,
+        "width": 80,
+        "height": 240,
+        # The last row has nothing in it, and is left out.
+        "drawings": {
+            f"{x} {y}": drawing(64 * x, 64 * y, 64, 64) for x in range(2) for y in range(3)
+        },
+    }
+    palette = palette_of(SHAPES, whole)
+    todo = rows(squares, [], Entries(nearest_in(palette)))
+    write_png(tmp_path / "map.png", (80, 240), palette, map(squeezed, todo))
+    with Image.open(tmp_path / "map.png") as image:
         made = np.asarray(image.convert("RGB"))
-    assert made.shape == (2400, 80, 3)
-    assert np.array_equal(made, drawing.strip(0, 2400, 1))
-
-
-def test_checksums_join() -> None:
-    first, second = bytes(range(256)) * 40, b"\xff" * 70_001
-    joined = joined_checksum(zlib.adler32(first), zlib.adler32(second), len(second))
-    assert joined == zlib.adler32(first + second)
+    assert np.array_equal(made, whole)
