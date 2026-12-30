@@ -41,8 +41,9 @@ export function spread(
   });
 }
 
-const GAPS = [45, 80, 120, 170, 230];
-const PARTS = [0, 0.25, 0.5, 0.75, 1];
+const GAPS = [24, 34, 45, 60, 80, 100, 120, 145, 170, 200, 230];
+const PARTS = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1];
+const FAR = 150; // the cost of a pixel away from the station, where covering a square one costs 3
 
 export interface Surroundings {
   page: Box;
@@ -77,7 +78,7 @@ export function place(at: Point, [w, h]: Point, { page, taken, dots, others }: S
         const nearest = rivals.reduce((low, other) => Math.min(low, away(other, box)), Infinity);
         const rival = Math.max(0, away(at, box) + 25 - nearest);
         const leftOf = x < x0 - w * 0.9 ? 300 : 0;
-        const cost = covered * 3 + offPage * 5 + inside * 2500 + gap * 45 + rival * 250 + leftOf;
+        const cost = covered * 3 + offPage * 5 + inside * 2500 + gap * FAR + rival * 250 + leftOf;
         if (cost < least) [least, best] = [cost, box];
       }
     }
