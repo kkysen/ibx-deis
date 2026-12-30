@@ -1,7 +1,7 @@
 /** Finds room for the names that aren't printed on the DEIS maps. */
 
-import { around, away, type Box, overlap, touches } from "./boxes.ts";
-import type { MapData, Mark, Point } from "./mapdata.ts";
+import { around, away, type Box, overlap, pathBox, touches } from "./boxes.ts";
+import type { Label, MapData, Mark, Point, Station } from "./mapdata.ts";
 import type { Measure } from "./text.ts";
 
 export interface Placed {
@@ -92,13 +92,53 @@ export const BULLET_STEP = 2 * BULLET + 8;
 export interface PlacedStop {
   name: string;
   width: number;
-  system: "subway" | "lirr";
+  system: "ibx" | "subway" | "lirr";
   routes: readonly string[];
   box: Box;
 }
 
+const OWN_NAME_REACH = 250;
+const SHORT: ReadonlyMap<string, string> = new Map([
+  ["ave", "avenue"],
+  ["blvd", "boulevard"],
+  ["st", "street"],
+]);
+
+const words = (text: string): string =>
+  text
+    .toLowerCase()
+    .split(/[\s-]+/)
+    .map((word) => SHORT.get(word) ?? word)
+    .join(" ");
+
+/**
+ * Whether a label from the DEIS is an IBX station's own small name, or a line of it.
+ * Those are bold, and street names aren't, even when a street has the station's name.
+ */
+export function isStationName(label: Label, stations: readonly Station[]): boolean {
+  const { text, at, angle, length, bold } = label;
+  if (!bold) return false;
+  const turn = (angle * Math.PI) / 180;
+  const x = at[0] + (length / 2) * Math.cos(turn);
+  const y = at[1] + (length / 2) * Math.sin(turn);
+  return stations.some(
+    (station) =>
+      Math.hypot(x - station.at[0], y - station.at[1]) < OWN_NAME_REACH &&
+      ` ${words(station.name)} station `.includes(` ${words(text)} `),
+  );
+}
+
+/** Places the IBX stations' names first, since they matter most, and then the other stops' names. */
 export function placeStops(map: MapData, reserved: readonly Box[], measure: Measure): PlacedStop[] {
-  const taken = [...reserved];
+  // Staging areas and bridge marks are drawn above the names, so a name under one couldn't be read.
+  const marked = (
+    ["staging", "bridges-new", "bridges-replace", "bridges-parallel", "bridges-modify"] as const
+  ).flatMap((layer) => (map.marks[layer] ?? []).map(({ at }) => around(at, BRIDGE_REACH)));
+  const taken = [
+    ...reserved,
+    ...marked,
+    ...(map.shapes["ibx-stations"] ?? []).map(({ d }) => pathBox(d)),
+  ];
   for (const {
     bold,
     length,
@@ -112,14 +152,19 @@ export function placeStops(map: MapData, reserved: readonly Box[], measure: Meas
   ];
   const dots = [...doors.map((door) => door.at), ...map.corridor];
   const page: Box = [0, 0, map.width, map.height];
-  return map.stops.map(({ name: plain, system, routes, at }) => {
-    const name = system === "lirr" ? `${plain} (LIRR)` : plain;
+  const stops = [
+    ...map.stations.map(({ name, at }) => ({ name, at, system: "ibx" as const, routes: ["X"] })),
+    ...map.stops.map((stop) =>
+      stop.system === "lirr" ? { ...stop, name: `${stop.name} (LIRR)` } : stop,
+    ),
+  ];
+  return stops.map(({ name, system, routes, at }) => {
     const width = measure(name, STOP_SIZE);
     const size: Point = [
       Math.max(width, routes.length * BULLET_STEP),
       STOP_SIZE * 1.15 + (routes.length ? 2 * BULLET + 12 : 0),
     ];
-    const others = map.stops
+    const others = stops
       .map((stop) => stop.at)
       .filter((other) => Math.hypot(other[0] - at[0], other[1] - at[1]) > 1);
     const box = place(at, size, { page, taken, dots, others });

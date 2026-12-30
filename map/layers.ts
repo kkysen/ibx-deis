@@ -39,6 +39,8 @@ export interface Layer {
 const SUBWAY = "#0039a6";
 const LIRR = "#008577";
 const IBX = "#e60000";
+/** The IBX's color on the route map at https://ibx.mta.info. */
+export const IBX_PINK = "#f04e98";
 const PURPLE = "#a03cc8";
 const AMBER = "#ffaa00";
 
@@ -469,6 +471,14 @@ const TABLE = [
     style: { fill: LIRR, ...NAMES },
     parts: [],
     with: "existing-lirr",
+  },
+  {
+    id: "ibx-station-names",
+    name: "ibx-station-names",
+    group: "line",
+    style: { fill: "#111", ...NAMES },
+    parts: [],
+    with: "ibx-stations",
   },
   {
     id: "tunnel-works",

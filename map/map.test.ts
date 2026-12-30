@@ -2,8 +2,16 @@ import { describe, expect, test } from "bun:test";
 import { type Box, bounds, pathBox, touches } from "./boxes.ts";
 import { LAYERS, type Layer, SWITCHES, switched } from "./layers.ts";
 import { LEGEND_BOXES } from "./legends.ts";
-import { MARK_LAYERS, type MapData, type Mark, SHAPE_LAYERS } from "./mapdata.ts";
-import { place, spread } from "./place.ts";
+import {
+  type Label,
+  MARK_LAYERS,
+  type MapData,
+  type Mark,
+  SHAPE_LAYERS,
+  type Station,
+  type Stop,
+} from "./mapdata.ts";
+import { isStationName, place, placeStops, spread } from "./place.ts";
 import { render } from "./render.ts";
 import { outline, simplify } from "./temporal.ts";
 import { boldWidth } from "./text.ts";
@@ -186,6 +194,48 @@ describe("render()", () => {
     const svg = render({ ...MAP, stops: [{ ...stop, routes: [] }] });
     const x = Number(/<text x="(\d+)"[^>]*>Beside/.exec(svg)?.[1]);
     expect(x + boldWidth(stop.name, 60)).toBeLessThanOrEqual(legend[0]);
+  });
+});
+
+describe("IBX station names", () => {
+  const station: Station = { name: "Wilson Avenue", at: [1000, 1000], optional: false };
+  const small = (words: string, bold: boolean, x = 950): Label => ({
+    text: words,
+    at: [x, 1000],
+    angle: 0,
+    size: 20,
+    length: 100,
+    bold,
+  });
+
+  test("finds the DEIS's small names, even split and abbreviated", () => {
+    for (const words of ["Wilson Ave", "Station", "Ave Station"]) {
+      expect(isStationName(small(words, true), [station])).toBe(true);
+    }
+  });
+
+  test("keeps street names, other words, and names far away", () => {
+    expect(isStationName(small("Wilson Avenue", false), [station])).toBe(false);
+    expect(isStationName(small("Moffat Street", true), [station])).toBe(false);
+    expect(isStationName(small("Station", true, 2000), [station])).toBe(false);
+  });
+
+  test("replaces the small name with a big one and an X bullet", () => {
+    const labels = [small("Wilson Ave", true), small("Wilson Avenue", false, 3000)];
+    const drawing = render({ ...MAP, stations: [station], labels }, { legends: false });
+    expect(drawing).not.toContain(">Wilson Ave<");
+    expect(drawing.match(/>Wilson Avenue</g)?.length).toBe(2);
+    expect(drawing).toMatch(/id="ibx-station-names"[\s\S]*fill="#f04e98"[\s\S]*>X</);
+  });
+
+  test("are placed before the other names, without overlapping them", () => {
+    const stops: Stop[] = [
+      { name: "Wilson Av", at: [1000, 1000], system: "subway", routes: ["L"] },
+    ];
+    const placed = placeStops({ ...MAP, stations: [station], stops }, [], boldWidth);
+    expect(placed.map(({ system }) => system)).toEqual(["ibx", "subway"]);
+    const [ibx, subway] = placed.map(({ box }) => box);
+    expect(ibx && subway && touches(ibx, subway)).toBe(false);
   });
 });
 

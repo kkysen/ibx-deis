@@ -3,6 +3,7 @@
 import { around, type Box, bounds, inside, overlap, pathBox, touches } from "./boxes.ts";
 import {
   DECK_PATTERN,
+  IBX_PINK,
   type KnownLayer,
   LAYERS,
   type LayerId,
@@ -11,7 +12,15 @@ import {
 } from "./layers.ts";
 import { LEGEND_BOXES, legends } from "./legends.ts";
 import { type MapData, type Mark, type MarkLayer, type Point, SHAPE_LAYERS } from "./mapdata.ts";
-import { BULLET, BULLET_STEP, type PlacedStop, placeStops, STOP_SIZE, spread } from "./place.ts";
+import {
+  BULLET,
+  BULLET_STEP,
+  isStationName,
+  type PlacedStop,
+  placeStops,
+  STOP_SIZE,
+  spread,
+} from "./place.ts";
 import { type Attributes, attributes, type Element, serialize } from "./svg.ts";
 import { ends, outline } from "./temporal.ts";
 import { boldWidth, FONT, type Measure } from "./text.ts";
@@ -157,12 +166,13 @@ function deisLabels(map: MapData): Item[] {
   });
 }
 
-function stopName({ name, width, routes, box }: PlacedStop): Item {
+function stopName({ name, width, system, routes, box }: PlacedStop): Item {
   const [left, top] = box;
   const bullets = routes.flatMap((route, i): Element[] => {
     const x = left + BULLET + i * BULLET_STEP;
     const y = top + STOP_SIZE * 1.15 + BULLET + 6;
-    const color = routeColor(route);
+    const color = system === "ibx" ? IBX_PINK : routeColor(route);
+    const dark = "NQRW".includes(route);
     return [
       {
         tag: "circle",
@@ -171,7 +181,7 @@ function stopName({ name, width, routes, box }: PlacedStop): Item {
       text(route, [x, y + 16], {
         "font-size": 46,
         "text-anchor": "middle",
-        fill: "NQRW".includes(route) ? "#000" : "#fff",
+        fill: dark ? "#000" : "#fff",
         stroke: "none",
       }),
     ];
@@ -278,21 +288,24 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
   // The DEIS legend covers a few stations, whose names would point at nothing.
   const covered = (at: Point) =>
     withLegends && LEGEND_BOXES.some((legend) => overlap(legend, around(at, 0.5)) > 0);
+  // The stations' big names replace the DEIS's small ones.
+  const labels = map.labels.filter((own) => !isStationName(own, map.stations));
   const stops = placeStops(
-    { ...map, stops: map.stops.filter((stop) => !covered(stop.at)) },
+    { ...map, labels, stops: map.stops.filter((stop) => !covered(stop.at)) },
     reserved,
     measure,
   );
-  const names = (system: "subway" | "lirr") =>
+  const names = (system: PlacedStop["system"]) =>
     stops.filter((stop) => stop.system === system).map(stopName);
   const items: Partial<Record<LayerId, Item[]>> = {
     moderate: marks("moderate").map((mark) => dot(mark)),
     severe: marks("severe").map((mark) => dot(mark)),
-    labels: deisLabels(map),
+    labels: deisLabels({ ...map, labels }),
     "existing-entrances": marks("existing-entrances").map((mark) => dot(mark)),
     "existing-elevators": marks("existing-elevators").map((mark) => square(mark, 7)),
     "existing-subway-names": names("subway"),
     "existing-lirr-names": names("lirr"),
+    "ibx-station-names": names("ibx"),
     "speed-limit": marks("speed-limit").map(({ label: words = "", at }) =>
       label(text(words, at, { "text-anchor": "start", ...HALO }), [
         at[0],
