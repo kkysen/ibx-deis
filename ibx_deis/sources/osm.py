@@ -4,7 +4,8 @@ Coordinates are EPSG:2263, the New York State Plane.
 """
 
 import json
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
+from functools import cache
 from pathlib import Path
 from typing import Literal, TypedDict
 
@@ -28,7 +29,15 @@ STREETS = {
     "trunk",
     "motorway",
 }
-KEYS = ("railway", "public_transport", "building", "highway", "area:railway", "station")
+# Every tag that `kind_of` looks for, so that osmium can skip the rest before Python sees them.
+TAGS = [
+    *(("railway", value) for value in sorted(RAIL | {"platform", "platform_edge", "station"})),
+    ("public_transport", "platform"),
+    ("public_transport", "station"),
+    ("building", "train_station"),
+    *(("highway", value) for value in sorted(STREETS)),
+]
+FAR = 0.2  # degrees: farther than any one way reaches
 
 
 class Way(TypedDict):
@@ -67,40 +76,50 @@ def is_lirr(tags: dict[str, str]) -> bool:
     return "Long Island" in who or "LIRR" in who
 
 
+@cache
+def transformer() -> Transformer:
+    """Kept, as making one takes milliseconds."""
+    return Transformer.from_crs(4326, 2263, always_xy=True)
+
+
 def to_feet(spots: Sequence[tuple[float, float]]) -> list[tuple[float, float]]:
-    turn = Transformer.from_crs(4326, 2263, always_xy=True)
-    return [turn.transform(lon, lat) for lon, lat in spots]
+    return [transformer().transform(lon, lat) for lon, lat in spots]
+
+
+def nearby(node: osmium.osm.NodeRef) -> bool:
+    """Whether a way that ends here could reach the area."""
+    if not node.location.valid():
+        return False
+    lon, lat = node.location.lon, node.location.lat
+    return WEST - FAR < lon < EAST + FAR and SOUTH - FAR < lat < NORTH + FAR
 
 
 def ways_in(extract: Path) -> list[Way]:
     """Every way of a kind that's wanted, cut down to its points in the area."""
-    found: list[tuple[WayKind, int, dict[str, str], list[int]]] = []
-    ways = osmium.FileProcessor(str(extract), osmium.osm.WAY)
-    for item in ways.with_filter(osmium.filter.KeyFilter(*KEYS)):
-        if not isinstance(item, osmium.osm.Way):
+    ways = (
+        osmium.FileProcessor(str(extract), osmium.osm.NODE | osmium.osm.WAY)
+        .with_locations()
+        .with_filter(osmium.filter.EntityFilter(osmium.osm.WAY))
+        .with_filter(osmium.filter.TagFilter(*TAGS))
+    )
+    out: list[Way] = []
+    for item in ways:
+        # Most of the state's ways are far away, and looking at all of their points is slow.
+        if not isinstance(item, osmium.osm.Way) or not (
+            nearby(item.nodes[0]) or nearby(item.nodes[-1])
+        ):
             continue
         tags = {tag.k: tag.v for tag in item.tags}
         kind = kind_of(tags)
-        if kind is not None:
-            kept = {"name": tags.get("name", "")} if kind == "street" else tags
-            found.append((kind, item.id, kept, [node.ref for node in item.nodes]))
-    places = places_of(extract, {ref for *_, refs in found for ref in refs})
-    out: list[Way] = []
-    for kind, ident, tags, refs in found:
-        spots = [places[ref] for ref in refs if ref in places]
+        if kind is None:
+            continue
+        places = [node.location for node in item.nodes if node.location.valid()]
+        spots = [(place.lon, place.lat) for place in places if within(place.lon, place.lat)]
         if len(spots) >= 2:
             feet = [(round(x, 2), round(y, 2)) for x, y in to_feet(spots)]
-            out.append({"kind": kind, "id": ident, "tags": tags, "xy": feet})
+            kept = {"name": tags.get("name", "")} if kind == "street" else tags
+            out.append({"kind": kind, "id": item.id, "tags": kept, "xy": feet})
     return out
-
-
-def places_of(extract: Path, wanted: Iterable[int]) -> dict[int, tuple[float, float]]:
-    nodes = osmium.FileProcessor(str(extract), osmium.osm.NODE)
-    places: dict[int, tuple[float, float]] = {}
-    for node in nodes.with_filter(osmium.filter.IdFilter(wanted)):
-        if isinstance(node, osmium.osm.Node) and within(node.location.lon, node.location.lat):
-            places[node.id] = (node.location.lon, node.location.lat)
-    return places
 
 
 def lirr_stations_in(extract: Path) -> list[LirrStation]:

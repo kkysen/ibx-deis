@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from ibx_deis.sources import fetch
-from ibx_deis.sources.osm import WayKind, kind_of
+from ibx_deis.sources.osm import TAGS, WayKind, kind_of
 from ibx_deis.sources.steps import sources
 from ibx_deis.sources.text import tidy
 
@@ -59,6 +59,12 @@ def test_tidy_keeps_columns_apart() -> None:
 )
 def test_kind_of(tags: dict[str, str], kind: WayKind | None) -> None:
     assert kind_of(tags) == kind
+    # What osmium skips has to be of no kind.
+    assert kind is None or any(tag in TAGS for tag in tags.items())
+
+
+def test_osmium_keeps_only_tags_with_a_kind() -> None:
+    assert all(kind_of({key: value}) for key, value in TAGS)
 
 
 def test_every_source_is_pinned() -> None:
