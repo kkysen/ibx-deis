@@ -14,6 +14,7 @@ const OVERSCAN = 0.3; // of the window, on each side
 const SETTLE = 140; // ms
 const MOST = 6; // screen pixels per map pixel
 const TAP = 8; // px
+const LEGIBLE = 3; // px: smaller letters than this aren't drawn
 
 /** Where the window's corner is on the map, and screen pixels per map pixel. */
 interface Camera {
@@ -30,9 +31,10 @@ export interface Events {
   enter: () => void;
 }
 
-interface Turned {
+interface Culled {
   element: SVGElement;
   box: Box; // on the map
+  size: number; // of its letters, on the map, or infinite if it has none
   shows: boolean;
 }
 
@@ -46,11 +48,12 @@ export class Viewer {
   #animation = 0;
   #pointers = new Map<number, Point>();
   /**
-   * The elements with a `transform` of their own, such as street names.
-   * Zoomed in, Chromium gives each one a layer of its own, even far outside the window,
+   * The lettering, and whatever else has a `transform` of its own.
+   * Zoomed in, Chromium gives each turned element a layer of its own, even far outside the window,
    * and takes up to a second for a frame. So those outside are hidden.
+   * Lettering too small to read is too, since laying it out is most of the time that the page takes to open.
    */
-  readonly #turned: Turned[] = [];
+  readonly #culled: Culled[];
   #pressed: { at: Point; moved: boolean } | undefined;
 
   constructor(
@@ -61,19 +64,22 @@ export class Viewer {
   ) {
     svg.style.transformOrigin = "0 0";
     svg.setAttribute("preserveAspectRatio", "none");
+    this.#culled = [
+      ...svg.querySelectorAll<SVGElement>("text[data-box], g[data-box], [data-spot]"),
+    ].map((element) => {
+      const [left = 0, top = 0, right = 0, bottom = 0] = (
+        element.dataset.box ??
+        element.dataset.spot ??
+        ""
+      )
+        .split(" ")
+        .map(Number);
+      const size = element.closest("[font-size]")?.getAttribute("font-size") ?? Infinity;
+      element.style.display = "none";
+      return { element, box: [left, top, right, bottom], size: Number(size), shows: false };
+    });
     this.#measure();
     this.#draw(false);
-    const corner = svg.getBoundingClientRect();
-    const { left, top, scale } = this.#drawn;
-    this.#turned = [...svg.querySelectorAll<SVGElement>("[transform]")].map((element) => {
-      const rect = element.getBoundingClientRect();
-      const [x, y] = [
-        left + (rect.left - corner.left) / scale,
-        top + (rect.top - corner.top) / scale,
-      ];
-      const box: Box = [x, y, x + rect.width / scale, y + rect.height / scale];
-      return { element, box, shows: true };
-    });
     this.#listen();
   }
 
@@ -233,11 +239,12 @@ export class Viewer {
   }
 
   #cull(area: Box): void {
-    for (const turned of this.#turned) {
-      const shows = touches(turned.box, area);
-      if (shows === turned.shows) continue;
-      turned.shows = shows;
-      turned.element.style.display = shows ? "" : "none";
+    const least = LEGIBLE / this.#drawn.scale;
+    for (const culled of this.#culled) {
+      const shows = culled.size > least && touches(culled.box, area);
+      if (shows === culled.shows) continue;
+      culled.shows = shows;
+      culled.element.style.display = shows ? "" : "none";
     }
   }
 

@@ -55,7 +55,7 @@ function clipper(svg: SVGSVGElement) {
 }
 
 function start(map: MapData, box: HTMLElement, main: HTMLElement): void {
-  box.innerHTML = render(map, { legends: false, keepHidden: true, hover: "data" });
+  box.innerHTML = render(map, { legends: false, keepHidden: true, joined: true, hover: "data" });
   const svg = box.querySelector("svg");
   if (!svg) throw new Error("the map has no drawing");
   svg.querySelector(":scope > title")?.remove(); // or the browser shows it everywhere

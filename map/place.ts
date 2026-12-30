@@ -56,6 +56,9 @@ export function place(at: Point, [w, h]: Point, { page, taken, dots, others }: S
   const [x0, y0] = at;
   const reach = Math.max(...GAPS) + Math.max(w, h);
   const near = dots.filter(([x, y]) => Math.abs(x - x0) < reach && Math.abs(y - y0) < reach);
+  const covers = taken.filter((other) => touches(other, around(at, reach)));
+  // Farther away than this, a station can't be the nearest to any spot tried here.
+  const rivals = others.filter((other) => Math.hypot(other[0] - x0, other[1] - y0) < 3 * reach);
   let best: Box = [x0, y0, x0 + w, y0 + h];
   let least = Infinity;
   for (const gap of GAPS) {
@@ -68,10 +71,10 @@ export function place(at: Point, [w, h]: Point, { page, taken, dots, others }: S
       ];
       for (const [x, y] of corners) {
         const box: Box = [x, y, x + w, y + h];
-        const covered = taken.reduce((sum, other) => sum + overlap(box, other), 0);
+        const covered = covers.reduce((sum, other) => sum + overlap(box, other), 0);
         const offPage = w * h - overlap(box, page);
         const inside = near.filter(([a, b]) => a > x && a < x + w && b > y && b < y + h).length;
-        const nearest = others.reduce((low, other) => Math.min(low, away(other, box)), Infinity);
+        const nearest = rivals.reduce((low, other) => Math.min(low, away(other, box)), Infinity);
         const rival = Math.max(0, away(at, box) + 25 - nearest);
         const leftOf = x < x0 - w * 0.9 ? 300 : 0;
         const cost = covered * 3 + offPage * 5 + inside * 2500 + gap * 45 + rival * 250 + leftOf;

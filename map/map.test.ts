@@ -7,6 +7,7 @@ import { place, spread } from "./place.ts";
 import { render } from "./render.ts";
 import { outline, simplify } from "./temporal.ts";
 import { boldWidth } from "./text.ts";
+import { tiled } from "./tiles.ts";
 
 const MAP: MapData = {
   width: 28736,
@@ -194,6 +195,21 @@ test("pathBox() reads relative and absolute paths", () => {
   expect(pathBox("M1.5 2.0L-3 4z")).toEqual([-3, 2, 1.5, 4]);
   expect(pathBox("M10 10l-.5 -2.25 1 0")).toEqual([9.5, 7.75, 10.5, 10]);
   expect(() => pathBox("M0 0C1 1 2 2 3 3")).toThrow();
+});
+
+test("tiled() joins shapes that look the same, unless they overlap", () => {
+  const [a, b, over, far] = [
+    "M0 0l5 0 0 5z",
+    "M10 0l5 0 0 5z",
+    "M2 0l5 0 0 5z",
+    "M9000 0l5 0 0 5z",
+  ];
+  expect(tiled([a, b, over, far].map((d) => ({ d })))).toEqual([
+    { d: a + b },
+    { d: over },
+    { d: far },
+  ]);
+  expect(tiled([{ d: a, title: "A" }, { d: b }])).toEqual([{ d: a, title: "A" }, { d: b }]);
 });
 
 test("the Temporal Separation outline runs beside its line", () => {

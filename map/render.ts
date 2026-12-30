@@ -15,6 +15,7 @@ import { BULLET, BULLET_STEP, type PlacedStop, placeStops, STOP_SIZE, spread } f
 import { type Attributes, attributes, type Element, type Hover, serialize } from "./svg.ts";
 import { ends, outline } from "./temporal.ts";
 import { boldWidth, FONT, type Measure } from "./text.ts";
+import { tiled } from "./tiles.ts";
 
 export interface Options {
   /** The layers to hide. The others show. By default, those that the table hides at first. */
@@ -27,6 +28,8 @@ export interface Options {
   within?: Box;
   /** Draw the clickable legends, which also keeps hidden layers. On by default. */
   legends?: boolean;
+  /** Join shapes that look the same, for the page to draw faster. */
+  joined?: boolean;
   /** The picture's size, if it isn't a tenth of the map's. */
   size?: readonly [number, number];
   hover?: Hover;
@@ -204,7 +207,7 @@ function curves(map: MapData, measure: Measure): PlacedCurve[] {
         tag: "path",
         attributes: { d: `M${x0} ${y0}H${x1}V${y1}H${x0}z`, fill: "#fff", "stroke-width": 5 },
       },
-      text(words, [x, y + size * 0.36], { "font-size": size, fill: "#000", stroke: "none" }),
+      text(words, [x, y + size * 0.36], { fill: "#000", stroke: "none" }),
     ];
     const labelBox = bounds([
       [box[0], box[1]],
@@ -212,7 +215,10 @@ function curves(map: MapData, measure: Measure): PlacedCurve[] {
       [mx, my],
     ]);
     return {
-      items: [...tracks, ...callout.map((element) => label(element, labelBox))],
+      items: [
+        ...tracks,
+        label({ tag: "g", attributes: { "font-size": size }, children: callout }, labelBox),
+      ],
       box,
     };
   });
@@ -339,9 +345,10 @@ export function render(map: MapData, options: Options = {}): string {
     items
       .filter(kept)
       .map(({ element, box, label: isLabel }) => {
-        // For the page to know which labels an edge would cut.
-        const spot = hover === "data" && isLabel && { "data-box": box().map(Math.round).join(" ") };
+        // For the page to know which labels an edge would cut, and what is outside the window.
         const { attributes: own } = element;
+        const name = isLabel ? "data-box" : own?.transform && "data-spot";
+        const spot = hover === "data" && name && { [name]: box().map(Math.round).join(" ") };
         return `${serialize(spot ? { ...element, attributes: { ...own, ...spot } } : element, hover)}\n`;
       })
       .join("");
@@ -349,7 +356,8 @@ export function render(map: MapData, options: Options = {}): string {
   const contents = ({ id, hover: layerHover, parts }: KnownLayer): string => {
     const [first = "", ...rest] = (parts ?? shapesOf(id)).map(
       ({ from, style = {}, hover: partHover }) => {
-        const shapes = map.shapes[from] ?? [];
+        const all = map.shapes[from] ?? [];
+        const shapes = options.joined ? tiled(all) : all;
         return draw(shapes.map(({ d, title = partHover }) => shape(d, style, title, layerHover)));
       },
     );
