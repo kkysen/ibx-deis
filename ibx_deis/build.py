@@ -27,6 +27,7 @@ class Outputs:
     map: Step  # `map.json`
     svg: Step  # `ibx-map.svg`
     png: Step  # `ibx-map.png`
+    small: Step  # `overview.webp`
 
 
 def outputs(root: Path) -> Outputs:
@@ -54,7 +55,12 @@ def outputs(root: Path) -> Outputs:
     )
     picture = Step("svg", svg.run, {"map": whole, "drawer": root / "map"})
     inputs = {"svg": picture, **fonts(data)}
-    return Outputs(whole, picture, Step("png", render.run, inputs, {"scale": PNG_SCALE}))
+    return Outputs(
+        map=whole,
+        svg=picture,
+        png=Step("png", render.run, inputs, {"scale": PNG_SCALE}),
+        small=Step("small-pictures", render.run_small, inputs),
+    )
 
 
 def build(root: Path, *, prune: bool, memory: int) -> list[Path]:
@@ -62,7 +68,12 @@ def build(root: Path, *, prune: bool, memory: int) -> list[Path]:
     steps = outputs(root)
     out = root / "out"
     out.mkdir(exist_ok=True)
-    files = {"map.json": steps.map, "ibx-map.svg": steps.svg, "ibx-map.png": steps.png}
+    files = {
+        "map.json": steps.map,
+        "ibx-map.svg": steps.svg,
+        "ibx-map.png": steps.png,
+        "overview.webp": steps.small,
+    }
     # Flushed, so that a log shows each step when it finishes.
     with Build(root / ".cache" / "steps", partial(print, flush=True), memory=memory) as run:
         for name, folder in at_once(run.path_of, files).items():

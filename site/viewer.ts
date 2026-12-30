@@ -1,20 +1,18 @@
 /**
  * Pans and zooms the map.
  *
- * Drawing its 30,000 shapes takes up to about 0.1 s, too long for every frame.
- * So a gesture only moves the finished drawing, and the map is drawn again at its new size once it stops,
- * or when it has gone past what was drawn. The drawing is bigger than the window, to leave some room for that.
+ * Every frame puts together finished tiles, and once a gesture stops, tiles for just that scale are asked for.
  */
 
-import { type Box, touches } from "../map/boxes.ts";
+import type { Box } from "../map/boxes.ts";
 import type { Point } from "../map/mapdata.ts";
+import { type Tiles, WHOLE } from "./tiles.ts";
 import type { View } from "./view.ts";
 
-const OVERSCAN = 0.3; // of the window, on each side
-const SETTLE = 140; // ms
+const AHEAD = 0.5; // of the window: how far past its edges to have tiles ready
+const SETTLE = 100; // ms
 const MOST = 6; // screen pixels per map pixel
 const TAP = 8; // px
-const LEGIBLE = 3; // px: smaller letters than this aren't drawn
 
 /** Where the window's corner is on the map, and screen pixels per map pixel. */
 interface Camera {
@@ -31,55 +29,30 @@ export interface Events {
   enter: () => void;
 }
 
-interface Culled {
-  element: SVGElement;
-  box: Box; // on the map
-  size: number; // of its letters, on the map, or infinite if it has none
-  shows: boolean;
-}
-
 export class Viewer {
   #camera: Camera = { left: 0, top: 0, scale: 1 };
-  #drawn: Camera = { left: 0, top: 0, scale: 1 };
+  #sharp = 0; // the scale that there are tiles just for
   #size: Point = [1, 1];
   #cover = { left: 0, bottom: 0 }; // how much of the window the panel covers
   #settle = 0;
   #frame = 0;
   #animation = 0;
   #pointers = new Map<number, Point>();
-  /**
-   * The lettering, and whatever else has a `transform` of its own.
-   * Zoomed in, Chromium gives each turned element a layer of its own, even far outside the window,
-   * and takes up to a second for a frame. So those outside are hidden.
-   * Lettering too small to read is too, since laying it out is most of the time that the page takes to open.
-   */
-  readonly #culled: Culled[];
   #pressed: { at: Point; moved: boolean } | undefined;
+
+  readonly #canvas: CanvasRenderingContext2D;
 
   constructor(
     private readonly box: HTMLElement,
-    private readonly svg: SVGSVGElement,
+    canvas: HTMLCanvasElement,
+    private readonly tiles: Tiles,
     private readonly page: Point,
     private readonly events: Events,
   ) {
-    svg.style.transformOrigin = "0 0";
-    svg.setAttribute("preserveAspectRatio", "none");
-    this.#culled = [
-      ...svg.querySelectorAll<SVGElement>("text[data-box], g[data-box], [data-spot]"),
-    ].map((element) => {
-      const [left = 0, top = 0, right = 0, bottom = 0] = (
-        element.dataset.box ??
-        element.dataset.spot ??
-        ""
-      )
-        .split(" ")
-        .map(Number);
-      const size = element.closest("[font-size]")?.getAttribute("font-size") ?? Infinity;
-      element.style.display = "none";
-      return { element, box: [left, top, right, bottom], size: Number(size), shows: false };
-    });
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error("no canvas");
+    this.#canvas = context;
     this.#measure();
-    this.#draw(false);
     this.#listen();
   }
 
@@ -127,7 +100,7 @@ export class Viewer {
     const to = this.#cameraFor(view);
     if (!smooth || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       this.#camera = to;
-      this.#draw();
+      this.#stop();
       return;
     }
     const from = this.#camera;
@@ -173,6 +146,10 @@ export class Viewer {
   #measure(): void {
     const { width, height } = this.box.getBoundingClientRect();
     this.#size = [Math.max(1, width), Math.max(1, height)];
+    const { canvas } = this.#canvas;
+    const [wide, tall] = this.#size.map((side) => Math.round(side * devicePixelRatio));
+    if (canvas.width === wide && canvas.height === tall) return;
+    [canvas.width, canvas.height] = [wide ?? 1, tall ?? 1];
   }
 
   /** Zooms about a point of the screen, which stays where it is. */
@@ -193,59 +170,69 @@ export class Viewer {
       scale: camera.scale,
     };
     clearTimeout(this.#settle);
-    this.#settle = window.setTimeout(() => this.#draw(), SETTLE);
-    if (!this.#frame) this.#frame = requestAnimationFrame(() => this.#follow());
-  }
-
-  /** Moves the finished drawing to match the camera. */
-  #follow(): void {
-    this.#frame = 0;
-    const [wide, tall] = this.#size;
-    const by = this.#camera.scale / this.#drawn.scale;
-    const left = (this.#drawn.left - this.#camera.left) * this.#camera.scale;
-    const top = (this.#drawn.top - this.#camera.top) * this.#camera.scale;
-    const right = left + wide * (1 + 2 * OVERSCAN) * by;
-    const bottom = top + tall * (1 + 2 * OVERSCAN) * by;
-    const short = left > 0 || top > 0 || right < wide || bottom < tall;
-    if (short || by > 4) {
-      this.#draw(false);
-    } else {
-      this.svg.style.willChange = "transform";
-      this.svg.style.transform = `translate(${left}px, ${top}px) scale(${by})`;
-    }
+    this.#settle = window.setTimeout(() => this.#stop(), SETTLE);
+    this.redraw();
     this.events.moved();
   }
 
-  #draw(settled = true): void {
-    const [wide, tall] = this.#size;
+  /** Draws the next frame, as something in it changed. */
+  redraw(): void {
+    if (!this.#frame) this.#frame = requestAnimationFrame(() => this.#draw());
+  }
+
+  /** What's in the window, and some way past its edges. */
+  #around(past = 0): Box {
     const { left, top, scale } = this.#camera;
-    this.#drawn = {
-      left: left - (wide * OVERSCAN) / scale,
-      top: top - (tall * OVERSCAN) / scale,
-      scale,
-    };
-    const [w, h] = [wide * (1 + 2 * OVERSCAN), tall * (1 + 2 * OVERSCAN)];
-    this.svg.setAttribute("width", String(w));
-    this.svg.setAttribute("height", String(h));
-    const { left: x, top: y } = this.#drawn;
-    this.svg.setAttribute("viewBox", `${x} ${y} ${w / scale} ${h / scale}`);
-    this.svg.style.transform = `translate(${-wide * OVERSCAN}px, ${-tall * OVERSCAN}px)`;
-    this.#cull([x, y, x + w / scale, y + h / scale]);
-    if (!settled) return;
+    const [wide, tall] = [this.#size[0] / scale, this.#size[1] / scale];
+    return [
+      left - wide * past,
+      top - tall * past,
+      left + wide * (1 + past),
+      top + tall * (1 + past),
+    ];
+  }
+
+  #draw(): void {
+    cancelAnimationFrame(this.#frame);
+    this.#frame = 0;
+    const { left, top, scale } = this.#camera;
+    const device = scale * devicePixelRatio;
+    const sharp = this.tiles.draw(this.#canvas, { left, top, scale: device });
+    const busy = String(!sharp);
+    if (this.box.ariaBusy !== busy) this.box.ariaBusy = busy;
+    if (device === this.#sharp) return;
+    // Tiles for every scale on the way would never be done in time, but some near enough are.
+    this.tiles.want([{ area: this.#around(), scale: 2 ** Math.round(Math.log2(device)) }]);
+  }
+
+  /** Makes everything sharp, and then gets ready for wherever the map may go next. */
+  #stop(): void {
     clearTimeout(this.#settle);
-    this.svg.style.willChange = "";
+    this.#sharp = this.#camera.scale * devicePixelRatio;
+    this.#ask();
+    this.#draw();
     this.events.moved();
     this.events.settled();
   }
 
-  #cull(area: Box): void {
-    const least = LEGIBLE / this.#drawn.scale;
-    for (const culled of this.#culled) {
-      const shows = culled.size > least && touches(culled.box, area);
-      if (shows === culled.shows) continue;
-      culled.shows = shows;
-      culled.element.style.display = shows ? "" : "none";
-    }
+  #ask(): void {
+    const scale = this.#sharp;
+    this.tiles.want([
+      { area: this.#around(), scale },
+      { area: [0, 0, ...this.page], scale: WHOLE },
+      { area: this.#around(AHEAD), scale },
+      { area: this.#around(), scale: 2 ** Math.round(Math.log2(scale) - 1) },
+      { area: this.#around(-0.25), scale: 2 ** Math.round(Math.log2(scale) + 1) },
+    ]);
+  }
+
+  /** Shows the map again after its layers changed. */
+  refresh(): void {
+    this.#stop();
+  }
+
+  toMap(at: Point): Point {
+    return this.#toMap(at);
   }
 
   #at(event: MouseEvent): Point {
@@ -347,7 +334,7 @@ export class Viewer {
       const { view } = this;
       this.#measure();
       this.#camera = this.#cameraFor(view);
-      this.#draw();
+      this.#stop();
     }).observe(box);
   }
 }

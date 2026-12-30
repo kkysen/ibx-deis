@@ -1,15 +1,18 @@
-import { type Box, inside, shared, touches } from "../map/boxes.ts";
-import { LAYERS, type SwitchId } from "../map/layers.ts";
-import type { MapData } from "../map/mapdata.ts";
+import { type Box, shared, touches } from "../map/boxes.ts";
+import type { Header } from "../map/ink.ts";
+import type { SwitchId } from "../map/layers.ts";
+import type { MapData, Point } from "../map/mapdata.ts";
 import { render } from "../map/render.ts";
 import { iconButton, make } from "./dom.ts";
 import { type Format, Panel } from "./panel.ts";
-import { download, fontCss, svgBlob, toPng } from "./save.ts";
+import { download, FONTS, fontCss, svgBlob, toPng } from "./save.ts";
 import * as words from "./strings.ts";
-import { Tooltip } from "./tooltip.ts";
+import { Tiles } from "./tiles.ts";
+import { near, Tooltip } from "./tooltip.ts";
 import {
   alongLine,
   fromHash,
+  HIDDEN_AT_FIRST,
   hiddenLayers,
   pictureSize,
   type State,
@@ -22,45 +25,26 @@ import {
 } from "./view.ts";
 import { Viewer } from "./viewer.ts";
 
-const SVG = "http://www.w3.org/2000/svg";
 const STATION_FEET = 1600; // across the shorter side, when a station is chosen
 const WIDE = matchMedia("(min-width: 48rem)");
 
-/** Puts the layers inside a group that can be cut to a box, without the labels that its edge cuts. */
-function clipper(svg: SVGSVGElement) {
-  const clip = document.createElementNS(SVG, "clipPath");
-  clip.id = "within";
-  const edge = clip.appendChild(document.createElementNS(SVG, "path"));
-  const all = document.createElementNS(SVG, "g");
-  all.append(...svg.querySelectorAll(":scope > g"));
-  svg.append(clip, all);
-  const labels = [...all.querySelectorAll<SVGElement>("[data-box]")].map((element) => {
-    const [left = 0, top = 0, right = 0, bottom = 0] = (element.dataset.box ?? "")
-      .split(" ")
-      .map(Number);
-    return { element, box: [left, top, right, bottom] as const };
-  });
-  return (within?: Box) => {
-    for (const { element, box } of labels) {
-      element.style.visibility = within && !inside(box, within) ? "hidden" : "";
-    }
-    if (!within) {
-      all.removeAttribute("clip-path");
-      return;
-    }
-    const [left, top, right, bottom] = within;
-    edge.setAttribute("d", `M${left} ${top}H${right}V${bottom}H${left}z`);
-    all.setAttribute("clip-path", "url(#within)");
-  };
+/** The map itself, which only saving a picture needs. */
+async function wholeMap(): Promise<MapData> {
+  const found = await fetch("map.json");
+  if (!found.ok) throw new Error(`map.json: ${found.status}`);
+  return found.json();
 }
 
-function start(map: MapData, box: HTMLElement, main: HTMLElement): void {
-  box.innerHTML = render(map, { legends: false, keepHidden: true, joined: true, hover: "data" });
-  const svg = box.querySelector("svg");
-  if (!svg) throw new Error("the map has no drawing");
-  svg.querySelector(":scope > title")?.remove(); // or the browser shows it everywhere
-  svg.setAttribute("aria-hidden", "true");
-  const clip = clipper(svg);
+function start(map: Header, box: HTMLElement, main: HTMLElement): void {
+  const canvas = make("canvas", { aria: { hidden: "true" } });
+  box.append(canvas);
+  const tiles = new Tiles(map, FONTS, {
+    finished: () => viewer.redraw(),
+    failed: () => {
+      status.hidden = false;
+    },
+  });
+  const status = make("p", { id: "loading", role: "status", hidden: true }, words.LOAD_FAILED);
   const stations = alongLine(map.stations);
   const tooltip = new Tooltip(box);
   let state = fromHash(location.hash, stations);
@@ -85,9 +69,27 @@ function start(map: MapData, box: HTMLElement, main: HTMLElement): void {
     bar.style.width = `${toPixels(map, feet) * viewer.scale}px`;
   };
 
-  const viewer = new Viewer(box, svg, [map.width, map.height], {
+  let asked = 0;
+  /** Shows what's at a point of the window, unless the pointer has moved on by the time that's known. */
+  const point = async (at: Point, reach: number, otherwise?: string) => {
+    const ask = ++asked;
+    const found = await tiles.hover(near(at, reach).map((each) => viewer.toMap(each)));
+    if (ask !== asked) return;
+    const title = found ?? otherwise;
+    if (!title) {
+      hideTooltip();
+      return;
+    }
+    tooltip.show(title, at);
+  };
+  const hideTooltip = () => {
+    asked++;
+    tooltip.hide();
+  };
+
+  const viewer = new Viewer(box, canvas, tiles, [map.width, map.height], {
     moved: () => {
-      tooltip.hide();
+      hideTooltip();
       drawBar();
     },
     settled: () => {
@@ -98,33 +100,28 @@ function start(map: MapData, box: HTMLElement, main: HTMLElement): void {
       // Safari refuses more than 100 changes to the address in 30 seconds.
       written = window.setTimeout(() => history.replaceState(null, "", `#${toHash(state)}`), 300);
     },
-    tap: (at, touch) => {
-      const found = tooltip.find(at, touch ? 16 : 5);
-      if (found) tooltip.show(found, at);
-      else tooltip.hide();
-    },
+    tap: (at, touch) => point(at, touch ? 16 : 5),
     hover: (at) => {
-      const found = at && tooltip.find(at, 5);
-      if (found) tooltip.show(found, at);
-      else tooltip.hide();
+      if (at) point(at, 5);
+      else hideTooltip();
     },
-    enter: () => tooltip.show(tooltip.find(viewer.middle, 16) ?? words.NOTHING_HERE, viewer.middle),
+    enter: () => point(viewer.middle, 16, words.NOTHING_HERE),
   });
 
-  const groups = new Map(LAYERS.map(({ id }) => [id, svg.querySelector<SVGElement>(`#${id}`)]));
+  let showing = "";
   const change = (changes: Partial<State>, gone: readonly (keyof State)[] = []) => {
     const next = { ...state, ...changes };
     for (const key of gone) delete next[key];
     state = next;
-    const hidden = hiddenLayers(state.hidden);
-    for (const [id, group] of groups) {
-      if (hidden.has(id)) group?.setAttribute("display", "none");
-      else group?.removeAttribute("display");
-    }
-    tooltip.hide();
+    hideTooltip();
     panel.update(state);
-    cover();
-    clip(within());
+    const shown = { hidden: hiddenLayers(state.hidden), within: within() };
+    const now = JSON.stringify([[...shown.hidden], shown.within]);
+    if (now === showing) return;
+    showing = now;
+    tiles.show(shown);
+    if (now === AT_FIRST) void overview().then((image) => showing === now && tiles.whole(image));
+    viewer.refresh();
   };
 
   const goToStation = (smooth = true) => {
@@ -142,7 +139,7 @@ function start(map: MapData, box: HTMLElement, main: HTMLElement): void {
     const area = onScreen();
     const side = Math.max(area[2] - area[0], area[3] - area[1]) * viewer.scale;
     const [wide, tall] = pictureSize(area, format === "png" ? longSide : side);
-    const picture = render(map, {
+    const picture = render(await wholeMap(), {
       area,
       size: [wide, tall],
       hidden: hiddenLayers(state.hidden),
@@ -205,7 +202,7 @@ function start(map: MapData, box: HTMLElement, main: HTMLElement): void {
     words.SOURCE_OSM,
   );
   box.append(tooltip.element);
-  main.append(open, panel.element, bar, credit, controls);
+  main.append(status, open, panel.element, bar, credit, controls);
   toggle(WIDE.matches, false);
   WIDE.addEventListener("change", () => cover());
 
@@ -222,33 +219,29 @@ function start(map: MapData, box: HTMLElement, main: HTMLElement): void {
   });
   window.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    if (!tooltip.element.hidden) tooltip.hide();
+    if (!tooltip.element.hidden) hideTooltip();
     else if (!panel.element.hidden) toggle(false);
   });
   follow(false);
 }
 
-async function main(): Promise<void> {
-  const page = make("main");
-  const box = make("div", {
-    id: "map",
-    tabIndex: 0,
-    role: "application",
-    aria: { label: words.MAP_LABEL, description: words.MAP_KEYS },
-  });
-  const status = make("p", { id: "loading", role: "status" }, words.LOADING);
-  page.append(box, status);
-  document.body.append(page);
-  try {
-    const found = await fetch("map.json");
-    if (!found.ok) throw new Error(`map.json: ${found.status}`);
-    const map: MapData = await found.json();
-    start(map, box, page);
-    status.remove();
-  } catch (error) {
-    status.textContent = words.LOAD_FAILED;
-    throw error;
-  }
+const AT_FIRST = JSON.stringify([[...hiddenLayers(HIDDEN_AT_FIRST)], undefined]);
+
+/** The finished picture of the whole map with the layers that show at first. */
+async function overview(): Promise<ImageBitmap> {
+  const found = await fetch("overview.webp");
+  if (!found.ok) throw new Error(`overview.webp: ${found.status}`);
+  return createImageBitmap(await found.blob());
 }
 
-void main();
+const page = make("main");
+const box = make("div", {
+  id: "map",
+  tabIndex: 0,
+  role: "application",
+  aria: { label: words.MAP_LABEL, description: words.MAP_KEYS },
+});
+page.append(box);
+document.body.append(page);
+const header: Header = JSON.parse(document.getElementById("header")?.textContent ?? "");
+start(header, box, page);

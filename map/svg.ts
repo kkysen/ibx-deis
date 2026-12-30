@@ -8,9 +8,6 @@ export interface Element {
   children?: readonly Element[];
 }
 
-/** Hover text as SVG's own `<title>`, or as an attribute for a page that shows its own tooltip. */
-export type Hover = "title" | "data";
-
 export const escapeXml = (text: string): string =>
   text
     .replaceAll("&", "&amp;")
@@ -24,13 +21,16 @@ export function attributes(of: Attributes): string {
   return out;
 }
 
-export function serialize(element: Element, hover: Hover): string {
-  const { tag, title, text = "", children = [] } = element;
-  let open = `<${tag}${attributes(element.attributes ?? {})}`;
-  let body = "";
-  if (title && hover === "data") open += ` data-title="${escapeXml(title)}"`;
-  if (title && hover === "title") body += `<title>${escapeXml(title)}</title>`;
+export function serialize({
+  tag,
+  attributes: own = {},
+  title,
+  text = "",
+  children = [],
+}: Element): string {
+  let body = title ? `<title>${escapeXml(title)}</title>` : "";
   body += escapeXml(text);
-  for (const child of children) body += serialize(child, hover);
+  for (const child of children) body += serialize(child);
+  const open = `<${tag}${attributes(own)}`;
   return body ? `${open}>${body}</${tag}>` : `${open}/>`;
 }

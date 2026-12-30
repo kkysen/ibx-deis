@@ -31,6 +31,8 @@ BLOCK = 256  # rows looked up at once
 COLORS = 256
 WORKERS = 4
 ADLER = 65521
+OVERVIEW = 16  # map pixels to a pixel of the page's first picture, as `WHOLE` in `tiles.ts`
+QUALITY = 78  # of that picture, out of 100
 
 
 class Settings(TypedDict):
@@ -167,10 +169,21 @@ def draw(drawing: Drawing, out: Path, scale: float) -> None:
         write_png(out, size, palette, pool.map(one, range(0, height, STRIP)))
 
 
-def run(inputs: Inputs, out: Path) -> None:
-    settings: Settings = json.loads(inputs["settings"].read_text())
+def fonts_in(inputs: Inputs) -> list[Path]:
     fonts = [font for kind in ("regular", "bold") for font in inputs[kind].glob("*.ttf")]
     if len(fonts) != 2:
         raise FileNotFoundError(f"expected a regular and a bold font, not {fonts}")
-    drawing = read_drawing(inputs["svg"] / "ibx-map.svg", fonts)
+    return fonts
+
+
+def run_small(inputs: Inputs, out: Path) -> None:
+    """The picture that the page starts from."""
+    drawing = read_drawing(inputs["svg"] / "plain.svg", fonts_in(inputs))
+    whole = drawing.strip(0, drawing.height // OVERVIEW, 1 / OVERVIEW)
+    Image.fromarray(whole).save(out / "overview.webp", quality=QUALITY, method=6)
+
+
+def run(inputs: Inputs, out: Path) -> None:
+    settings: Settings = json.loads(inputs["settings"].read_text())
+    drawing = read_drawing(inputs["svg"] / "ibx-map.svg", fonts_in(inputs))
     draw(drawing, out / "ibx-map.png", settings["scale"])

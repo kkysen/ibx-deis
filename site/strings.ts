@@ -6,7 +6,6 @@ export const TITLE = "Interborough Express map";
 export const DESCRIPTION =
   "See the whole proposed Interborough Express on one map, built from the maps in the MTA's Draft Environmental Impact Statement.";
 
-export const LOADING = "Loading the map…";
 export const LOAD_FAILED = "The map didn't load. Check your connection and reload the page.";
 export const NO_SCRIPT = "This map needs JavaScript. You can open the full map as an SVG instead.";
 

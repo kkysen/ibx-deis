@@ -7,10 +7,10 @@ import bold from "@fontsource/open-sans/files/open-sans-latin-700-normal.woff2" 
   type: "file",
 };
 
-const FONTS = [
-  [400, regular],
-  [700, bold],
-] as const;
+export const FONTS = [
+  { weight: "400", file: regular },
+  { weight: "700", file: bold },
+];
 
 async function dataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -23,7 +23,7 @@ async function dataUrl(blob: Blob): Promise<string> {
 
 /** The map's font inside the file, since a picture can't load anything from outside. */
 export async function fontCss(): Promise<string> {
-  const faces = FONTS.map(async ([weight, file]) => {
+  const faces = FONTS.map(async ({ weight, file }) => {
     const found = await fetch(new URL(file, document.baseURI));
     if (!found.ok) throw new Error(`${file}: ${found.status}`);
     const url = await dataUrl(new Blob([await found.arrayBuffer()], { type: "font/woff2" }));

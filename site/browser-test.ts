@@ -8,12 +8,22 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { chromium, type Download, type Page } from "playwright-core";
-import { SWITCHES, switched } from "../map/layers.ts";
+import { SWITCHES } from "../map/layers.ts";
+import type { MapData, Point } from "../map/mapdata.ts";
 import * as words from "./strings.ts";
+import { HIDDEN_AT_FIRST, slug } from "./view.ts";
 
 const executablePath = process.env.CHROME;
 if (!executablePath) throw new Error("set $CHROME to a Chrome or Chromium program");
 const shots = process.argv[2];
+
+const map: MapData = await Bun.file(join(import.meta.dir, "dist", "map.json")).json();
+/** A station by the start of its name, however the rest of it is written. */
+function station(start: string): { at: Point; id: string } {
+  const found = map.stations.find(({ name }) => name.startsWith(start));
+  if (!found) throw new Error(`no station starts with ${start}`);
+  return { at: found.at, id: slug(found.name) };
+}
 
 const BASE = "/ibx-deis/";
 const server = Bun.serve({
@@ -41,20 +51,63 @@ async function open(width: number, height: number, hash = "", dark = false): Pro
     colorScheme: dark ? "dark" : "light",
   });
   page.on("console", (message) => {
+    // An address that hides some layers has no use for the picture that the page starts from.
+    if (/overview\.webp was preloaded .* but not used/.test(message.text())) return;
     if (message.type() === "error" || message.type() === "warning") errors.push(message.text());
   });
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(address + hash);
-  await page.waitForSelector("#map > svg");
-  await page.waitForSelector("#loading", { state: "detached" });
   await settle(page);
   return page;
 }
 
-const settle = (page: Page) => page.waitForTimeout(700);
+/** Waits until every tile in view is drawn, and the address says where that is. */
+const settle = async (page: Page) => {
+  await page.waitForTimeout(700);
+  await page.waitForSelector('#map[aria-busy="false"]');
+  await page.waitForTimeout(100);
+};
 const hash = (page: Page) => new URL(page.url()).hash;
-const viewBox = async (page: Page) =>
-  ((await page.locator("#map > svg").getAttribute("viewBox")) ?? "").split(" ").map(Number);
+/** The middle of the view on the map, and how much of the map is across its shorter side. */
+const view = (page: Page): [number, number, number] => {
+  const [x = 0, y = 0, span = 0] = (/view=([^&]*)/.exec(hash(page))?.[1] ?? "")
+    .split(",")
+    .map(Number);
+  return [x, y, span];
+};
+/** Where the middle of the view is in the window: the panel covers the rest. */
+const middle = (page: Page) =>
+  page.evaluate(() => {
+    const panel = document.getElementById("panel")?.getBoundingClientRect();
+    const shows = panel !== undefined && panel.width > 0;
+    const beside = shows && panel.width < innerWidth;
+    return {
+      x: ((beside ? panel.right : 0) + innerWidth) / 2,
+      y: (shows && !beside ? panel.top : innerHeight) / 2,
+    };
+  });
+
+/** Whether the map looks different than when this was last called with `keep`. */
+const differs = async (page: Page, keep = false): Promise<boolean> => {
+  await settle(page);
+  return page.evaluate((keeps) => {
+    const canvas = document.querySelector<HTMLCanvasElement>("#map canvas");
+    if (!canvas) throw new Error("there's no map");
+    // Chrome warns about reading the page's own canvas more than once.
+    const copy = new OffscreenCanvas(canvas.width, canvas.height).getContext("2d", {
+      willReadFrequently: true,
+    });
+    if (!copy) throw new Error("this browser can't draw");
+    copy.drawImage(canvas, 0, 0);
+    const pixels = copy.getImageData(0, 0, canvas.width, canvas.height).data;
+    const kept = window as unknown as { before?: Uint8ClampedArray };
+    if (keeps) kept.before = pixels;
+    const { before = pixels } = kept;
+    // Blending the same edges again can be a shade off.
+    return pixels.some((value, i) => Math.abs(value - (before[i] ?? 0)) > 8);
+  }, keep);
+};
+
 const shot = async (page: Page, name: string) => {
   if (shots) await page.screenshot({ path: join(shots, `${name}.png`) });
 };
@@ -68,21 +121,26 @@ const checks: [string, () => Promise<void>][] = [
   [
     "each layer's switch works both ways",
     async () => {
-      const page = await open(1300, 850);
+      const page = await open(1300, 850, `#station=${station("Eliot").id}`);
+      // Layers that are drawn at this station, and one that's hidden at first.
+      const here = new Set(["buildings", "streets", "ibx-tracks", "platforms", "option-2"]);
       for (const { id } of SWITCHES) {
         const box = page.locator(`#panel input[value="${id}"]`);
-        const hides = () =>
-          page.evaluate(
-            (ids) =>
-              ids.map((name) => document.getElementById(name)?.getAttribute("display") === "none"),
-            switched(id),
-          );
-        const before = await box.isChecked();
-        for (const shows of [!before, before]) {
-          await box.click();
-          assert.equal(await box.isChecked(), shows, id);
-          assert.deepEqual(new Set(await hides()), new Set([!shows]), id);
-        }
+        const listed = () => new RegExp(`(hide|show)=([^&]*,)?${id}(,|&|$)`).test(hash(page));
+        const settled = async (keep = false) => {
+          if (here.has(id)) return differs(page, keep);
+          await page.waitForTimeout(450);
+          return false;
+        };
+        assert.equal(await box.isChecked(), !HIDDEN_AT_FIRST.has(id), id);
+        await settled(true);
+        await box.click();
+        assert.equal(await box.isChecked(), HIDDEN_AT_FIRST.has(id), id);
+        assert.equal(await settled(), here.has(id), `${id} draws nothing`);
+        assert.ok(listed(), `${id} isn't in ${hash(page)}`);
+        await box.click();
+        assert.ok(!(await settled()), `${id} doesn't come back`);
+        assert.ok(!listed(), `${id} is still in ${hash(page)}`);
       }
       await page.getByRole("button", { name: words.NONE, exact: true }).click();
       assert.equal(await page.locator("#panel li input:checked").count(), 0);
@@ -99,44 +157,39 @@ const checks: [string, () => Promise<void>][] = [
     async () => {
       const page = await open(1300, 850);
       assert.equal(await page.locator("#station option").count(), 20);
-      await page.locator("#station").selectOption("atlantic-avenue");
+      const atlantic = station("Atlantic");
+      await page.locator("#station").selectOption(atlantic.id);
       await settle(page);
-      const [x = 0, y = 0, w = 0, h = 0] = await viewBox(page);
-      assert.ok(x < 23208 && 23208 < x + w && y < 17127 && 17127 < y + h && h < 3000);
+      const [x, y, span] = view(page);
+      assert.ok(Math.hypot(x - atlantic.at[0], y - atlantic.at[1]) < 5 && span < 3000);
       await page.getByRole("button", { name: words.NEXT_STATION }).click();
-      assert.equal(await page.locator("#station").inputValue(), "wilson-avenue");
+      assert.equal(await page.locator("#station").inputValue(), station("Wilson").id);
       await page.getByRole("button", { name: words.PREVIOUS_STATION }).click();
+      await differs(page, true);
       await page.getByLabel(words.ONLY_STATION).click();
-      await settle(page);
-      assert.equal(await page.locator("#map [clip-path]").count(), 1);
-      assert.match(hash(page), /station=atlantic-avenue&sheet=1/);
-      // The labels that the edge would cut are hidden.
-      const cut = await page.evaluate(() => {
-        const labels = [...document.querySelectorAll<SVGElement>("[data-box]")];
-        const hidden = labels.filter((label) => label.style.visibility === "hidden").length;
-        return { hidden, all: labels.length };
-      });
-      assert.ok(cut.hidden > 0 && cut.hidden < cut.all, JSON.stringify(cut));
+      assert.ok(await differs(page), "nothing was cut off");
+      assert.ok(hash(page).includes(`station=${atlantic.id}&sheet=1`), hash(page));
       await shot(page, "station");
       await page.getByLabel(words.ONLY_STATION).click();
-      assert.equal(await page.locator("#map [clip-path]").count(), 0);
+      await settle(page);
+      assert.ok(!hash(page).includes("sheet"), hash(page));
       await page.close();
     },
   ],
   [
     "an address opens the same view again",
     async () => {
-      const page = await open(1300, 850, "#station=remsen-avenue");
+      const page = await open(1300, 850, `#station=${station("Remsen").id}`);
       await page.locator('#panel input[value="severe"]').click();
       await page.locator('#panel input[value="option-2"]').click();
       await page.mouse.move(800, 400);
       await page.mouse.wheel(0, -300);
       await settle(page);
       const link = hash(page);
-      const before = await viewBox(page);
+      const before = view(page);
       const again = await open(1300, 850, link);
       assert.equal(hash(again), link);
-      const after = await viewBox(again);
+      const after = view(again);
       assert.ok(
         before.every((n, i) => Math.abs(n - (after[i] ?? 0)) < 2),
         `${before} ${after}`,
@@ -150,25 +203,25 @@ const checks: [string, () => Promise<void>][] = [
   [
     "panning and zooming by mouse and keyboard",
     async () => {
-      const page = await open(1300, 850, "#station=linden-boulevard");
-      const [x0 = 0] = await viewBox(page);
+      const page = await open(1300, 850, `#station=${station("Linden").id}`);
+      const [x0] = view(page);
       await page.mouse.move(900, 400);
       await page.mouse.down();
       await page.mouse.move(700, 400, { steps: 8 });
       await page.mouse.up();
       await settle(page);
-      const [x1 = 0, , w1 = 0] = await viewBox(page);
+      const [x1, , span1] = view(page);
       assert.ok(x1 > x0);
       await page.locator("#map").focus();
       await page.keyboard.press("ArrowLeft");
       await settle(page);
-      assert.ok(((await viewBox(page))[0] ?? 0) < x1);
+      assert.ok(view(page)[0] < x1);
       await page.keyboard.press("+");
       await settle(page);
-      assert.ok(((await viewBox(page))[2] ?? 0) < w1);
+      assert.ok(view(page)[2] < span1);
       await page.keyboard.press("0");
       await settle(page);
-      assert.ok(((await viewBox(page))[2] ?? 0) > 28736);
+      assert.ok(view(page)[2] > 28000);
       // Zooms in to the limit, and back.
       const slowest = await page.evaluate(async () => {
         const map = document.getElementById("map");
@@ -181,9 +234,9 @@ const checks: [string, () => Promise<void>][] = [
           times.push(performance.now() - last);
           last = performance.now();
         }
-        return times.sort((a, b) => b - a)[6] ?? 0; // the slowest 5% are redraws
+        return times.sort((a, b) => b - a)[6] ?? 0;
       });
-      assert.ok(slowest < 150, `frames of ${slowest} ms`);
+      assert.ok(slowest < 50, `frames of ${slowest} ms`);
       console.log(`  95% of a zoom's frames took under: ${slowest.toFixed(0)} ms`);
       await page.close();
     },
@@ -191,28 +244,22 @@ const checks: [string, () => Promise<void>][] = [
   [
     "hover shows what a thing is",
     async () => {
-      const page = await open(1300, 850, "#station=atlantic-avenue");
-      const spot = await page.evaluate(() => {
-        for (const mark of document.querySelectorAll("#staging [data-title]")) {
-          const { x, y, width, height } = mark.getBoundingClientRect();
-          const at = { x: x + width / 2, y: y + height / 2 };
-          if (at.x > 400 && at.x < 1200 && at.y > 50 && at.y < 800) return at;
-        }
-        return undefined;
-      });
-      assert.ok(spot);
-      await page.mouse.move(spot.x, spot.y);
-      assert.match((await page.locator("#tooltip").textContent()) ?? "", /staging/);
-      assert.equal(await page.locator("#map title").count(), 0);
+      const [staging] = map.marks.staging ?? [];
+      assert.ok(staging);
+      const page = await open(1300, 850, `#view=${staging.at.map(Math.round).join(",")},600`);
+      const { x, y } = await middle(page);
+      await page.mouse.move(x, y);
+      await page.waitForSelector("#tooltip:not([hidden])");
+      assert.match((await page.locator("#tooltip").textContent()) ?? "", /staging/i);
       await page.close();
     },
   ],
   [
     "saved files work on their own",
     async () => {
-      const page = await open(1300, 850, "#station=wilson-avenue&sheet=1&hide=buildings");
+      const page = await open(1300, 850, `#station=${station("Wilson").id}&sheet=1&hide=buildings`);
       const svg = await saved(page, words.SAVE_SVG);
-      assert.equal(svg.suggestedFilename(), "ibx-map-wilson-avenue.svg");
+      assert.equal(svg.suggestedFilename(), `ibx-map-${station("Wilson").id}.svg`);
       const file = join(await mkdtemp(join(tmpdir(), "ibx-")), "saved.svg");
       await svg.saveAs(file);
       const text = await Bun.file(file).text();
@@ -255,28 +302,18 @@ const checks: [string, () => Promise<void>][] = [
         return panel ? panel.scrollWidth - panel.clientWidth : -1;
       });
       assert.equal(inner, 0);
-      await page.locator("#station").selectOption("eliot-avenue");
+      await page.locator("#station").selectOption(station("Eliot").id);
       await settle(page);
       await shot(page, "phone-sheet");
-      const above = await page.evaluate(() => {
-        const station = document.querySelector("#ibx-stations [data-title^='Eliot']");
-        const panel = document.getElementById("panel");
-        const top = panel?.getBoundingClientRect().top ?? 0;
-        return (station?.getBoundingClientRect().bottom ?? Infinity) < top;
-      });
-      assert.ok(above, "the sheet covers the station");
+      const [x, y] = view(page);
+      const { at } = station("Eliot");
+      assert.ok(Math.hypot(x - at[0], y - at[1]) < 5, "the sheet covers the station");
+      const spot = await middle(page);
       await page.getByRole("button", { name: words.CLOSE_PANEL }).tap();
       assert.equal(await page.locator("#panel").isVisible(), false);
-      const spot = await page.evaluate(() => {
-        const box = document
-          .querySelector("#ibx-stations [data-title^='Eliot']")
-          ?.getBoundingClientRect();
-        return box && { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-      });
-      assert.ok(spot);
       await page.touchscreen.tap(spot.x + 5, spot.y);
+      await page.waitForSelector("#tooltip:not([hidden])");
       assert.match((await page.locator("#tooltip").textContent()) ?? "", /\w/);
-      assert.equal(await page.locator("#tooltip").isVisible(), true);
       await page.close();
     },
   ],

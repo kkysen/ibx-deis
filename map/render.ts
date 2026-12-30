@@ -12,7 +12,7 @@ import {
 import { LEGEND_BOXES, legends } from "./legends.ts";
 import { type MapData, type Mark, type MarkLayer, type Point, SHAPE_LAYERS } from "./mapdata.ts";
 import { BULLET, BULLET_STEP, type PlacedStop, placeStops, STOP_SIZE, spread } from "./place.ts";
-import { type Attributes, attributes, type Element, type Hover, serialize } from "./svg.ts";
+import { type Attributes, attributes, type Element, serialize } from "./svg.ts";
 import { ends, outline } from "./temporal.ts";
 import { boldWidth, FONT, type Measure } from "./text.ts";
 import { tiled } from "./tiles.ts";
@@ -32,7 +32,6 @@ export interface Options {
   joined?: boolean;
   /** The picture's size, if it isn't a tenth of the map's. */
   size?: readonly [number, number];
-  hover?: Hover;
   /** CSS to include, such as an embedded font. */
   css?: string;
   /** Whose data this is, written in the bottom corner. */
@@ -41,7 +40,7 @@ export interface Options {
 }
 
 /** Something to draw, and where it is, to know whether a crop includes it. */
-interface Item {
+export interface Item {
   element: Element;
   box: () => Box;
   label?: true; // which is no use cut in half
@@ -55,7 +54,7 @@ const HALO: Attributes = {
   "stroke-linejoin": "round",
   "paint-order": "stroke",
 };
-const CROP_MARGIN = 20; // for the width of lines, which the boxes leave out
+export const CROP_MARGIN = 20; // for the width of lines, which the boxes leave out
 
 const path = (points: readonly Point[], close: boolean): string =>
   `M${points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}${close ? "z" : ""}`;
@@ -315,21 +314,23 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
 const shapesOf = (id: LayerId): Part[] =>
   SHAPE_LAYERS.filter((name) => name === id).map((from) => ({ from }));
 
-export function render(map: MapData, options: Options = {}): string {
-  const {
-    hidden = OFF_AT_FIRST,
-    legends: withLegends = true,
-    hover = "title",
-    measure = boldWidth,
-    within,
-  } = options;
-  const keepHidden = options.keepHidden || withLegends;
+/** A layer with everything in it, from the bottom up. The layers inside it are above its own items. */
+export interface Drawn {
+  layer: KnownLayer;
+  hidden: boolean;
+  items: Item[];
+  inner: Drawn[];
+}
+
+const LEGENDS = true; // whether they're drawn, if the options don't say
+
+/** Every layer to draw, without those that are hidden and not to be kept. */
+export function drawn(map: MapData, options: Options = {}): Drawn[] {
+  const { hidden = OFF_AT_FIRST, legends = LEGENDS, measure = boldWidth, within } = options;
+  const keepHidden = options.keepHidden || legends;
   const page: Box = [0, 0, map.width, map.height];
   const area = options.area ?? page;
-  const width = area[2] - area[0];
-  const height = area[3] - area[1];
-  const [wide, tall] = options.size ?? [fixed(width / 10), fixed(height / 10)];
-  const found = extras(map, withLegends, measure);
+  const found = extras(map, legends, measure);
 
   const crops = options.area !== undefined || within !== undefined;
   const reach = within ?? page;
@@ -341,66 +342,76 @@ export function render(map: MapData, options: Options = {}): string {
     const grown: Box = [left - m, top - m, right + m, bottom + m];
     return touches(grown, area) && touches(grown, reach);
   };
-  const draw = (items: readonly Item[]): string =>
-    items
-      .filter(kept)
-      .map(({ element, box, label: isLabel }) => {
-        // For the page to know which labels an edge would cut, and what is outside the window.
-        const { attributes: own } = element;
-        const name = isLabel ? "data-box" : own?.transform && "data-spot";
-        const spot = hover === "data" && name && { [name]: box().map(Math.round).join(" ") };
-        return `${serialize(spot ? { ...element, attributes: { ...own, ...spot } } : element, hover)}\n`;
-      })
-      .join("");
 
-  const contents = ({ id, hover: layerHover, parts }: KnownLayer): string => {
-    const [first = "", ...rest] = (parts ?? shapesOf(id)).map(
+  const contents = ({ id, hover: layerHover, parts }: KnownLayer): Item[] => {
+    const [first = [], ...rest] = (parts ?? shapesOf(id)).map(
       ({ from, style = {}, hover: partHover }) => {
         const all = map.shapes[from] ?? [];
         const shapes = options.joined ? tiled(all) : all;
-        return draw(shapes.map(({ d, title = partHover }) => shape(d, style, title, layerHover)));
+        return shapes.map(({ d, title = partHover }) => shape(d, style, title, layerHover));
       },
     );
-    return [first, draw(found[id] ?? []), ...rest].join("");
+    return [first, found[id] ?? [], ...rest].flat().filter(kept);
   };
 
-  const layer = (of: KnownLayer): string => {
-    const hides = hidden.has(of.id);
-    if (hides && !keepHidden) return "";
-    const inner = LAYERS.filter((other) => other.parent === of.id).map(layer);
-    const attributesOf = {
-      id: of.id,
-      "inkscape:groupmode": "layer",
-      "inkscape:label": of.name,
-      ...of.style,
-      ...(of.hover && hover === "data" && { "data-title": of.hover }),
-      ...(hides && { display: "none" }),
-    };
-    const title =
-      of.hover && hover === "title" ? serialize({ tag: "title", text: of.hover }, hover) : "";
-    return `<g${attributes(attributesOf)}>\n${title}${contents(of)}${inner.join("")}</g>\n`;
+  const inLayer = (parent: LayerId | undefined): Drawn[] =>
+    LAYERS.filter((layer) => layer.parent === parent)
+      .filter(({ id }) => keepHidden || !hidden.has(id))
+      .map((layer) => ({
+        layer,
+        hidden: hidden.has(layer.id),
+        items: contents(layer),
+        inner: inLayer(layer.id),
+      }));
+  return inLayer(undefined);
+}
+
+export function group({ layer, hidden, items, inner }: Drawn): string {
+  const attributesOf = {
+    id: layer.id,
+    "inkscape:groupmode": "layer",
+    "inkscape:label": layer.name,
+    ...layer.style,
+    ...(hidden && { display: "none" }),
   };
+  const title = layer.hover ? serialize({ tag: "title", text: layer.hover }) : "";
+  const contents = items.map(({ element }) => `${serialize(element)}\n`).join("");
+  return `<g${attributes(attributesOf)}>\n${title}${contents}${inner.map(group).join("")}</g>\n`;
+}
+
+/** The start of a file that shows an area. */
+export function opening(area: Box, [wide, tall]: readonly [number, number], defs = ""): string {
+  const [left, top] = area;
+  const [width, height] = [area[2] - left, area[3] - top];
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="${left} ${top} ${width} ${height}" width="${wide}" height="${tall}" font-family="${FONT}">\n`,
+    "<title>Interborough Express alignment, traced from DEIS Appendices 11C and 11E</title>\n",
+    defs,
+    `<path fill="#fff" d="M${left} ${top}h${width}v${height}h${-width}z"/>\n`,
+  ].join("");
+}
+
+export function render(map: MapData, options: Options = {}): string {
+  const { hidden = OFF_AT_FIRST, legends: withLegends = LEGENDS, within } = options;
+  const area = options.area ?? [0, 0, map.width, map.height];
+  const width = area[2] - area[0];
+  const height = area[3] - area[1];
+  const [wide, tall] = options.size ?? [fixed(width / 10), fixed(height / 10)];
 
   const small = Math.min(width, height) * 0.018;
   const at: Point = [area[2] - small * 0.6, area[3] - small * 0.6];
   const creditStyle = { "font-size": fixed(small, 1), "text-anchor": "end", ...HALO };
   const credit = options.credit
-    ? serialize(
-        text(options.credit, at, { ...creditStyle, "stroke-width": fixed(small / 4, 1) }),
-        hover,
-      )
+    ? serialize(text(options.credit, at, { ...creditStyle, "stroke-width": fixed(small / 4, 1) }))
     : "";
   const clip = within
     ? `<clipPath id="within"><path d="M${within[0]} ${within[1]}H${within[2]}V${within[3]}H${within[0]}z"/></clipPath>`
     : "";
+  const css = options.css ? `<style>${options.css}</style>\n` : "";
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="${area[0]} ${area[1]} ${width} ${height}" width="${wide}" height="${tall}" font-family="${FONT}">\n`,
-    "<title>Interborough Express alignment, traced from DEIS Appendices 11C and 11E</title>\n",
-    options.css ? `<style>${options.css}</style>\n` : "",
-    `<defs>${DECK_PATTERN}${clip}</defs>\n`,
-    `<path fill="#fff" d="M${area[0]} ${area[1]}h${width}v${height}h${-width}z"/>\n`,
+    opening(area, [wide, tall], `${css}<defs>${DECK_PATTERN}${clip}</defs>\n`),
     within ? '<g clip-path="url(#within)">\n' : "",
-    ...LAYERS.filter((of) => !of.parent).map(layer),
+    ...drawn(map, options).map(group),
     within ? "</g>\n" : "",
     withLegends ? legends(map, (id) => !hidden.has(id)) : "",
     credit,

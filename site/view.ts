@@ -97,7 +97,8 @@ export function viewOf(box: Box, [wide, tall]: Point): View {
   return { at: middleOf(box), span: Math.min(wide, tall) / scale };
 }
 
-export const toPixels = (map: MapData, feet: number): number => feet / map.feet_per_pixel;
+export const toPixels = (map: Pick<MapData, "feet_per_pixel">, feet: number): number =>
+  feet / map.feet_per_pixel;
 
 /** The biggest picture of an area with this long side that a browser's canvas can hold. */
 export function pictureSize(area: Box, longSide: number): [number, number] {

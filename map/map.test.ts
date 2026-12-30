@@ -169,7 +169,6 @@ describe("render()", () => {
     const svg = render(MAP);
     expect(svg).toContain("<title>A &amp; B &lt;&quot;1&quot;&gt;</title>");
     expect(svg.match(/<title>Proposed tunnel wall<\/title>/g)).toHaveLength(1);
-    expect(render(MAP, { hover: "data" })).toContain('data-title="A &amp; B');
   });
 
   test("names every layer its legends work", () => {
