@@ -71,6 +71,7 @@ const COLORS: Readonly<Record<string, string>> = {
   "#a7a9ac": "L",
   "#fccc0a": "NQRW",
 };
+const LOOP = "Loop: "; // how the label of one of the curves starts
 const routeColor = (route: string): string =>
   Object.keys(COLORS).find((color) => COLORS[color]?.includes(route)) ?? "#808183";
 
@@ -198,7 +199,10 @@ function curves(map: MapData, measure: Measure): PlacedCurve[] {
       Math.min(Math.max(my, box[1]), box[3]),
     ];
     const style: Attributes = { fill: "none", "stroke-width": 12, "stroke-opacity": 0.85 };
-    const tracks = lines.map((d) => shape(d, style, `Estimated radius: ${words}`));
+    const radius = words.startsWith(LOOP)
+      ? `Loop radius: ${words.slice(LOOP.length)}`
+      : `Curve radius: ${words}`;
+    const tracks = lines.map((d) => shape(d, style, radius));
     const leader = `M${near.map((n) => fixed(n)).join(" ")}L${fixed(mx)} ${fixed(my)}`;
     const callout: Element[] = [
       { tag: "path", attributes: { d: leader, "stroke-width": 5 } },
