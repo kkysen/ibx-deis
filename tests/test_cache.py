@@ -1,11 +1,14 @@
 """Steps rerun when something they depend on changes, and only then."""
 
 import json
+import os
+import signal
 import time
 from pathlib import Path
 
 import pytest
 
+from ibx_deis.apart import OURS
 from ibx_deis.cache import Build
 from ibx_deis.step import Inputs, Step
 
@@ -115,3 +118,48 @@ def test_steps_run_at_once(tmp_path: Path) -> None:
     with Build(tmp_path / "cache", quiet) as run:
         assert (run(Step("both", both, {"a": a, "b": b})) / "text").read_text() == "ab"
     assert sorted(run.ran) == ["a", "b", "both"]
+
+
+def note(inputs: Inputs, out: Path) -> None:
+    """Note when it started and ended."""
+    log = inputs["place"] / json.loads(inputs["settings"].read_text())["name"]
+    started = time.monotonic()
+    time.sleep(0.2)
+    log.write_text(json.dumps([started, time.monotonic()]))
+    (out / "text").write_text("")
+
+
+def nothing(_: Inputs, out: Path) -> None:
+    (out / "text").write_text("")
+
+
+def test_steps_wait_for_memory(tmp_path: Path) -> None:
+    place = tmp_path / "place"
+    place.mkdir()
+    # Two of these fit, but not three, and one is too big for all of the room.
+    sizes = {"a": 40, "b": 40, "c": 40, "d": 500}
+    steps = {
+        name: Step(name, note, {"place": place}, {"name": name}, memory=size)
+        for name, size in sizes.items()
+    }
+    with Build(tmp_path / "cache", quiet, memory=OURS + 100) as run:
+        run(Step("all", nothing, steps))
+    times: list[tuple[float, int]] = []
+    for name, size in sizes.items():
+        started, ended = json.loads((place / name).read_text())
+        times += [(started, size), (ended, -size)]
+    used = peak = 0
+    for _, change in sorted(times):
+        used += change
+        peak = max(peak, used)
+    assert peak == 500
+
+
+def killed(_: Inputs, out: Path) -> None:
+    (out / "half").write_text("half")
+    os.kill(os.getpid(), signal.SIGKILL)
+
+
+def test_says_when_a_step_is_killed(tmp_path: Path) -> None:
+    with Build(tmp_path, quiet) as run, pytest.raises(RuntimeError, match="exit code -9"):
+        run(Step("killed", killed))

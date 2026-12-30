@@ -7,7 +7,7 @@ from functools import partial
 from pathlib import Path
 
 from ibx_deis import assemble, render, svg
-from ibx_deis.cache import Build
+from ibx_deis.cache import Build, at_once
 from ibx_deis.drawings.steps import drawings
 from ibx_deis.existing.steps import corridor, existing
 from ibx_deis.geometry import HEIGHT
@@ -57,16 +57,16 @@ def outputs(root: Path) -> Outputs:
     return Outputs(whole, picture, Step("png", render.run, inputs, {"scale": PNG_SCALE}))
 
 
-def build(root: Path, *, prune: bool) -> list[Path]:
+def build(root: Path, *, prune: bool, memory: int) -> list[Path]:
     """Make the map and the page, and return the files to look at."""
     steps = outputs(root)
     out = root / "out"
     out.mkdir(exist_ok=True)
     files = {"map.json": steps.map, "ibx-map.svg": steps.svg, "ibx-map.png": steps.png}
     # Flushed, so that a log shows each step when it finishes.
-    with Build(root / ".cache" / "steps", partial(print, flush=True)) as run:
-        for name, step in files.items():
-            shutil.copyfile(run(step) / name, out / name)
+    with Build(root / ".cache" / "steps", partial(print, flush=True), memory=memory) as run:
+        for name, folder in at_once(run.path_of, files).items():
+            shutil.copyfile(folder / name, out / name)
     made = [out / name for name in files]
     subprocess.run(["bun", "install", "--frozen-lockfile"], cwd=root, check=True)
     subprocess.run(["bun", "site/build.ts", *map(str, made)], cwd=root, check=True)

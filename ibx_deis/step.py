@@ -17,9 +17,11 @@ class Step:
     A path input is a file or folder in the repo; a step input is that step's output folder.
     `run` must be a function in a module, and must read nothing it isn't given,
     since the cache can't see anything else. Its settings are passed as `settings.json`.
+    `memory` only decides what can run at the same time, so it's no part of the cache's key.
     """
 
     name: str
     run: Run
     inputs: Mapping[str, "Step | Path"] = field(default_factory=dict)
     settings: Mapping[str, Setting] = field(default_factory=dict)
+    memory: int = 350  # MB: the most that it takes

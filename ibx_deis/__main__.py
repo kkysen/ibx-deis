@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 from ibx_deis.build import build
+from ibx_deis.cache import MEMORY
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -15,7 +16,15 @@ def main() -> None:
         action="store_true",
         help="then delete cached files that this build didn't use, and the biggest ones",
     )
-    for path in build(ROOT, prune=parser.parse_args().prune):
+    parser.add_argument(
+        "--memory",
+        type=int,
+        default=MEMORY,
+        metavar="MB",
+        help="how much memory to use: more runs more at once (default: %(default)s)",
+    )
+    options = parser.parse_args()
+    for path in build(ROOT, prune=options.prune, memory=options.memory):
         print(path)
 
 

@@ -6,7 +6,7 @@ and the contents of its inputs.
 Since inputs count by content, a step that reruns but makes the same files
 doesn't cause the steps after it to rerun.
 
-Steps that don't need each other run at once, each in a process of its own.
+Steps that don't need each other run at once, as many as fit in memory: see `apart.py`.
 """
 
 import hashlib
@@ -15,23 +15,20 @@ import os
 import shutil
 import sys
 import tempfile
-import time
 from collections.abc import Callable, Iterable, Mapping
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from multiprocessing import get_context
 from pathlib import Path
 from threading import RLock
 from types import FunctionType, TracebackType
 from typing import Self
 
-import cv2
-
+from ibx_deis.apart import OURS, Room, run_apart
 from ibx_deis.code import code_of
-from ibx_deis.step import Inputs, Run, Step
+from ibx_deis.step import Step
 
 KEY_LENGTH = 24
-MEMORY = 2 * 1024**3  # bytes: enough for any one step
+MEMORY = 1000  # MB: what a whole build may take, unless it's told otherwise
 
 
 def function_of(step: Step) -> FunctionType:
@@ -53,17 +50,6 @@ def digest(path: Path) -> str:
     return hashlib.sha256(json.dumps(listing).encode()).hexdigest()
 
 
-def workers() -> int:
-    """How many steps this machine has the cores and the memory to run at once."""
-    memory = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
-    return max(1, min(len(os.sched_getaffinity(0)), memory // MEMORY))
-
-
-def use_one_thread() -> None:
-    """Keep OpenCV from using every core in every step."""
-    cv2.setNumThreads(1)
-
-
 @dataclass
 class Build:
     """Runs steps, each at most once, keeping their outputs in `root`: `with Build(root) as run`.
@@ -81,11 +67,11 @@ class Build:
     outs: dict[Step, Path] = field(default_factory=dict)
     ran: list[str] = field(default_factory=list)
     locks: dict[Step, RLock] = field(default_factory=dict)
-    pool: ProcessPoolExecutor = field(
-        default_factory=lambda: ProcessPoolExecutor(
-            workers(), mp_context=get_context("spawn"), initializer=use_one_thread
-        )
-    )
+    memory: int = MEMORY
+    room: Room = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.room = Room(self.memory - OURS)
 
     def __enter__(self) -> Self:
         return self
@@ -96,7 +82,7 @@ class Build:
         error: BaseException | None,
         trace: TracebackType | None,
     ) -> None:
-        self.pool.shutdown(cancel_futures=True)
+        self.room.close()
 
     def lock(self, step: Step) -> RLock:
         return self.locks.setdefault(step, RLock())
@@ -151,16 +137,19 @@ class Build:
             made.mkdir()
             settings = Path(scratch) / "settings.json"
             settings.write_text(json.dumps(step.settings))
-            seconds = self.pool.submit(
-                timed, step.run, {**paths, "settings": settings}, made
-            ).result()
+            with self.room.take(step.memory):
+                try:
+                    used = run_apart(step.run, {**paths, "settings": settings}, made)
+                except BaseException:
+                    self.room.close()
+                    raise
             made.rename(out)
         # Written last, so an output without a hash is left over from a stopped build.
         partial = out.with_name(f"{out.name}.{os.getpid()}.partial")
         partial.write_text(digest(out))
         partial.rename(hash_file(out))
         self.ran.append(step.name)
-        self.log(f"{step.name}: {seconds:.1f} s")
+        self.log(f"{step.name}: {used.seconds:.1f} s, {used.megabytes} MB")
 
     def prune(self, biggest: int | None = None) -> None:
         """Delete every output this build didn't use, and those of more than `biggest` bytes.
@@ -188,13 +177,6 @@ def at_once[T](
     with ThreadPoolExecutor(len(inputs)) as threads:
         found: Iterable[T] = threads.map(find, inputs.values())
         return dict(zip(inputs, found, strict=True))
-
-
-def timed(run: Run, inputs: Inputs, out: Path) -> float:
-    """Run a step, and return how many seconds it took."""
-    started = time.perf_counter()
-    run(inputs, out)
-    return time.perf_counter() - started
 
 
 def hash_file(out: Path) -> Path:
