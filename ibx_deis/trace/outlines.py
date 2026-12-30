@@ -53,7 +53,7 @@ def path_data(rings: list[Contour], tidy: Tidy, tolerance: float, left: int, top
     return data
 
 
-def shapes_of(mask: Bytes, least: float) -> Iterator[list[Contour]]:
+def shapes_of(mask: Bytes) -> Iterator[list[Contour]]:
     """The outer edge of each shape, followed by its holes."""
     contours, tree = cv2.findContours(mask, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
     if not contours:
@@ -62,37 +62,47 @@ def shapes_of(mask: Bytes, least: float) -> Iterator[list[Contour]]:
     # For each contour: the next one, the one before, its first hole, and what it is a hole in.
     links: list[list[int]] = tree[0].tolist()
     for edge, (_, _, hole, parent) in zip(edges, links, strict=True):
-        if parent != -1 or cv2.contourArea(edge) < least:
+        if parent != -1:
             continue
         rings = [edge]
         while hole != -1:
-            if cv2.contourArea(edges[hole]) >= max(4, least / 4):
-                rings.append(edges[hole])
+            rings.append(edges[hole])
             hole = links[hole][0]
         yield rings
+
+
+def big_enough(rings: list[Contour], least: float) -> list[Contour]:
+    """The rings of a shape of at least `least` pixels, without its smallest holes."""
+    edge, *holes = rings
+    if cv2.contourArea(edge) < least:
+        return []
+    return [edge, *(hole for hole in holes if cv2.contourArea(hole) >= max(4, least / 4))]
 
 
 def outlines(
     mask: Bytes, least: float, tolerance: float, left: int, top: int, tidy: Tidy = as_printed
 ) -> list[str]:
     """Shapes of at least `least` pixels: whole ones, and the core's share of longer ones."""
-    _, parts, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
-    parts = parts.astype(np.intp)
-    size = np.maximum(stats[:, cv2.CC_STAT_WIDTH], stats[:, cv2.CC_STAT_HEIGHT])
-    # Anything longer than the padding is split between windows.
-    # Every window must agree on which those are, so it also counts what reaches its edge.
-    split = size >= PAD
-    split[0] = False
-    for side in (parts[0], parts[-1], parts[:, 0], parts[:, -1]):
-        split[side[side > 0]] = True
-    long = split[parts]
+    if not cv2.countNonZero(mask):
+        return []
+    tall, wide = mask.shape
     found: list[str] = []
-    for rings in shapes_of(np.where(long, 0, mask).astype(np.uint8), least):
-        x, y = rings[0][:, 0, :].min(axis=0).tolist()
-        if in_core(x, y):
-            found.append(path_data(rings, tidy, tolerance, left, top))
+    long: list[Contour] = []
+    for rings in shapes_of(mask):
+        x, y, width, height = cv2.boundingRect(rings[0])
+        # Anything longer than the padding is split between windows.
+        # Every window must agree on which those are, so it also counts what reaches its edge.
+        if max(width, height) >= PAD or min(x, y) == 0 or x + width == wide or y + height == tall:
+            long.append(rings[0])
+        elif in_core(x, y) and (kept := big_enough(rings, least)):
+            found.append(path_data(kept, tidy, tolerance, left, top))
     end = PAD + CORE + 3  # overlapping a little, so that no gap shows between the shares
-    share = np.ascontiguousarray((long & (mask > 0))[PAD:end, PAD:end]).astype(np.uint8)
-    for rings in shapes_of(share, 4):
-        found.append(path_data(rings, tidy, tolerance, left + PAD, top + PAD))
+    whole = mask.copy() if long else mask
+    for edge in long:
+        column, row = edge[0, 0].tolist()
+        cv2.floodFill(whole, None, (column, row), (2,), flags=8)
+    share = (np.ascontiguousarray(whole[PAD:end, PAD:end]) == 2).astype(np.uint8)
+    for rings in shapes_of(share) if long else ():
+        if kept := big_enough(rings, 4):
+            found.append(path_data(kept, tidy, tolerance, left + PAD, top + PAD))
     return [data for data in found if data]

@@ -74,6 +74,8 @@ def ringed(ink: Bytes, x: float, y: float, width: int) -> bool:
 
 def take_dots(mask: Bytes, ink: Bytes, impact: Impact) -> tuple[Bytes, list[Dot]]:
     """The round impact markers of a window's core, and the mask without any."""
+    if not cv2.countNonZero(mask):
+        return mask, []
     _, parts, stats, centers = cv2.connectedComponentsWithStats(mask, connectivity=4)
     is_dot = np.zeros(len(stats), np.bool_)
     dots: list[Dot] = []
@@ -88,6 +90,8 @@ def take_dots(mask: Bytes, ink: Bytes, impact: Impact) -> tuple[Bytes, list[Dot]
             # A little more than the color's own, to reach under the outline.
             radius = round(float(np.sqrt(area / np.pi)) + 1.2, 1)
             dots.append({"at": (x, y), "radius": radius, "impact": impact})
+    if not is_dot.any():
+        return mask, dots
     return np.where(is_dot[parts.astype(np.intp)], 0, mask).astype(np.uint8), dots
 
 
@@ -125,6 +129,8 @@ def trace_window(
     raster: Raster, letterings: Sequence[Lettering], left: int, top: int, found: Traced
 ) -> None:
     """Add the shapes of the window whose core starts at `left` and `top`."""
+    if raster.blank(left, top, CORE, CORE):
+        return
     left, top = left - PAD, top - PAD
     rgb = raster.window(left, top, SIDE, SIDE)
     if rgb[PAD:-PAD, PAD:-PAD].min() == 255:
