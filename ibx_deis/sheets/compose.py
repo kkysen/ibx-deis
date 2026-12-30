@@ -215,7 +215,7 @@ def patches(inputs: Inputs, catalog: Catalog, record: Registration) -> list[Patc
     return [
         *(
             Patch(sheet.box, partial(draw_sheet, folder(sheet), sheet, layer, above, feet))
-            for layer, above in ((layers["11C"], layers["11E"]), (layers["11E"], []))
+            for layer, above in ((layers["11C"], layers["11E"]), (layers["11E"], layers["11E"][:0]))
             for sheet in layer
         ),
         *(label(each) for each in catalog["label_box"]),

@@ -34,11 +34,12 @@ def find(color: Bytes, left: int, top: int) -> Features:
     small = cv2.resize(gray, size, interpolation=cv2.INTER_AREA)
     clear = cv2.resize((1 - park).astype(np.uint8), size, interpolation=cv2.INTER_NEAREST)
     keys, found = finder.detectAndCompute(small, clear)
-    scale = np.array(gray.shape[::-1]) / size
+    scale = np.array(gray.shape[::-1], np.float64) / size
     root = np.sqrt(found / found.sum(axis=1, keepdims=True)).astype(np.float32)
     # A keypoint coordinate refers to a pixel's center; the joined map uses pixel edges.
     points = np.array([key.pt for key in keys], np.float64)
-    return Features((points + 0.5) * scale + [left, top], root)
+    corner = np.array([left, top], np.float64)
+    return Features((points + 0.5) * scale + corner, root)
 
 
 def load_features(folder: Path) -> Features:
