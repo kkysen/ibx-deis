@@ -1,0 +1,123 @@
+"""Shapes are traced once and whole, and sorted into the right layers."""
+
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from ibx_deis.geometry import rings
+from ibx_deis.raster import Raster, open_raster, write_raster
+from ibx_deis.trace.classify import Kind, classify, fill_under
+from ibx_deis.trace.forms import form
+from ibx_deis.trace.sort import Oddities, Sorted, sort
+from ibx_deis.trace.stations import Proposed, load_stations
+from ibx_deis.trace.traced import Group, nothing
+from ibx_deis.trace.windows import trace_window, without_lettering
+
+DATA = Path(__file__).parent.parent / "data"
+STATIONS: list[Proposed] = [{"name": "Queens Boulevard", "at": (5000, 0), "optional": True}]
+CORRIDOR = np.array([[x, 0.0] for x in range(0, 6000, 10)])
+
+
+def box(x: int, y: int, width: int, height: int) -> str:
+    return f"M{x} {y}l{width} 0 0 {height} {-width} 0z"
+
+
+def sorted_from(found: dict[Group, list[str]], oddities: Oddities | None = None) -> Sorted:
+    traced = nothing()
+    traced["dots"] = [{"at": (1000, 1000), "radius": 10, "impact": "severe"}]
+    traced["shapes"] = found
+    return sort(traced, CORRIDOR, STATIONS, oddities or Oddities([], []))
+
+
+def raster_of(folder: Path, height: int, width: int) -> Raster:
+    pixels = np.full((height, width, 3), 204, np.uint8)
+    cv2.rectangle(pixels, (1400, 100), (1599, 149), (191, 244, 135), -1)  # a park, across a border
+    cv2.circle(pixels, (300, 300), 12, (0, 0, 0), -1)
+    cv2.circle(pixels, (300, 300), 9, (230, 0, 0), -1)
+    write_raster(folder, height, width, [pixels])
+    return open_raster(folder)
+
+
+def test_a_shape_across_windows_is_traced_once(tmp_path: Path) -> None:
+    raster = raster_of(tmp_path, 600, 2000)
+    found = nothing()
+    for left in (0, 1500):
+        trace_window(raster, [], left, 0, found)
+    [park] = found["shapes"]["parks"]
+    x0, y0, x1, y1 = form(park).edge.bounds
+    assert abs(np.array([x0, y0, x1, y1]) - [1400, 100, 1599, 149]).max() <= 1
+    [dot] = found["dots"]
+    assert dot["impact"] == "severe" and np.allclose(dot["at"], (300, 300), atol=0.5)
+    assert found["shapes"]["red"] == []
+
+
+def test_colors() -> None:
+    colors = {
+        (225, 225, 225): Kind.STREET,
+        (255, 243, 230): Kind.BUILDING,
+        (255, 255, 255): Kind.OUTSIDE,
+        (255, 170, 0): Kind.ORANGE,
+        (230, 0, 0): Kind.RED,
+        (0, 0, 0): Kind.INK,
+    }
+    for color, kind in colors.items():
+        assert (classify(np.full((9, 9, 3), color, np.uint8)) == kind).all()
+
+
+def test_cover_continues_under_symbols() -> None:
+    kinds = np.full((40, 40), Kind.PARK, np.uint8)
+    kinds[:, 20:] = Kind.STREET
+    kinds[10:20, 5:10] = Kind.INK
+    assert (fill_under(kinds)[:, :20] == Kind.PARK).all()
+
+
+def test_lettering_goes_and_markers_stay() -> None:
+    ink = np.zeros((60, 120), np.uint8)
+    ink[20:40, 20:24] = 1
+    ink[20:32, 40:52] = 1  # a solid square is a receptor's marker
+    ink[20:24, 40:44] = 0  # this one lacks a corner
+    ink[30:32, 60:120] = 1  # a line that runs out of the lettering
+    left = without_lettering(ink, [(150, 230, 60, 30, 0)], 100, 200)
+    assert not left[:, :30].any()
+    np.testing.assert_array_equal(left[:, 30:], ink[:, 30:])
+
+
+def test_form() -> None:
+    ring = form(box(0, 0, 20, 10) + box(5, 2, 10, 5))
+    assert (ring.long, ring.wide, ring.middle) == (20, 10, (10, 5))
+    assert ring.solid == 0.75
+    np.testing.assert_array_equal(rings(box(3, 4, 2, 1))[0], [[3, 4], [5, 4], [5, 5], [3, 5]])
+
+
+def test_red_shapes() -> None:
+    dash = box(500, -5, 10, 10)
+    red: dict[Group, list[str]] = {"red": [box(0, 0, 100, 8), dash]}
+    assert sorted_from(red).paths("severe") == [dash]
+    dotted = sorted_from(red, Oddities([(400, -50, 600, 50)], []))
+    assert dotted.paths("ibx-tracks") == red["red"]
+
+
+def test_black_shapes() -> None:
+    black: dict[Group, list[str]] = {
+        "black": [
+            box(2000, 20, 100, 3),  # beside the line
+            box(2000, 3000, 40, 3),  # far from it
+            box(1500, 1500, 12, 12),  # a solid square
+            box(4996, -3, 6, 6),  # on a station
+        ],
+        "red": [box(0, 0, 100, 8)],
+    }
+    out = sorted_from(black)
+    layers = ("freight-tracks", "study-area", "no-impact", "ibx-stations-edge")
+    assert [out.paths(layer) for layer in layers] == [[data] for data in black["black"]]
+    [marker] = out.shapes["ibx-stations-edge"]
+    assert marker.get("title") == "Queens Boulevard (optional station): IBX station"
+    dropped = sorted_from(black, Oddities([], [(1990, 2990, 2050, 3010)]))
+    assert dropped.paths("study-area") == []
+
+
+def test_stations() -> None:
+    stations = load_stations(DATA / "stations.toml")
+    assert len(stations) == 19
+    assert [each["name"] for each in stations if each.get("optional")] == ["Queens Boulevard"]

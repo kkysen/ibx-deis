@@ -1,0 +1,79 @@
+# The proposed IBX stations, in pixels of the joined map.
+# Each is within 30 pixels of the middle of the marker that the DEIS maps draw.
+
+[[station]]
+name = "Myrtle Avenue"
+at = [25090, 11070]
+
+[[station]]
+name = "Livonia Avenue"
+at = [23788, 20010]
+
+[[station]]
+name = "Brooklyn Army Terminal"
+at = [2018, 24758]
+
+[[station]]
+name = "Grand Avenue"
+at = [26304, 4414]
+
+[[station]]
+name = "8th Avenue"
+at = [4302, 26810]
+
+[[station]]
+name = "New Utrecht Avenue"
+at = [6658, 28620]
+
+[[station]]
+name = "Atlantic Avenue"
+at = [23208, 17127]
+
+[[station]]
+name = "4th Avenue"
+at = [2807, 26258]
+
+[[station]]
+name = "Metropolitan Avenue"
+at = [25803, 8724]
+
+[[station]]
+name = "Linden Boulevard"
+at = [23954, 21474]
+
+[[station]]
+name = "Roosevelt Avenue"
+at = [24856, 744]
+
+[[station]]
+name = "Remsen Avenue"
+at = [21491, 23854]
+
+[[station]]
+name = "Eliot Avenue"
+at = [26562, 6330]
+
+[[station]]
+name = "Queens Boulevard"
+at = [25698, 2573]
+optional = true
+
+[[station]]
+name = "Wilson Avenue"
+at = [23095, 14196]
+
+[[station]]
+name = "McDonald Avenue"
+at = [10339, 28508]
+
+[[station]]
+name = "Flatbush-Nostrand Avenue"
+at = [15476, 27738]
+
+[[station]]
+name = "East 16th Street"
+at = [13056, 28056]
+
+[[station]]
+name = "Utica Avenue"
+at = [18790, 26308]
