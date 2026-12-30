@@ -24,7 +24,7 @@ type Floats = NDArray[np.float64]
 type Flags = NDArray[np.bool_]
 
 MARGIN = 60  # white space around the joined map
-WORKERS = 12  # OpenCV and NumPy release the GIL, so threads share the arrays and run in parallel
+WORKERS = 8  # OpenCV and NumPy release the GIL, so threads share the arrays and run in parallel
 
 
 @dataclass(frozen=True)
@@ -32,7 +32,7 @@ class Detail:
     """A sheet with what is needed to match it."""
 
     sheet: Sheet
-    gray: Bytes
+    gray: Bytes | None  # only of those that are compared pixel by pixel
     features: Features
 
 
@@ -74,6 +74,8 @@ def likeness(i: Detail, j: Detail, shift: Floats) -> float:
     top, bottom = max(y0, y0 + ty), min(y1, y1 + ty)
     if right - left < 100 or bottom - top < 25:
         return -1.0
+    if i.gray is None or j.gray is None:
+        raise ValueError("only 11C sheets have the same scale")
     a = i.gray[top:bottom, left:right]
     b = j.gray[top - ty : bottom - ty, left - tx : right - tx]
     return float(np.corrcoef(a.ravel(), b.ravel())[0, 1])
@@ -239,11 +241,13 @@ def registration(
 
 
 def read_detail(inputs: Inputs, sheet: Sheet) -> Detail:
+    features = load_features(inputs[f"features-{sheet.name}"])
+    if sheet.appendix != "11C":
+        return Detail(sheet, None, features)
     path = inputs[f"sheet-{sheet.name}"] / IMAGE
     gray = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
     if gray is None:
         raise ValueError(f"{path} isn't an image")
-    features = load_features(inputs[f"features-{sheet.name}"])
     return Detail(sheet, gray.astype(np.uint8, copy=False), features)
 
 
