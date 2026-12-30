@@ -2,9 +2,9 @@
 
 from pathlib import Path
 
-from ibx_deis.cache import Step
 from ibx_deis.sheets import compose, extract, features, register
 from ibx_deis.sheets.catalog import load_catalog, sheet_name
+from ibx_deis.step import Step
 
 IMAGES = "sheet-"  # how the names of inputs that are a sheet's picture start
 

@@ -5,7 +5,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from ibx_deis.cache import Inputs
+from ibx_deis.step import Inputs
 
 PAGE = "=== PDF PAGE {} ==="
 

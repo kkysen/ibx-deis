@@ -5,11 +5,11 @@ import re
 from pathlib import Path
 from typing import Literal, TypedDict, get_args
 
-from ibx_deis.cache import Inputs
 from ibx_deis.drawings.lots import Ring, download_ids
 from ibx_deis.files import load_json
 from ibx_deis.geometry import Layers, load_affine, path_data
 from ibx_deis.mapdata import Shape, ShapeLayer
+from ibx_deis.step import Inputs
 
 type Acquisition = Literal[
     "Full Acquisition",

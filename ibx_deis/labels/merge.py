@@ -5,8 +5,8 @@ import math
 from collections.abc import Iterable
 from pathlib import Path
 
-from ibx_deis.cache import Inputs
 from ibx_deis.labels.readings import READINGS, Reading, load_readings
+from ibx_deis.step import Inputs
 
 
 def same(one: Reading, other: Reading) -> bool:

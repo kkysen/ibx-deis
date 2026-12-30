@@ -12,11 +12,11 @@ from typing import TypedDict
 import cv2
 import numpy as np
 
-from ibx_deis.cache import Inputs, Step
 from ibx_deis.files import load_json
 from ibx_deis.geometry import Floats
 from ibx_deis.raster import Bytes, Raster, brightest, darkest, open_raster
 from ibx_deis.sources.osm import Way
+from ibx_deis.step import Inputs, Step
 
 FEET_PER_PIXEL = 1.566  # near enough to start from
 COARSE = 8  # map pixels to a pixel of the first match, which finds where the whole map is

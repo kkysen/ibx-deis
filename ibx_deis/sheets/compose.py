@@ -14,7 +14,6 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
-from ibx_deis.cache import Inputs
 from ibx_deis.files import load_json
 from ibx_deis.geometry import load_registration, page_size
 from ibx_deis.raster import Bytes, write_raster
@@ -28,6 +27,7 @@ from ibx_deis.sheets.catalog import (
     sheets_of,
 )
 from ibx_deis.sheets.registration import Placement, Registration
+from ibx_deis.step import Inputs
 
 type Flags = NDArray[np.bool_]
 type Picture = tuple[Bytes, Flags]  # pixels, and which of them to draw

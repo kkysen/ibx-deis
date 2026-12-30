@@ -7,10 +7,10 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
-from ibx_deis.cache import Inputs
 from ibx_deis.files import load_json
 from ibx_deis.raster import Bytes
 from ibx_deis.sheets.catalog import Box, read_color
+from ibx_deis.step import Inputs
 
 
 class Settings(TypedDict):

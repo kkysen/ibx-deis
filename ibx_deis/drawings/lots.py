@@ -8,9 +8,9 @@ from urllib.request import urlopen
 
 from pydantic import TypeAdapter
 
-from ibx_deis.cache import Inputs
 from ibx_deis.files import load_json
 from ibx_deis.mapdata import Point
+from ibx_deis.step import Inputs
 
 SERVICE = (
     "https://services5.arcgis.com/GfwWNkhOj9bNBqoJ/arcgis/rest/services/MAPPLUTO"

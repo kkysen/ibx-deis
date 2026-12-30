@@ -11,7 +11,6 @@ import numpy as np
 from numpy.typing import NDArray
 from PIL import ImageFont
 
-from ibx_deis.cache import Inputs
 from ibx_deis.files import load_json
 from ibx_deis.geometry import Floats, load_affine
 from ibx_deis.georeference import Osm
@@ -21,6 +20,7 @@ from ibx_deis.labels.readings import Reading, load_readings
 from ibx_deis.mapdata import Label
 from ibx_deis.raster import Raster, brightest, open_raster
 from ibx_deis.sources.osm import Way
+from ibx_deis.step import Inputs
 
 type Fonts = dict[bool, ImageFont.FreeTypeFont]  # by whether it is bold
 

@@ -11,10 +11,10 @@ import numpy as np
 from numpy.typing import NDArray
 from rapidocr_onnxruntime import RapidOCR
 
-from ibx_deis.cache import Inputs
 from ibx_deis.files import load_json
 from ibx_deis.labels.readings import READINGS, Reading
 from ibx_deis.raster import Bytes, open_raster
+from ibx_deis.step import Inputs
 
 TILE = 1100
 STEP = 750

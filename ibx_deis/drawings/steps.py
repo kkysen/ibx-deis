@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypedDict
 
-from ibx_deis.cache import Setting, Step
 from ibx_deis.drawings import (
     abatement,
     bridges,
@@ -21,6 +20,7 @@ from ibx_deis.drawings import (
 )
 from ibx_deis.files import load_toml
 from ibx_deis.sheets.catalog import load_catalog, sheet_name
+from ibx_deis.step import Setting, Step
 
 CHAPTER_6 = "229756"  # the DEIS chapter with Table 6-21
 

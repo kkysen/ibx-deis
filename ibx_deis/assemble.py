@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 from typing import get_args
 
-from ibx_deis.cache import Inputs, Step
 from ibx_deis.files import load_json
 from ibx_deis.geometry import (
     HEIGHT,
@@ -28,6 +27,7 @@ from ibx_deis.mapdata import (
     Stretch,
 )
 from ibx_deis.sheets.catalog import Catalog, load_catalog
+from ibx_deis.step import Inputs, Step
 
 # Drawn from other parts of the map's data, not from shapes.
 OTHERWISE: set[ShapeLayer] = {"curve-radii"}

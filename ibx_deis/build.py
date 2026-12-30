@@ -7,7 +7,7 @@ from functools import partial
 from pathlib import Path
 
 from ibx_deis import assemble, render, svg
-from ibx_deis.cache import Build, Step
+from ibx_deis.cache import Build
 from ibx_deis.drawings.steps import drawings
 from ibx_deis.existing.steps import corridor, existing
 from ibx_deis.geometry import HEIGHT
@@ -15,6 +15,7 @@ from ibx_deis.georeference import georeference
 from ibx_deis.labels.steps import fonts, labels
 from ibx_deis.sheets.steps import joined_map, registration
 from ibx_deis.sources.steps import sources
+from ibx_deis.step import Step
 from ibx_deis.trace.steps import sheet_map
 
 PNG_SCALE = 1  # pixels per unit of the SVG

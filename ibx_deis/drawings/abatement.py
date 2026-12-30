@@ -15,7 +15,6 @@ from rapidocr_onnxruntime import RapidOCR
 from shapely import Polygon
 from shapely.ops import unary_union
 
-from ibx_deis.cache import Inputs
 from ibx_deis.drawings import pictures
 from ibx_deis.files import load_json
 from ibx_deis.geometry import (
@@ -34,6 +33,7 @@ from ibx_deis.geometry import (
 )
 from ibx_deis.mapdata import Mark, MarkLayer, Point, Shape, ShapeLayer
 from ibx_deis.raster import Bytes
+from ibx_deis.step import Inputs
 
 type Color = tuple[int, int, int]
 type Wall = Literal["reflective", "absorptive", "cantilever"]

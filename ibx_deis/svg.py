@@ -3,7 +3,7 @@
 import subprocess
 from pathlib import Path
 
-from ibx_deis.cache import Inputs
+from ibx_deis.step import Inputs
 
 
 def run(inputs: Inputs, out: Path) -> None:

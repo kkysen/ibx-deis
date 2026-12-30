@@ -2,10 +2,10 @@
 
 from pathlib import Path
 
-from ibx_deis.cache import Step
 from ibx_deis.labels import merge, place, read
 from ibx_deis.labels.names import load_corrections
 from ibx_deis.sources.steps import fetching
+from ibx_deis.step import Step
 
 
 def fonts(data: Path) -> dict[str, Step]:

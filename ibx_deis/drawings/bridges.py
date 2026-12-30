@@ -8,12 +8,12 @@ import numpy as np
 from shapely import LineString
 from shapely.ops import unary_union
 
-from ibx_deis.cache import Inputs
 from ibx_deis.existing import rail
 from ibx_deis.files import load_toml
 from ibx_deis.geometry import Layers, load_affine, spot
 from ibx_deis.mapdata import Mark, MarkLayer, Point
 from ibx_deis.sources.osm import Way
+from ibx_deis.step import Inputs
 
 type Kind = Literal["new", "replace", "parallel", "modify"]
 

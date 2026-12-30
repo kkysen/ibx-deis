@@ -9,7 +9,7 @@ from http.client import HTTPException
 from pathlib import Path
 from typing import TypedDict
 
-from ibx_deis.cache import Inputs
+from ibx_deis.step import Inputs
 
 TRIES = 3
 WAIT = 10  # seconds before trying a link again, longer each time

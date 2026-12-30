@@ -8,10 +8,10 @@ from typing import NamedTuple, TypedDict
 import cv2
 import numpy as np
 
-from ibx_deis.cache import Inputs
 from ibx_deis.files import load_json
 from ibx_deis.labels.placed import Lettering, load_texts
 from ibx_deis.raster import Bytes, Raster, open_raster
+from ibx_deis.step import Inputs
 from ibx_deis.trace.classify import Kind, classify, fill_under, platforms
 from ibx_deis.trace.outlines import CORE, PAD, in_core, outlines
 from ibx_deis.trace.traced import TRACED, Dot, Group, Impact, Traced, nothing

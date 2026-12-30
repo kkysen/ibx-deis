@@ -5,9 +5,9 @@ from typing import TypedDict
 
 import pymupdf
 
-from ibx_deis.cache import Inputs
 from ibx_deis.files import load_json
 from ibx_deis.sheets.catalog import IMAGE
+from ibx_deis.step import Inputs
 
 
 class Settings(TypedDict):

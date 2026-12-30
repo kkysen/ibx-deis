@@ -14,7 +14,7 @@ import osmium.filter
 import osmium.osm
 from pyproj import Transformer
 
-from ibx_deis.cache import Inputs
+from ibx_deis.step import Inputs
 
 type WayKind = Literal["track", "platform", "platform_edge", "station", "street"]
 

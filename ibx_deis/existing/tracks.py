@@ -13,7 +13,6 @@ from shapely import LineString, Polygon, box, prepare
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
-from ibx_deis.cache import Inputs
 from ibx_deis.existing import app, rail
 from ibx_deis.geometry import (
     Affine,
@@ -28,6 +27,7 @@ from ibx_deis.geometry import (
 )
 from ibx_deis.mapdata import Shape, ShapeLayer
 from ibx_deis.sources.osm import Way
+from ibx_deis.step import Inputs
 
 type Lines = list[LineString]
 type System = Literal["subway", "lirr"]

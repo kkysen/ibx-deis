@@ -9,11 +9,11 @@ from shapely import LineString, Polygon
 from shapely import Point as Dot
 from shapely.ops import substring
 
-from ibx_deis.cache import Inputs
 from ibx_deis.drawings import fit, lots
 from ibx_deis.files import load_json
 from ibx_deis.geometry import Floats, Layers, load_affine, outline, shape_of
 from ibx_deis.mapdata import Point, Shape, ShapeLayer
+from ibx_deis.step import Inputs
 
 TRACK = "IBX track, from the tunnel drawing"
 WORKS = "Proposed tunnel wall"

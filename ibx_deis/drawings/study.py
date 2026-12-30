@@ -7,10 +7,10 @@ import numpy as np
 from scipy.spatial import cKDTree
 from shapely import LineString
 
-from ibx_deis.cache import Inputs
 from ibx_deis.drawings import fit
 from ibx_deis.geometry import Floats, Layers, load_affine, load_sheet_map, rings, shape_of
 from ibx_deis.mapdata import Point, Shape
+from ibx_deis.step import Inputs
 
 TITLE = (
     "The Draft EIS maps leave out IBX tracks here, "

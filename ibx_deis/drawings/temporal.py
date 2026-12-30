@@ -6,11 +6,11 @@ from typing import TypedDict
 
 import numpy as np
 
-from ibx_deis.cache import Inputs
 from ibx_deis.existing import rail
 from ibx_deis.files import load_json
 from ibx_deis.geometry import every, load_affine, spots
 from ibx_deis.mapdata import Stretch
+from ibx_deis.step import Inputs
 
 STEP = 150  # feet between points
 

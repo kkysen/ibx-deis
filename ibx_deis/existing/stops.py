@@ -8,7 +8,6 @@ import numpy as np
 from pyproj import Transformer
 from scipy.spatial import cKDTree
 
-from ibx_deis.cache import Inputs
 from ibx_deis.existing import app
 from ibx_deis.files import load_json
 from ibx_deis.geometry import (
@@ -22,6 +21,7 @@ from ibx_deis.geometry import (
 )
 from ibx_deis.mapdata import Mark, MarkLayer, Stop
 from ibx_deis.sources.osm import LirrStation
+from ibx_deis.step import Inputs
 
 SAME = 40  # feet: how close the app's entrance has to be to be the same one
 

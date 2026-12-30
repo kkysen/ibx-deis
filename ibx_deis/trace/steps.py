@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from ibx_deis.cache import Step
+from ibx_deis.step import Step
 from ibx_deis.trace import join, windows
 from ibx_deis.trace.outlines import CORE
 from ibx_deis.trace.sheet_map import run as put_together

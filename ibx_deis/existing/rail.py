@@ -7,10 +7,10 @@ from typing import TypedDict
 import numpy as np
 from shapely import LineString
 
-from ibx_deis.cache import Inputs
 from ibx_deis.files import load_json
 from ibx_deis.geometry import Floats, every, load_affine, spots
 from ibx_deis.sources.osm import Way
+from ibx_deis.step import Inputs
 
 NAMES = ("Bay Ridge", "Fremont")  # its parts: the Bay Ridge Branch and the Fremont Secondary
 

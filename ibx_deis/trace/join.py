@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from ibx_deis.cache import Inputs
+from ibx_deis.step import Inputs
 from ibx_deis.trace.traced import TRACED, load_traced, nothing
 
 

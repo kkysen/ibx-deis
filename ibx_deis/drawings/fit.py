@@ -14,11 +14,11 @@ import pymupdf
 from numpy.typing import NDArray
 from scipy.spatial import cKDTree
 
-from ibx_deis.cache import Inputs
 from ibx_deis.drawings import lots
 from ibx_deis.files import load_json
 from ibx_deis.geometry import Floats, dense
 from ibx_deis.mapdata import Point
+from ibx_deis.step import Inputs
 
 type Complexes = NDArray[np.complex128]
 type Run = list[complex]

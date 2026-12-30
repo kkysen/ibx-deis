@@ -1,15 +1,14 @@
 """A build made of cached steps.
 
 A step's key is a hash of everything that can change its result:
-its settings, its code and the code in this package it imports,
-the versions of the packages that code uses, and the contents of its inputs.
+its settings, the code it uses (see `code.py`), the versions of the packages that code uses,
+and the contents of its inputs.
 Since inputs count by content, a step that reruns but makes the same files
 doesn't cause the steps after it to rerun.
 
 Steps that don't need each other run at once, each in a process of its own.
 """
 
-import ast
 import hashlib
 import json
 import os
@@ -17,12 +16,9 @@ import shutil
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import dataclass, field
-from functools import cache
-from importlib.metadata import packages_distributions, version
-from importlib.util import find_spec
 from multiprocessing import get_context
 from pathlib import Path
 from threading import RLock
@@ -31,28 +27,11 @@ from typing import Self
 
 import cv2
 
+from ibx_deis.code import code_of
+from ibx_deis.step import Inputs, Run, Step
+
 KEY_LENGTH = 24
 MEMORY = 2 * 1024**3  # bytes: enough for any one step
-
-type Setting = str | int | float | bool | None | Sequence[Setting] | Mapping[str, Setting]
-type Inputs = Mapping[str, Path]
-type Run = Callable[[Inputs, Path], None]
-
-
-@dataclass(frozen=True, eq=False)
-class Step:
-    """One cached piece of the build.
-
-    `run` gets the path of each input by name, and an empty folder to write its files to.
-    A path input is a file or folder in the repo; a step input is that step's output folder.
-    `run` must be a function in a module, and must read nothing it isn't given,
-    since the cache can't see anything else. Its settings are passed as `settings.json`.
-    """
-
-    name: str
-    run: Run
-    inputs: Mapping[str, "Step | Path"] = field(default_factory=dict)
-    settings: Mapping[str, Setting] = field(default_factory=dict)
 
 
 def function_of(step: Step) -> FunctionType:
@@ -72,62 +51,6 @@ def digest(path: Path) -> str:
     files = sorted(p for p in path.rglob("*") if p.is_file())
     listing = [(p.relative_to(path).as_posix(), digest(p)) for p in files]
     return hashlib.sha256(json.dumps(listing).encode()).hexdigest()
-
-
-def imported(source: str, module: str, is_package: bool) -> set[str]:
-    """Every module a module's source imports, wherever in the file the import is."""
-    names: set[str] = set()
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.Import):
-            names |= {alias.name for alias in node.names}
-        elif isinstance(node, ast.ImportFrom):
-            base = node.module or ""
-            if node.level:
-                keep = module.split(".")[: len(module.split(".")) - node.level + is_package]
-                base = ".".join([*keep, base] if base else keep)
-            # The second kind may name a module or a value; `source_of` tells them apart.
-            names |= {base, *(f"{base}.{alias.name}" for alias in node.names)}
-    return names
-
-
-@cache
-def source_of(module: str) -> Path | None:
-    """The file of a module in this package, or none if it isn't one."""
-    try:
-        spec = find_spec(module)
-    except ModuleNotFoundError:
-        return None
-    return Path(spec.origin) if spec and spec.origin and spec.has_location else None
-
-
-@cache
-def code_of(module: str) -> dict[str, str]:
-    """What a module's behavior depends on: hashes of our own source, and versions of packages."""
-    package = module.partition(".")[0]
-    own: dict[str, str] = {}
-    others: set[str] = set()
-    todo = [module]
-    while todo:
-        name = todo.pop()
-        if name in own:
-            continue
-        path = source_of(name)
-        if path is None:
-            continue
-        text = path.read_text()
-        own[name] = hashlib.sha256(text.encode()).hexdigest()
-        for used in imported(text, name, path.name == "__init__.py"):
-            if used.partition(".")[0] == package:
-                todo.append(used)
-            else:
-                others.add(used.partition(".")[0])
-    installed = packages_distributions()
-    versions = {
-        dist: version(dist)
-        for name in others - sys.stdlib_module_names
-        for dist in installed.get(name, [])
-    }
-    return own | versions
 
 
 def workers() -> int:
@@ -197,8 +120,7 @@ class Build:
         run = function_of(step)
         parts = {
             "name": step.name,
-            "function": run.__qualname__,
-            "code": code_of(run.__module__),
+            "code": code_of(run.__module__, run.__qualname__),
             "python": sys.version_info[:2],
             "settings": step.settings,
             "inputs": at_once(self.digest_of, step.inputs),

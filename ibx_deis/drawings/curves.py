@@ -9,12 +9,12 @@ import numpy as np
 from scipy.ndimage import median_filter
 from skimage.morphology import skeletonize
 
-from ibx_deis.cache import Inputs
 from ibx_deis.drawings import pictures
 from ibx_deis.files import load_json, load_toml
 from ibx_deis.geometry import Bools, Floats, from_sheet, load_registration, path_data, spot
 from ibx_deis.mapdata import Curve, Point
 from ibx_deis.raster import Bytes
+from ibx_deis.step import Inputs
 
 type Pixel = tuple[int, int]  # row and column
 type Followed = Literal["track", "middle", "right"]

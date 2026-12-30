@@ -1,14 +1,13 @@
 """Steps rerun when something they depend on changes, and only then."""
 
 import json
-import sys
 import time
 from pathlib import Path
 
 import pytest
 
-from ibx_deis import cache
-from ibx_deis.cache import Build, Inputs, Step
+from ibx_deis.cache import Build
+from ibx_deis.step import Inputs, Step
 
 
 def upper(inputs: Inputs, out: Path) -> None:
@@ -71,29 +70,6 @@ def test_prune_keeps_what_was_used(tmp_path: Path) -> None:
     run.prune()
     assert (kept / "text").exists()
     assert list((root / "twice").iterdir()) == []
-
-
-def test_code_follows_imports(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    package = tmp_path / "sample"
-    package.mkdir()
-    (package / "__init__.py").write_text("")
-    (package / "a.py").write_text("from . import b\nimport pytest\n")
-    (package / "b.py").write_text("from sample.c import value\n")
-    (package / "c.py").write_text("value = 1\n")
-    (package / "unused.py").write_text("")
-    monkeypatch.syspath_prepend(tmp_path)
-
-    def code() -> dict[str, str]:
-        cache.code_of.cache_clear()
-        cache.source_of.cache_clear()
-        return cache.code_of("sample.a")
-
-    before = code()
-    assert set(before) == {"sample", "sample.a", "sample.b", "sample.c", "pytest"}
-    (package / "c.py").write_text("value = 2\n")
-    after = code()
-    assert {name for name in before if before[name] != after[name]} == {"sample.c"}
-    sys.modules.pop("sample", None)
 
 
 def test_big_outputs_are_remade_only_when_read(tmp_path: Path) -> None:

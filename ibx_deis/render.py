@@ -21,8 +21,8 @@ import numpy as np
 import resvg_py
 from PIL import Image, ImageColor
 
-from ibx_deis.cache import Inputs
 from ibx_deis.raster import Bytes
+from ibx_deis.step import Inputs
 
 HEAD = re.compile(r'viewBox="0 0 (\d+) (\d+)" width="[^"]*" height="[^"]*"')
 NAMED = re.compile(r'"(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})"')

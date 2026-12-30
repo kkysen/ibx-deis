@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from ibx_deis.cache import Step
 from ibx_deis.existing import rail, stops, tracks
+from ibx_deis.step import Step
 
 
 def corridor(osm: Step, affine: Step) -> Step:

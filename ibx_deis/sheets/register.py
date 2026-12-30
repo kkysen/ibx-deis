@@ -14,11 +14,11 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
-from ibx_deis.cache import Inputs
 from ibx_deis.raster import Bytes
 from ibx_deis.sheets.catalog import IMAGE, Sheet, load_catalog, sheets_of
 from ibx_deis.sheets.features import Features, load_features
 from ibx_deis.sheets.registration import Placement, Registration, Seam
+from ibx_deis.step import Inputs
 
 type Floats = NDArray[np.float64]
 type Flags = NDArray[np.bool_]

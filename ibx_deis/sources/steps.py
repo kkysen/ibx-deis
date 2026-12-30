@@ -4,10 +4,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypedDict
 
-from ibx_deis.cache import Step
 from ibx_deis.files import load_toml
 from ibx_deis.sources import fetch, osm, stations, text
 from ibx_deis.sources.fetch import Pinned
+from ibx_deis.step import Step
 
 
 class Document(TypedDict):
