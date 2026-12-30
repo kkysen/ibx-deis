@@ -1,0 +1,57 @@
+repos:
+  - repo: local
+    hooks:
+      # Each tool runs at the version its lock file pins, not from a copy pinned here.
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check
+        language: system
+        types_or: [python, pyi]
+
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format --check
+        language: system
+        types_or: [python, pyi]
+
+      - id: ty
+        name: ty
+        entry: uv run ty check
+        language: system
+        types: [python]
+        pass_filenames: false
+
+      - id: pyrefly
+        name: pyrefly
+        entry: uv run pyrefly check
+        language: system
+        types: [python]
+        pass_filenames: false
+
+      - id: pytest
+        name: pytest
+        entry: uv run pytest -q
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: biome
+        name: biome
+        entry: bun x biome check
+        language: system
+        types_or: [ts, json, css, html]
+        exclude: ^data/
+
+      - id: tsc
+        name: tsc
+        entry: bun x tsc --noEmit
+        language: system
+        types: [ts]
+        pass_filenames: false
+
+      - id: bun-test
+        name: bun test
+        entry: bun test
+        language: system
+        types: [ts]
+        pass_filenames: false

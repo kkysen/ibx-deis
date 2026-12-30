@@ -1,0 +1,31 @@
+# Python
+.venv/
+.ruff_cache/
+__pycache__/
+
+# TypeScript
+node_modules/
+/site/dist/
+
+# Every step's output, and the finished map.
+/.cache/
+/out/
+
+# The working folder this repo grew out of also holds the MTA's documents,
+# images made from them, and the scripts that the code here replaced.
+# None of it is needed to build the map.
+/tools/
+/images/
+/pdf/
+/pel/
+/txt/
+/pages/
+/press/
+/eta/
+/siemens/
+/not-found/
+/*.html
+/*.tsv
+/archives.json
+/claims.md
+/HANDOFF*.md
