@@ -29,8 +29,6 @@ export interface Layer {
   style?: Attributes;
   hover?: string; // for everything in the layer without its own
   parts?: readonly Part[]; // the shapes of the same id, if not given
-  /** Its shapes are drawn once in each of these styles, so that neighbors meet at one thin line. */
-  passes?: readonly Attributes[];
   off?: true; // hidden at first
   /** Legend symbol, centered on 0,0. A layer with one has its own switch. */
   symbol?: string;
@@ -51,7 +49,8 @@ const solid = (color: string, stroke = 1): Attributes => ({
   "fill-rule": "evenodd",
 });
 const INK = solid("#000", 0.3);
-const EDGE: Attributes = { fill: "#000", stroke: "none" };
+const EDGED = { stroke: "#000", "stroke-width": 2 };
+const UNDER = "9 6"; // the dashes of tracks under a street
 const line = (color: string, width: number, dash = ""): Attributes => ({
   fill: "none",
   stroke: color,
@@ -136,7 +135,7 @@ const TABLE = [
     id: "yard",
     name: "Operations facility and storage yard",
     group: "line",
-    style: solid("#ffff73"),
+    style: { ...solid("#ffff73"), ...EDGED },
     hover: "Operations facility and storage yard",
     symbol: '<path d="M-260-120h520v240h-520z" fill="#ffff73" stroke="#000" stroke-width="25"/>',
     legend: deis(1, 5, "Operations Facility and Storage Yard"),
@@ -145,11 +144,7 @@ const TABLE = [
     id: "buildings",
     name: "Buildings",
     group: "base",
-    style: { "stroke-linejoin": "round", "fill-rule": "evenodd" },
-    passes: [
-      { fill: "#828282", stroke: "#828282", "stroke-width": 5.5 },
-      { fill: "#fff3e6", stroke: "#fff3e6", "stroke-width": 2.5 },
-    ],
+    style: { fill: "#fff3e6", stroke: "#828282", "stroke-width": 1.5 },
     symbol: '<path d="M-300-130h600v260h-600z" fill="#fff3e6" stroke="#828282" stroke-width="15"/>',
     legend: deis(2, 2, "Model Building"),
   },
@@ -157,7 +152,7 @@ const TABLE = [
     id: "platforms",
     name: "IBX platform",
     group: "line",
-    style: solid("#fff"),
+    style: { ...solid("#fff"), ...EDGED },
     hover: "IBX platform",
     symbol:
       '<path d="M-260-120h520v240h-520z" fill="#fff" stroke="#000" stroke-width="25"/>' +
@@ -319,7 +314,7 @@ const TABLE = [
     id: "study-area",
     name: "Study area boundary",
     group: "base",
-    style: INK,
+    style: line("#000", 3),
     hover: "Study area boundary",
     symbol:
       '<path d="M-260-120h520v240h-520z" fill="none" stroke="#000" stroke-width="30" stroke-dasharray="130 80"/>',
@@ -336,8 +331,12 @@ const TABLE = [
     id: "freight-tracks",
     name: "Freight alignment",
     group: "line",
-    style: INK,
+    style: { ...line("#000", 4), "stroke-linejoin": "round" },
     hover: "Freight alignment",
+    parts: [
+      { from: "freight-tracks" },
+      { from: "freight-tracks-under", style: { "stroke-dasharray": UNDER } },
+    ],
     symbol: '<path d="M-270 0h540" stroke="#000" stroke-width="30"/>',
     legend: deis(1, 2, "Freight Alignment"),
   },
@@ -345,8 +344,12 @@ const TABLE = [
     id: "ibx-tracks",
     name: "IBX alignment",
     group: "line",
-    style: solid(IBX),
+    style: { ...line(IBX, 5), "stroke-linejoin": "round" },
     hover: "IBX alignment",
+    parts: [
+      { from: "ibx-tracks" },
+      { from: "ibx-tracks-under", style: { "stroke-dasharray": UNDER } },
+    ],
     symbol: `<path d="M-270 0h540" stroke="${IBX}" stroke-width="45"/>`,
     legend: deis(1, 1, "IBX Alignment"),
   },
@@ -371,9 +374,8 @@ const TABLE = [
     id: "substations",
     name: "Traction power substation",
     group: "line",
-    style: solid(PURPLE),
+    style: { ...solid(PURPLE), ...EDGED },
     hover: "Traction power substation",
-    parts: [{ from: "substations" }, { from: "substations-edge", style: EDGE }],
     symbol: `<path d="M-260-120h520v240h-520z" fill="${PURPLE}" stroke="#000" stroke-width="25"/>`,
     legend: deis(2, 1, "Traction Power Substation"),
   },
@@ -390,9 +392,8 @@ const TABLE = [
     id: "moderate",
     name: "FTA moderate noise impact",
     group: "noise",
-    style: solid(AMBER),
+    style: { ...solid(AMBER), ...EDGED },
     hover: "FTA moderate noise impact",
-    parts: [{ from: "moderate" }, { from: "moderate-edge", style: EDGE }],
     symbol: `<circle r="95" fill="${AMBER}" stroke="#000" stroke-width="20"/>`,
     legend: deis(0, 1, "FTA Moderate Impact"),
   },
@@ -400,9 +401,8 @@ const TABLE = [
     id: "severe",
     name: "FTA severe noise impact",
     group: "noise",
-    style: solid(IBX),
+    style: { ...solid(IBX), ...EDGED },
     hover: "FTA severe noise impact",
-    parts: [{ from: "severe" }, { from: "severe-edge", style: EDGE }],
     symbol: `<circle r="110" fill="${IBX}" stroke="#000" stroke-width="25"/>`,
     legend: deis(0, 0, "FTA Severe Impact"),
   },
@@ -410,9 +410,8 @@ const TABLE = [
     id: "indoor",
     name: "Indoor noise impact",
     group: "noise",
-    style: solid(IBX),
+    style: { ...solid(IBX), ...EDGED },
     hover: "Indoor noise impact",
-    parts: [{ from: "indoor" }, { from: "indoor-edge", style: EDGE }],
     symbol: `<path d="M0-130 70 0 0 130-70 0z" fill="${IBX}" stroke="#000" stroke-width="15"/>`,
     legend: deis(0, 2, "Indoor Impact"),
   },
@@ -420,11 +419,7 @@ const TABLE = [
     id: "ibx-stations",
     name: "ibx-stations",
     group: "line",
-    style: { "stroke-width": 1, "fill-rule": "evenodd" },
-    parts: [
-      { from: "ibx-stations", style: { fill: "#ffbebe", stroke: "#ffbebe" } },
-      { from: "ibx-stations-edge", style: EDGE },
-    ],
+    style: { ...solid("#ffbebe"), ...EDGED },
     symbol: '<path d="M0-130 140 110h-280z" fill="#ffbebe" stroke="#000" stroke-width="20"/>',
     legend: deis(1, 3, "IBX Station"),
   },

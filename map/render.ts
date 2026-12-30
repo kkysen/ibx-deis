@@ -1,6 +1,6 @@
 /** Draws the map as SVG. */
 
-import { around, type Box, bounds, inside, overlap, pathPoints, touches } from "./boxes.ts";
+import { around, type Box, bounds, inside, overlap, pathBox, touches } from "./boxes.ts";
 import {
   DECK_PATTERN,
   type KnownLayer,
@@ -79,7 +79,7 @@ function text(words: string, [x, y]: Point, more: Attributes = {}): Element {
 /** A shape, with hover text only if it isn't the same as its layer's. */
 const shape = (d: string, style: Attributes, title?: string, layerTitle?: string): Item => ({
   element: { tag: "path", attributes: { d, ...style }, title: title === layerTitle ? "" : title },
-  box: () => bounds(pathPoints(d)),
+  box: () => pathBox(d),
 });
 
 function square({ at, title }: Mark, reach: number): Item {
@@ -97,8 +97,6 @@ function dot({ at: [cx, cy], radius: r = 7, title }: Mark, style: Attributes = {
     box: () => around([cx, cy], r),
   };
 }
-
-const RING: Attributes = { stroke: "#000", "stroke-width": 2 };
 
 function bridge({ at, label = "", title, approximate }: Mark): Item {
   const diamond: Attributes = {
@@ -279,8 +277,8 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
   const names = (system: "subway" | "lirr") =>
     stops.filter((stop) => stop.system === system).map(stopName);
   const items: Partial<Record<LayerId, Item[]>> = {
-    moderate: marks("moderate").map((mark) => dot(mark, RING)),
-    severe: marks("severe").map((mark) => dot(mark, RING)),
+    moderate: marks("moderate").map((mark) => dot(mark)),
+    severe: marks("severe").map((mark) => dot(mark)),
     labels: deisLabels(map),
     "existing-entrances": marks("existing-entrances").map((mark) => dot(mark)),
     "existing-elevators": marks("existing-elevators").map((mark) => square(mark, 7)),
@@ -348,17 +346,14 @@ export function render(map: MapData, options: Options = {}): string {
       })
       .join("");
 
-  const contents = ({ id, hover: layerHover, parts, passes }: KnownLayer): string => {
-    const drawn = (parts ?? shapesOf(id)).map(({ from, style = {}, hover: partHover }) => {
-      const shapes = map.shapes[from] ?? [];
-      return draw(shapes.map(({ d, title = partHover }) => shape(d, style, title, layerHover)));
-    });
-    // Outlines printed around markers go over the markers.
-    drawn.splice(1, 0, draw(found[id] ?? []));
-    const body = drawn.join("");
-    if (!passes) return body;
-    const uses = passes.map((s) => `<use href="#building-shapes"${attributes(s)}/>\n`);
-    return `<defs><g id="building-shapes">\n${body}</g></defs>\n${uses.join("")}`;
+  const contents = ({ id, hover: layerHover, parts }: KnownLayer): string => {
+    const [first = "", ...rest] = (parts ?? shapesOf(id)).map(
+      ({ from, style = {}, hover: partHover }) => {
+        const shapes = map.shapes[from] ?? [];
+        return draw(shapes.map(({ d, title = partHover }) => shape(d, style, title, layerHover)));
+      },
+    );
+    return [first, draw(found[id] ?? []), ...rest].join("");
   };
 
   const layer = (of: KnownLayer): string => {

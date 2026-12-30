@@ -9,6 +9,7 @@ import numpy as np
 
 from ibx_deis.files import load_toml
 from ibx_deis.raster import Bytes
+from ibx_deis.step import Setting
 
 type Box = tuple[int, int, int, int]  # left, top, right, bottom
 
@@ -66,6 +67,11 @@ class Sheet:
 
 def sheet_name(appendix: str, page: int) -> str:
     return f"{appendix}-{page:02d}"
+
+
+def dotted_boxes(data: Path) -> list[Setting]:
+    """Where the DEIS draws one dotted line for all the tracks, as a step's setting."""
+    return [list(each["box"]) for each in load_catalog(data / "sheets.toml")["dotted_tracks"]]
 
 
 def load_catalog(path: Path) -> Catalog:

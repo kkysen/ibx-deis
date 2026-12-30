@@ -1,5 +1,6 @@
 """Shapes are traced once and whole, and sorted into the right layers."""
 
+from collections.abc import Sequence
 from pathlib import Path
 
 import cv2
@@ -7,9 +8,10 @@ import numpy as np
 
 from ibx_deis.geometry import rings
 from ibx_deis.raster import Raster, open_raster, write_raster
+from ibx_deis.sheets.catalog import Box
 from ibx_deis.trace.classify import Kind, classify, fill_under
 from ibx_deis.trace.forms import form
-from ibx_deis.trace.sort import Oddities, Sorted, sort
+from ibx_deis.trace.sort import Sorted, sort
 from ibx_deis.trace.stations import Proposed, load_stations
 from ibx_deis.trace.traced import Group, nothing
 from ibx_deis.trace.windows import trace_window, without_lettering
@@ -23,11 +25,11 @@ def box(x: int, y: int, width: int, height: int) -> str:
     return f"M{x} {y}l{width} 0 0 {height} {-width} 0z"
 
 
-def sorted_from(found: dict[Group, list[str]], oddities: Oddities | None = None) -> Sorted:
+def sorted_from(found: dict[Group, list[str]], leftover: Sequence[Box] = ()) -> Sorted:
     traced = nothing()
     traced["dots"] = [{"at": (1000, 1000), "radius": 10, "impact": "severe"}]
     traced["shapes"] = found
-    return sort(traced, CORRIDOR, STATIONS, oddities or Oddities([], []))
+    return sort(traced, CORRIDOR, STATIONS, leftover)
 
 
 def raster_of(folder: Path, height: int, width: int) -> Raster:
@@ -91,11 +93,14 @@ def test_form() -> None:
 
 
 def test_red_shapes() -> None:
-    dash = box(500, -5, 10, 10)
-    red: dict[Group, list[str]] = {"red": [box(0, 0, 100, 8), dash]}
-    assert sorted_from(red).paths("severe") == [dash]
-    dotted = sorted_from(red, Oddities([(400, -50, 600, 50)], []))
-    assert dotted.paths("ibx-tracks") == red["red"]
+    track, dash = box(0, 0, 100, 8), box(500, -5, 10, 10)
+    # Two pieces of dots, in a row that starts at the whole one, at 1000, 1000.
+    covered = [box(1012, 995, 5, 14), box(1020, 995, 5, 14)]
+    diamond = "M3000 1000L3006 1012L3000 1024L2994 1012z"
+    out = sorted_from({"red": [track, dash, *covered, diamond]})
+    assert out.paths("ibx-tracks") == [track, dash]
+    assert out.paths("severe") == covered
+    assert out.paths("indoor") == [diamond]
 
 
 def test_black_shapes() -> None:
@@ -113,7 +118,7 @@ def test_black_shapes() -> None:
     assert [out.paths(layer) for layer in layers] == [[data] for data in black["black"]]
     [marker] = out.shapes["ibx-stations-edge"]
     assert marker.get("title") == "Queens Boulevard (optional station): IBX station"
-    dropped = sorted_from(black, Oddities([], [(1990, 2990, 2050, 3010)]))
+    dropped = sorted_from(black, [(1990, 2990, 2050, 3010)])
     assert dropped.paths("study-area") == []
 
 

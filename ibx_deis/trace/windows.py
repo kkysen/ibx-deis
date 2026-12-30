@@ -13,7 +13,16 @@ from ibx_deis.labels.placed import Lettering, load_texts
 from ibx_deis.raster import Bytes, Raster, open_raster
 from ibx_deis.step import Inputs
 from ibx_deis.trace.classify import Kind, classify, fill_under, platforms
-from ibx_deis.trace.outlines import CORE, PAD, in_core, outlines
+from ibx_deis.trace.outlines import (
+    CORE,
+    PAD,
+    Tidy,
+    as_building,
+    as_printed,
+    in_core,
+    outlines,
+    with_straight_edges,
+)
 from ibx_deis.trace.traced import TRACED, Dot, Group, Impact, Traced, nothing
 
 SIDE = CORE + 2 * PAD
@@ -31,13 +40,14 @@ class Style(NamedTuple):
     least: int  # smallest area, in pixels
     tolerance: float  # how far the outline may be from the pixels
     opening: int = 0  # drops anything thinner than this
+    tidy: Tidy = as_printed
 
 
 COVER = (
-    Style("streets", Kind.STREET, 60, 1.0, 3),
-    Style("parks", Kind.PARK, 200, 1.2, 3),
-    Style("yard", Kind.YARD, 200, 1.0, 3),
-    Style("buildings", Kind.BUILDING, 25, 1.0),
+    Style("streets", Kind.STREET, 60, 1.2, 3, with_straight_edges),
+    Style("parks", Kind.PARK, 200, 1.2, 3, with_straight_edges),
+    Style("yard", Kind.YARD, 200, 1.2, 3, with_straight_edges),
+    Style("buildings", Kind.BUILDING, 25, 1.6, 0, as_building),
 )
 SYMBOLS = (
     Style("orange", Kind.ORANGE, 12, 0.8),
@@ -123,14 +133,17 @@ def trace_window(
     cover = fill_under(kinds)
     ink = (kinds == Kind.INK).astype(np.uint8)
 
-    def add(group: Group, mask: Bytes, least: int, tolerance: float) -> None:
-        found["shapes"].setdefault(group, []).extend(outlines(mask, least, tolerance, left, top))
+    def add(
+        group: Group, mask: Bytes, least: int, tolerance: float, tidy: Tidy = as_printed
+    ) -> None:
+        shapes = outlines(mask, least, tolerance, left, top, tidy)
+        found["shapes"].setdefault(group, []).extend(shapes)
 
     ground = (cover != Kind.OUTSIDE).astype(np.uint8)
     ground = cv2.morphologyEx(ground, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
     add("ground", ground.astype(np.uint8, copy=False), 5000, 1.5)
     for style in COVER:
-        add(style.group, mask_of(cover, style), style.least, style.tolerance)
+        add(style.group, mask_of(cover, style), style.least, style.tolerance, style.tidy)
     add("platforms", platforms(rgb), 600, 1.5)
     for style in SYMBOLS:
         mask = mask_of(kinds, style)

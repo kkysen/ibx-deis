@@ -12,7 +12,7 @@ from ibx_deis.mapdata import Point
 from ibx_deis.raster import open_raster
 from ibx_deis.sheets.catalog import load_catalog
 from ibx_deis.step import Inputs
-from ibx_deis.trace.sort import Oddities, sort
+from ibx_deis.trace.sort import sort
 from ibx_deis.trace.stations import load_stations, station_of
 from ibx_deis.trace.traced import load_traced
 
@@ -22,11 +22,8 @@ def run(inputs: Inputs, out: Path) -> None:
     catalog = load_catalog(inputs["catalog"])
     stations = load_stations(inputs["stations"])
     corridor = np.array(load_json(inputs["corridor"] / "corridor.json", list[Point]))
-    oddities = Oddities(
-        dotted_tracks=[each["box"] for each in catalog["dotted_tracks"]],
-        leftover_lettering=[each["box"] for each in catalog["leftover_lettering"]],
-    )
-    found = sort(load_traced(inputs["traced"]), corridor, stations, oddities)
+    leftover = [each["box"] for each in catalog["leftover_lettering"]]
+    found = sort(load_traced(inputs["traced"]), corridor, stations, leftover)
     result: SheetMap = {
         "width": raster.width,
         "height": raster.height,

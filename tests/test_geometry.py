@@ -38,7 +38,7 @@ def test_rings_reads_both_forms_of_path() -> None:
     relative = "M10 20l5 0 0 6z"
     [first], [second] = geometry.rings(absolute), geometry.rings(relative)
     assert first.tolist() == second.tolist() == [[10, 20], [15, 20], [15, 26]]
-    assert geometry.path_data(first.tolist(), close=True) == absolute
+    assert geometry.path_data(first.tolist(), close=True) == relative
     assert len(geometry.rings(relative + "M1 1l1 1z")) == 2
 
 

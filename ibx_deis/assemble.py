@@ -28,6 +28,7 @@ from ibx_deis.mapdata import (
 )
 from ibx_deis.sheets.catalog import Catalog, load_catalog
 from ibx_deis.step import Inputs, Step
+from ibx_deis.trace.smooth import REDRAWN
 
 # Drawn from other parts of the map's data, not from shapes.
 OTHERWISE: set[ShapeLayer] = {"curve-radii"}
@@ -67,9 +68,13 @@ def run(inputs: Inputs, out: Path) -> None:
     sheet_map = load_sheet_map(inputs["sheet_map"])
     if sheet_map["height"] != HEIGHT:
         raise ValueError(f"the map is {sheet_map['height']} pixels tall, not {HEIGHT}")
+    redrawn = load_json(inputs["redrawn"] / REDRAWN, dict[ShapeLayer, list[Shape]])
+    known: tuple[ShapeLayer, ...] = get_args(ShapeLayer.__value__)
+    traced = sheet_map["shapes"]
+    drawn = {name: traced[name] for name in known if name in traced} | redrawn
     layers = together(
         [
-            {"shapes": sheet_map["shapes"], "marks": sheet_map["marks"]},
+            {"shapes": drawn, "marks": sheet_map["marks"]},
             *(
                 load_json(path / "layers.json", Layers)
                 for name, path in inputs.items()
@@ -105,7 +110,7 @@ def step(
     parts: dict[str, Step],
     layers: dict[str, Step],
 ) -> Step:
-    """`parts` are `registration`, `stops`, `curves`, `temporal_separation`, and `corridor`."""
+    """`parts` are all the inputs that `run` names, besides these."""
     named = {f"{LAYERS}{name}": made for name, made in layers.items()}
     return Step(
         "map", run, {"catalog": catalog, "sheet_map": sheet_map, "affine": affine, **parts, **named}

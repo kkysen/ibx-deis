@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type Box, bounds, pathPoints, touches } from "./boxes.ts";
+import { type Box, bounds, pathBox, touches } from "./boxes.ts";
 import { LAYERS, type Layer, SWITCHES, switched } from "./layers.ts";
 import { LEGEND_BOXES } from "./legends.ts";
 import { MARK_LAYERS, type MapData, type Mark, SHAPE_LAYERS } from "./mapdata.ts";
@@ -189,19 +189,11 @@ describe("render()", () => {
   });
 });
 
-test("pathPoints() reads relative and absolute paths", () => {
-  expect(pathPoints("M10 10l5 0 0 5zM20 20l1 1z")).toEqual([
-    [10, 10],
-    [15, 10],
-    [15, 15],
-    [20, 20],
-    [21, 21],
-  ]);
-  expect(pathPoints("M1.5 2.0L-3 4z")).toEqual([
-    [1.5, 2],
-    [-3, 4],
-  ]);
-  expect(() => pathPoints("M0 0C1 1 2 2 3 3")).toThrow();
+test("pathBox() reads relative and absolute paths", () => {
+  expect(pathBox("M10 10l5 0 0 5zM20 20l1 1z")).toEqual([10, 10, 21, 21]);
+  expect(pathBox("M1.5 2.0L-3 4z")).toEqual([-3, 2, 1.5, 4]);
+  expect(pathBox("M10 10l-.5 -2.25 1 0")).toEqual([9.5, 7.75, 10.5, 10]);
+  expect(() => pathBox("M0 0C1 1 2 2 3 3")).toThrow();
 });
 
 test("the Temporal Separation outline runs beside its line", () => {

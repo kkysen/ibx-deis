@@ -26,6 +26,7 @@ class Listed(TypedDict):
 @dataclass(frozen=True)
 class Sources:
     documents: dict[str, Step]  # by the number in the MTA's link
+    extract: Step  # OpenStreetMap, as downloaded
     osm: Step
     stations: Step
 
@@ -51,8 +52,10 @@ def document(listed: Document) -> Step:
 def sources(data: Path) -> Sources:
     listed = load_toml(data / "sources.toml", Listed)
     tables = {name: fetching(name, listed[name]) for name in ("stations", "entrances")}
+    extract = fetching("osm", listed["osm"])
     return Sources(
         documents={each["id"]: document(each) for each in listed["document"]},
-        osm=Step("osm", osm.run, {"extract": fetching("osm", listed["osm"])}),
+        extract=extract,
+        osm=Step("osm", osm.run, {"extract": extract}),
         stations=Step("stations", stations.run, tables),
     )

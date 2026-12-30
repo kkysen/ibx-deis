@@ -7,7 +7,7 @@ Map pixels have y pointing down.
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TypedDict
+from typing import Literal, TypedDict
 
 import numpy as np
 from numpy.typing import NDArray
@@ -32,12 +32,19 @@ class Layers(TypedDict):
     marks: dict[MarkLayer, list[Mark]]
 
 
+# The black outlines of symbols, traced by themselves. The map draws each as its symbol's own edge.
+type EdgeLayer = Literal[
+    "substations-edge", "moderate-edge", "severe-edge", "indoor-edge", "ibx-stations-edge"
+]  # fmt: skip
+type TracedLayer = ShapeLayer | EdgeLayer
+
+
 class SheetMap(TypedDict):
     """What is traced from the DEIS maps themselves."""
 
     width: int
     height: int
-    shapes: dict[ShapeLayer, list[Shape]]
+    shapes: dict[TracedLayer, list[Shape]]
     marks: dict[MarkLayer, list[Mark]]
     labels: list[Label]
     stations: list[Station]
@@ -136,7 +143,12 @@ def touches_page(points: Floats, size: tuple[int, int]) -> bool:
 
 
 def path_data(points: Spots, *, close: bool = False) -> str:
-    return "M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in points) + ("z" if close else "")
+    """An SVG path, to a tenth of a pixel. Steps from point to point are shorter than places."""
+    tenths = np.round(np.asarray(points, float) * 10).astype(int)
+    x, y = (tenths[0] / 10).tolist()
+    steps = np.diff(tenths, axis=0)
+    moves = " ".join(f"{step / 10:g}" for step in steps[steps.any(axis=1)].ravel().tolist())
+    return f"M{x:g} {y:g}" + (f"l{moves}" if moves else "") + ("z" if close else "")
 
 
 def shape_of(points: Spots, title: str = "", *, close: bool = False) -> Shape:

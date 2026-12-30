@@ -4,13 +4,16 @@ Windows overlap by `PAD` on every side, so that each shape is traced once and wh
 by the window whose core its top left corner is in.
 """
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import cv2
 import numpy as np
 from numpy.typing import NDArray
 
+from ibx_deis.geometry import Floats
 from ibx_deis.raster import Bytes
+from ibx_deis.trace.centerline import fit_ring
+from ibx_deis.trace.straighten import straighten
 
 type Contour = NDArray[np.int32]
 
@@ -22,15 +25,31 @@ def in_core(x: float, y: float) -> bool:
     return PAD <= x < PAD + CORE and PAD <= y < PAD + CORE
 
 
-def path_data(rings: list[Contour], tolerance: float, left: int, top: int) -> str:
+type Tidy = Callable[[Contour, float], Floats]  # an outline, given how far from it to stay
+
+
+def as_printed(ring: Contour, tolerance: float) -> Floats:
+    return cv2.approxPolyDP(ring, tolerance, True)[:, 0, :].astype(float)
+
+
+def with_straight_edges(ring: Contour, tolerance: float) -> Floats:
+    return fit_ring(ring[:, 0, :].astype(float), tolerance)
+
+
+def as_building(ring: Contour, tolerance: float) -> Floats:
+    return straighten(ring[:, 0, :], tolerance)
+
+
+def path_data(rings: list[Contour], tidy: Tidy, tolerance: float, left: int, top: int) -> str:
     data = ""
     for ring in rings:
-        simple = cv2.approxPolyDP(ring, tolerance, True)[:, 0, :]
+        simple = tidy(ring, tolerance)
         if len(simple) < 3:
             continue
-        x, y = simple[0].tolist()
-        steps = " ".join(f"{dx} {dy}" for dx, dy in np.diff(simple, axis=0).tolist())
-        data += f"M{x + left} {y + top}l{steps}z"
+        spots = (simple + (left, top)).round(1)
+        (x, y), *_ = spots.tolist()
+        steps = np.diff(spots, axis=0).round(1).tolist()
+        data += f"M{x:g} {y:g}l{' '.join(f'{dx:g} {dy:g}' for dx, dy in steps)}z"
     return data
 
 
@@ -53,7 +72,9 @@ def shapes_of(mask: Bytes, least: float) -> Iterator[list[Contour]]:
         yield rings
 
 
-def outlines(mask: Bytes, least: float, tolerance: float, left: int, top: int) -> list[str]:
+def outlines(
+    mask: Bytes, least: float, tolerance: float, left: int, top: int, tidy: Tidy = as_printed
+) -> list[str]:
     """Shapes of at least `least` pixels: whole ones, and the core's share of longer ones."""
     _, parts, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
     parts = parts.astype(np.intp)
@@ -69,9 +90,9 @@ def outlines(mask: Bytes, least: float, tolerance: float, left: int, top: int) -
     for rings in shapes_of(np.where(long, 0, mask).astype(np.uint8), least):
         x, y = rings[0][:, 0, :].min(axis=0).tolist()
         if in_core(x, y):
-            found.append(path_data(rings, tolerance, left, top))
+            found.append(path_data(rings, tidy, tolerance, left, top))
     end = PAD + CORE + 3  # overlapping a little, so that no gap shows between the shares
     share = np.ascontiguousarray((long & (mask > 0))[PAD:end, PAD:end]).astype(np.uint8)
     for rings in shapes_of(share, 4):
-        found.append(path_data(rings, tolerance, left + PAD, top + PAD))
+        found.append(path_data(rings, tidy, tolerance, left + PAD, top + PAD))
     return [data for data in found if data]

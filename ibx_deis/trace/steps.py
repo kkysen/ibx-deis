@@ -2,8 +2,9 @@
 
 from pathlib import Path
 
+from ibx_deis.sheets.catalog import dotted_boxes
 from ibx_deis.step import Step
-from ibx_deis.trace import join, windows
+from ibx_deis.trace import footprints, join, smooth, windows
 from ibx_deis.trace.outlines import CORE
 from ibx_deis.trace.sheet_map import run as put_together
 
@@ -31,4 +32,16 @@ def sheet_map(data: Path, joined_map: Step, height: int, text: Step, corridor: S
             "text": text,
             "corridor": corridor,
         },
+    )
+
+
+def redrawn(data: Path, sheet_map: Step, text: Step, extract: Step, affine: Step) -> Step:
+    """The layers that take the place of what's traced. `extract` is from OpenStreetMap."""
+    inputs = {"extract": extract, "affine": affine, "sheet_map": sheet_map}
+    buildings = Step("footprints", footprints.run, inputs)
+    return Step(
+        "redrawn",
+        smooth.run,
+        {"sheet_map": sheet_map, "text": text, "buildings": buildings},
+        {"dotted": dotted_boxes(data)},
     )

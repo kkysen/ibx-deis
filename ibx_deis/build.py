@@ -16,7 +16,7 @@ from ibx_deis.labels.steps import fonts, labels
 from ibx_deis.sheets.steps import joined_map, registration
 from ibx_deis.sources.steps import sources
 from ibx_deis.step import Step
-from ibx_deis.trace.steps import sheet_map
+from ibx_deis.trace.steps import redrawn, sheet_map
 
 PNG_SCALE = 1  # pixels per unit of the SVG
 BIGGEST_KEPT = 200_000_000  # bytes: an output bigger than this isn't worth keeping in CI's cache
@@ -39,8 +39,10 @@ def outputs(root: Path) -> Outputs:
     text = labels(data, joined, HEIGHT, affine, fetched.osm)
     traced = sheet_map(data, joined, HEIGHT, text, freight_line)
     today = existing(data, fetched.osm, fetched.stations, placed, affine)
+    tracks = redrawn(data, traced, text, fetched.extract, affine)
     drawn = drawings(data, fetched.documents, fetched.osm, placed, affine, traced)
     parts = {
+        "redrawn": tracks,
         "registration": placed,
         "stops": today.stops,
         "curves": drawn.curves,

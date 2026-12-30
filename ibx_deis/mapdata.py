@@ -13,11 +13,11 @@ type Point = tuple[float, float]
 type ShapeLayer = Literal[
     # The DEIS maps' own base map.
     "ground", "streets", "parks", "yard", "buildings", "platforms",
-    # The DEIS maps' own symbols. An `-edge` layer is the black outline of its symbols.
+    # The DEIS maps' own symbols. An `-under` layer is where something else covers the tracks.
     "park-dots", "vibration-impacts", "noise-impacts", "study-area", "other-lines",
-    "freight-tracks", "ibx-tracks", "platform-dots", "ventilation",
-    "substations", "substations-edge", "no-impact", "moderate", "moderate-edge",
-    "severe", "severe-edge", "indoor", "indoor-edge", "ibx-stations", "ibx-stations-edge",
+    "freight-tracks", "freight-tracks-under", "ibx-tracks", "ibx-tracks-under",
+    "platform-dots", "ventilation",
+    "substations", "no-impact", "moderate", "severe", "indoor", "ibx-stations",
     # From the DEIS's tables and drawings.
     "property-full", "property-partial", "property-easement", "property-air",
     "tunnel-works", "tunnel-buildings", "tunnel-tracks", "study-tracks",
