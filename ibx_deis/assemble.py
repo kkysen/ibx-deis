@@ -1,0 +1,78 @@
+"""Put every layer together into `map.json`, as `mapdata.MapData`."""
+
+import json
+from pathlib import Path
+from typing import get_args
+
+from ibx_deis.cache import Inputs, Step
+from ibx_deis.files import load_json
+from ibx_deis.geometry import HEIGHT, Layers, load_affine, load_sheet_map
+from ibx_deis.mapdata import (
+    Curve,
+    MapData,
+    Mark,
+    MarkLayer,
+    Point,
+    Shape,
+    ShapeLayer,
+    Stop,
+    Stretch,
+)
+
+# Drawn from other parts of the map's data, not from shapes.
+OTHERWISE: set[ShapeLayer] = {"curve-radii"}
+LAYERS = "layers-"  # how the names of inputs that hold layers start
+
+
+def together(parts: list[Layers]) -> Layers:
+    """All the parts' layers, refusing any that is missing or made twice."""
+    shapes: dict[ShapeLayer, list[Shape]] = {}
+    marks: dict[MarkLayer, list[Mark]] = {}
+    for part in parts:
+        if twice := (shapes.keys() & part["shapes"].keys()) | (marks.keys() & part["marks"].keys()):
+            raise ValueError(f"made twice: {sorted(twice)}")
+        shapes |= part["shapes"]
+        marks |= part["marks"]
+    missing = {*get_args(ShapeLayer.__value__)} - shapes.keys() - OTHERWISE
+    missing |= {*get_args(MarkLayer.__value__)} - marks.keys()
+    if missing:
+        raise ValueError(f"nothing makes {sorted(missing)}")
+    return {"shapes": shapes, "marks": marks}
+
+
+def run(inputs: Inputs, out: Path) -> None:
+    sheet_map = load_sheet_map(inputs["sheet_map"])
+    if sheet_map["height"] != HEIGHT:
+        raise ValueError(f"the map is {sheet_map['height']} pixels tall, not {HEIGHT}")
+    layers = together(
+        [
+            {"shapes": sheet_map["shapes"], "marks": sheet_map["marks"]},
+            *(
+                load_json(path / "layers.json", Layers)
+                for name, path in inputs.items()
+                if name.startswith(LAYERS)
+            ),
+        ]
+    )
+    stretch = inputs["temporal_separation"] / "temporal-separation.json"
+    data: MapData = {
+        "width": sheet_map["width"],
+        "height": sheet_map["height"],
+        "feet_per_pixel": round(load_affine(inputs["affine"]).feet_per_pixel, 4),
+        "shapes": layers["shapes"],
+        "marks": layers["marks"],
+        "labels": sheet_map["labels"],
+        "stations": sheet_map["stations"],
+        "stops": load_json(inputs["stops"] / "stops.json", list[Stop]),
+        "curves": load_json(inputs["curves"] / "curves.json", list[Curve]),
+        "temporal_separation": load_json(stretch, Stretch),
+        "corridor": load_json(inputs["corridor"] / "corridor.json", list[Point]),
+    }
+    text = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
+    (out / "map.json").write_text(text)
+
+
+def step(sheet_map: Step, affine: Step, parts: dict[str, Step], layers: dict[str, Step]) -> Step:
+    """`parts` are `stops`, `curves`, `temporal_separation`, and `corridor`."""
+    named = {f"{LAYERS}{name}": made for name, made in layers.items()}
+    return Step("map", run, {"sheet_map": sheet_map, "affine": affine, **parts, **named})
