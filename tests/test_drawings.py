@@ -1,7 +1,9 @@
 """Fitting drawings, reading tables, and sorting out what neighboring sheets repeat."""
 
+import itertools
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 from shapely import LineString
@@ -11,7 +13,9 @@ from ibx_deis.drawings.abatement import Named, Settings, Traced
 from ibx_deis.drawings.fit import Drawing, Run
 from ibx_deis.drawings.steps import Facts
 from ibx_deis.files import load_toml
-from ibx_deis.geometry import Affine, Floats, dense
+from ibx_deis.geometry import Affine, Floats, dense, length
+from ibx_deis.mapdata import Point
+from ibx_deis.raster import Bytes
 
 DATA = Path(__file__).parent.parent / "data"
 
@@ -110,6 +114,104 @@ def test_join_connects_pieces_in_line_and_not_at_an_angle() -> None:
     assert len(abatement.join([a, c])) == 2
 
 
+def dashed(*walls: list[tuple[Point, Point]]) -> Bytes:
+    """A mask of dashes, each from one point to another."""
+    mask = np.zeros((900, 500), np.uint8)
+    for a, b in (dash for wall in walls for dash in wall):
+        ends = [(round(x), round(y)) for x, y in (a, b)]
+        cv2.line(mask, ends[0], ends[1], (1,), 6)
+    return mask
+
+
+def dashes(start: Point, end: Point, pattern: list[tuple[int, int]]) -> list[tuple[Point, Point]]:
+    """A line's dashes, from a repeated pattern of their lengths and the gaps after them."""
+    (x, y), whole = start, float(np.hypot(end[0] - start[0], end[1] - start[1]))
+    way = ((end[0] - x) / whole, (end[1] - y) / whole)
+    out: list[tuple[Point, Point]] = []
+    at = 0.0
+    for size, gap in itertools.cycle(pattern):
+        if at + size > whole:
+            return out
+        a, b = ((x + way[0] * d, y + way[1] * d) for d in (at, at + size))
+        out.append((a, b))
+        at += size + gap
+    return out
+
+
+ABSORPTIVE = [(48, 18), (1, 20), (1, 20)]
+REFLECTIVE = [(12, 12)]
+
+
+def off_line(line: Floats, start: Point, end: Point) -> float:
+    """How far a line's points get from a straight one."""
+    along = np.subtract(end, start) / np.hypot(*np.subtract(end, start))
+    step = line - start
+    return float(np.abs(step[:, 0] * along[1] - step[:, 1] * along[0]).max())
+
+
+def test_parallel_dashed_lines_stay_apart() -> None:
+    walls: list[tuple[Point, Point]] = [((250, 50), (50, 800)), ((279, 58), (79, 808))]
+    # The pattern of one starts in the middle of the other's.
+    second = dashes(*walls[1], ABSORPTIVE)[1:]
+    found = abatement.lines(dashed(dashes(*walls[0], ABSORPTIVE), second), 60)
+    assert len(found) == 2
+    for line in found:
+        assert length(line) > 600
+        assert min(off_line(line, *wall) for wall in walls) < 2
+
+
+def test_a_short_line_beside_another_stays_separate() -> None:
+    walls: list[tuple[Point, Point]] = [((250, 50), (50, 800)), ((270, 260), (190, 420))]
+    found = abatement.lines(dashed(*(dashes(*wall, REFLECTIVE) for wall in walls)), 60)
+    assert len(found) == 2
+    for line, wall in zip(found, walls, strict=True):
+        assert off_line(line, *wall) < 2
+
+
+def test_ends_do_not_kink() -> None:
+    wall: tuple[Point, Point] = ((200, 50), (200, 500))
+    # All that's left of the first dash is one side of it.
+    mask = dashed(dashes(*wall, REFLECTIVE)[1:], [((204, 58), (205, 60))])
+    [line] = abatement.lines(mask, 60)
+    assert line[:, 1].min() < 60
+    assert off_line(line, *wall) < 1.5
+
+
+def test_lines_turn_corners() -> None:
+    mask = dashed([((50, 100), (98, 100)), ((116, 100), (140, 100)), ((140, 100), (140, 130))])
+    mask |= dashed([((140, 150), (140, 151)), ((140, 171), (140, 219))])
+    [line] = abatement.lines(mask, 60)
+    assert abatement.distance(np.array([140.0, 100]), line) < 5
+    assert abatement.distance(np.array([140.0, 215]), line) < 2
+
+
+def test_a_line_is_split_where_its_pattern_changes() -> None:
+    first = dashes((60, 100), (60, 420), ABSORPTIVE)
+    second = dashes((60, 432), (60, 700), REFLECTIVE)
+    found = abatement.lines(dashed(first, second), 60)
+    spans = sorted((round(line[:, 1].min()), round(line[:, 1].max())) for line in found)
+    assert len(spans) == 2
+    assert spans[0][1] == spans[1][0] == pytest.approx(420, abs=12)
+
+
+def test_a_short_side_reaches_the_walls_it_joins() -> None:
+    long = [np.array([(0.0, 0), (200, 0)]), np.array([(210.0, 80), (0, 80)])]
+    side = abatement.reaching(np.array([(202.0, 20), (207, 60)]), long)
+    assert side is not None
+    assert sorted(side[[0, -1]].tolist()) == [[200, 0], [210, 80]]
+    assert abatement.reaching(np.array([(300.0, 20), (300, 60)]), long) is None
+
+
+def test_names_can_cover_a_long_part_of_a_line() -> None:
+    wall: tuple[Point, Point] = ((60, 100), (60, 700))
+    mask = dashed(dashes(*wall, REFLECTIVE))
+    mask[300:410] = 0
+    glow = np.zeros_like(mask)
+    assert len(abatement.lines(mask, 60, glow)) == 2
+    glow[290:420, 40:80] = 1
+    assert len(abatement.lines(mask, 60, glow)) == 1
+
+
 def test_wall_kinds_follow_the_tables() -> None:
     affine = Affine(np.array([[1.0, 0, 0], [0, -1, 1000]]))
     settings: Settings = {
@@ -126,7 +228,8 @@ def test_wall_kinds_follow_the_tables() -> None:
 
     assert kinds(6) == [("reflective", 4)]
     assert kinds(48) == [("absorptive", 4)]
-    assert kinds(51) == [("reflective", 2), ("absorptive", 2)]
+    # Both parts reach the place where the kind changes.
+    assert kinds(51) == [("reflective", 3), ("absorptive", 3)]
 
 
 def test_names_are_corrected_and_not_repeated() -> None:

@@ -4,8 +4,11 @@ Each option sheet has the frame of the "No Mitigation" sheet of its area,
 which the joined map placed.
 """
 
+import itertools
 import json
 import re
+from collections import deque
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, TypedDict
 
@@ -40,13 +43,24 @@ type Wall = Literal["reflective", "absorptive", "cantilever"]
 type Kind = Literal[Wall, "deck", "50mph"]
 
 # In pixels of a sheet's image.
-REACH = 33  # joins the dashes of a wall
+TILE = 320
+SPECK = 6  # how many pixels are too few for a dot
+LONG = 11  # a dash longer than this shows which way it goes
+WIDE = 14  # a dash wider than this has a corner in it
+SHORT = 30  # longer dashes are only in absorptive walls
+RUN = "---"  # this many short dashes in a row are only in reflective walls
+CORNER = 17  # the most between two dashes around a corner
+LINK = 32  # the most between two dashes of a line
+STRETCH = 60  # how much of a line's end shows which way it goes
+NAMED = 12  # how far from a name's glow its letters are
 GAP = 75  # a bigger hole in a wall, such as one a name covers
 # In map pixels.
 SAME = 9  # two sheets drawing one wall
 SHORTEST = 22  # of the parts of a wall that another sheet doesn't draw
 APART = 150  # one name's spots on different sheets
 ASIDE = 60  # from the middle of a 50 mph stretch to its label, right and down
+
+GLOW: Color = (255, 255, 190)  # around the names
 
 TITLES: dict[Wall, str] = {
     "reflective": "Standard reflective noise barrier",
@@ -79,6 +93,33 @@ class Traced(TypedDict):
     xy: list[Point]
 
 
+@dataclass(frozen=True, eq=False)
+class Dash:
+    """A dash or dot of a line, in pixels of a sheet's image."""
+
+    path: Floats  # along its middle, from end to end, or only the center of a dot
+    size: float  # its length
+
+    @property
+    def dot(self) -> bool:
+        """Whether it's too short to show which way its line goes."""
+        return len(self.path) == 1
+
+    def turned(self) -> "Dash":
+        return Dash(self.path[::-1], self.size)
+
+
+@dataclass(frozen=True, eq=False)
+class Names:
+    """Where a sheet's names may hide a line, and the dashes that are left of all lines."""
+
+    glow: Bytes
+    dashes: Bytes
+
+
+type Chain = list[Dash]  # in order, each turned the same way along the line
+
+
 class Named(TypedDict):
     page: int
     option: int
@@ -100,8 +141,10 @@ class AreaSettings(TypedDict):
 
 
 def near(image: Bytes, rgb: Color, off: int) -> Bytes:
-    far = np.abs(image.astype(np.int16) - np.array(rgb[::-1], np.int16)).max(axis=2)
-    return (far <= off).astype(np.uint8)
+    """Which pixels are at most so far off a color in any channel."""
+    color = np.array(rgb[::-1])
+    low, high = (np.clip(color + by, 0, 255).astype(np.uint8) for by in (-off, off))
+    return cv2.inRange(image, low, high).astype(np.uint8, copy=False) & 1
 
 
 def disk(size: int) -> Bytes:
@@ -109,7 +152,20 @@ def disk(size: int) -> Bytes:
 
 
 def morph(mask: Bytes, how: int, size: int) -> Bytes:
-    return cv2.morphologyEx(mask, how, disk(size)).astype(np.uint8)
+    """Open or close a mask, a tile at a time, without those that nothing is near."""
+    brush = disk(size)
+    out = np.zeros_like(mask)
+    height, width = mask.shape
+    for top in range(0, height, TILE):
+        for left in range(0, width, TILE):
+            # Each of the two passes reaches half of the brush's size.
+            y, x = max(0, top - size), max(0, left - size)
+            around = mask[y : top + TILE + size, x : left + TILE + size]
+            if around.any():
+                done = cv2.morphologyEx(around, how, brush)
+                target = out[top : top + TILE, left : left + TILE]
+                target[:] = done[top - y :, left - x :][: target.shape[0], : target.shape[1]]
+    return out
 
 
 def pieces(mask: Bytes, least: int) -> list[Floats]:
@@ -124,41 +180,57 @@ def pieces(mask: Bytes, least: int) -> list[Floats]:
     return found
 
 
-def middle(points: Floats, step: float = 40) -> Floats:
-    """The center line of a long thin blob, from the median of slices across its long axis."""
-    center = points.mean(axis=0)
-    sample = points[:: max(1, len(points) // 4000)]
-    _, _, axes = np.linalg.svd(sample - center, full_matrices=False)
-    local = (points - center) @ axes.T
-    low, high = float(local[:, 0].min()), float(local[:, 0].max())
-    edges = np.linspace(low, high, max(2, round((high - low) / step) + 1)).tolist()
-    line: list[Point] = []
-    for a, b in zip(edges, edges[1:], strict=False):
-        inside = (local[:, 0] >= a) & (local[:, 0] <= b)
-        if inside.any():
-            line.append(((a + b) / 2, float(np.median(local[inside, 1]))))
-    return np.array([(low, line[0][1]), *line, (high, line[-1][1])]) @ axes + center
+def steps_from(start: int, blob: Floats) -> Floats:
+    """How many steps through a blob each of its pixels is from one of them."""
+    places = {(int(x), int(y)): i for i, (x, y) in enumerate(blob.tolist())}
+    steps = np.full(len(blob), -1.0)
+    steps[start] = 0
+    queue = deque([start])
+    while queue:
+        i = queue.popleft()
+        x, y = int(blob[i, 0]), int(blob[i, 1])
+        for near_by in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+            j = places.get(near_by)
+            if j is not None and steps[j] < 0:
+                steps[j] = steps[i] + 1
+                queue.append(j)
+    return steps
 
 
-def straight(points: Floats) -> list[Floats]:
-    """Split a blob where walls meet at an angle into its straight walls, longest first."""
-    pick = np.random.default_rng(0)
-    out: list[Floats] = []
-    while len(points) > 60:
-        best = np.zeros(len(points), bool)
-        for _ in range(300):
-            a, b = points[pick.integers(len(points), size=2)]
-            size = np.linalg.norm(b - a)
-            if size > 20:
-                across = np.array([-(b - a)[1], (b - a)[0]]) / size
-                on = np.abs((points - a) @ across) < 6
-                if on.sum() > best.sum():
-                    best = on
-        if best.sum() < 60:
-            break
-        out.append(middle(points[best]))
-        points = points[~best]
-    return out
+def bent(blob: Floats) -> Floats:
+    """The path along the middle of a dash that turns a corner."""
+    # What's farthest from anywhere in it is at one end.
+    along = steps_from(int(steps_from(0, blob).argmax()), blob)
+    slices = (along // 6).astype(int)
+    path = np.array([blob[slices == i].mean(axis=0) for i in np.unique(slices)])
+    return cv2.approxPolyDP(path.astype(np.float32)[:, None], 2.5, False)[:, 0].astype(float)
+
+
+def dash_of(ink: Floats, blob: Floats) -> Dash:
+    center = ink.mean(axis=0)
+    _, ways = np.linalg.eigh(np.cov((ink - center).T))
+    along, across = ((ink - center) @ ways[:, i] for i in (1, 0))
+    low, high = float(along.min()), float(along.max())
+    size, wide = high - low, float(np.ptp(across))
+    # Around a corner, a dash leaves most of its box empty.
+    if size > LONG and wide > WIDE and len(ink) < size * wide / 2:
+        path = bent(blob)
+        if len(path) > 1:
+            return Dash(path, length(path))
+    if size > LONG and size > 1.8 * wide:
+        return Dash(center + np.array([[low], [high]]) * ways[:, 1], size)
+    return Dash(center[None], size)
+
+
+def dashes_of(mask: Bytes) -> list[Dash]:
+    """A mask's dashes and dots, longest first, each with the crumbs right at its edge."""
+    out: list[Dash] = []
+    for blob in pieces(cv2.dilate(mask, disk(3)).astype(np.uint8), 12):
+        at = blob.astype(int)
+        ink = blob[mask[at[:, 1], at[:, 0]] > 0]
+        if len(ink) >= SPECK:
+            out.append(dash_of(ink, blob))
+    return sorted(out, key=lambda dash: -dash.size)
 
 
 def heading(line: Floats) -> Floats:
@@ -166,61 +238,283 @@ def heading(line: Floats) -> Floats:
     return along / max(float(np.linalg.norm(along)), 1e-9)
 
 
-def walls_of(joined: Bytes, mask: Bytes) -> list[Floats]:
-    out: list[Floats] = []
-    for blob in pieces(joined, 12):
-        inked = blob[mask[blob[:, 1].astype(int), blob[:, 0].astype(int)] > 0]
-        line = middle(inked) if len(inked) > 10 else middle(blob)
-        turns = np.diff(line, axis=0)
-        turns /= np.maximum(np.linalg.norm(turns, axis=1, keepdims=True), 1e-9)
-        sharp = len(turns) > 1 and (turns[:-1] * turns[1:]).sum(axis=1).min() < 0.9
-        parts = straight(inked) if sharp and len(inked) > 60 else []
-        ways = np.array([heading(part) for part in parts])
-        # Pieces that all run about the same way are one curved wall, not walls meeting at an angle.
-        angled = len(parts) > 1 and np.abs(ways @ ways.T).min() < 0.85
-        out += parts if angled else [line]
+def ending(line: Floats) -> Floats:
+    """The last part of a line, after any corner, long enough to tell which way it goes."""
+    first = len(line) - 2
+    while first > 0 and np.linalg.norm(line[first] - line[-1]) < STRETCH:
+        if heading(line[first - 1 : first + 1]) @ heading(line[first:]) < 0.8:
+            break
+        first -= 1
+    return line[max(first, 0) :]
+
+
+def points_of(chain: Chain) -> Floats:
+    """The points of a line through dashes: short ones' middles, which are surer than their ends."""
+    parts = [
+        dash.path if dash.size > SHORT or len(dash.path) > 2 else dash.path.mean(axis=0)[None]
+        for dash in chain
+    ]
+    return np.vstack(parts)
+
+
+def way_on(chain: Chain) -> Floats | None:
+    """Which way a chain of dashes goes on from its last one, unless it's only a dot."""
+    last = chain[-1]
+    own = None if last.dot else heading(last.path[-2:])
+    if len(chain) == 1 or (own is not None and last.size > SHORT):
+        return own
+    along = heading(ending(points_of(chain)))
+    return along if own is None or own @ along > 0.93 else own
+
+
+def back(chain: Chain) -> Chain:
+    return [dash.turned() for dash in reversed(chain)]
+
+
+def following(chain: Chain, free: list[Dash]) -> tuple[int, Dash] | None:
+    """The nearest dash that continues a chain, and which of the free ones it is."""
+    way = way_on(chain)
+    if way is None:
+        return None
+    end = chain[-1].path[-1] + (way * chain[-1].size / 2 if chain[-1].dot else 0)
+    best: tuple[int, Dash] | None = None
+    nearest = float(LINK)
+    for i, dash in enumerate(free):
+        if np.abs(dash.path[0] - end).max() > LINK + dash.size:
+            continue
+        for turned in (dash,) if dash.dot else (dash, dash.turned()):
+            own = way if dash.dot else heading(turned.path[:2])
+            step = turned.path[0] - end - (way * dash.size / 2 if dash.dot else 0)
+            ahead = float(step @ way)
+            side = abs(float(way[0] * step[1] - way[1] * step[0]))
+            # A line beside this one is further to the side than any bend goes in one gap.
+            if -4 < ahead < nearest and side < 4 + 0.35 * max(ahead, 0) and own @ way > 0.85:
+                best, nearest = (i, turned), ahead
+    return best
+
+
+def extend(chain: Chain, free: list[Dash]) -> None:
+    while (found := following(chain, free)) is not None:
+        i, dash = found
+        chain.append(dash)
+        del free[i]
+
+
+def chains(dashes: list[Dash]) -> list[Chain]:
+    """Dashes in the order their lines run, by starting at the longest and following both ways.
+
+    Joining all dashes near each other instead would also join lines that run side by side.
+    """
+    free = list(dashes)
+    out: list[Chain] = []
+    while free:
+        chain = [free.pop(0)]
+        extend(chain, free)
+        chain = back(chain)
+        extend(chain, free)
+        out.append(chain)
     return out
 
 
-def connected(a: Floats, b: Floats) -> Floats | None:
-    """Two pieces as one, if one continues the other across a small gap."""
+def alike(a: Chain, b: Chain) -> bool:
+    """Whether two chains can be one wall. Dots by themselves can be part of either kind."""
+    sizes = [max(dash.size for dash in chain) for chain in (a, b) if any(not d.dot for d in chain)]
+    return len(sizes) < 2 or (sizes[0] > SHORT) == (sizes[1] > SHORT)
+
+
+def doubles_back(first: Chain, second: Chain) -> bool:
+    """Whether one chain and then another would turn around, as between lines side by side."""
+    out, into = way_on(first), way_on(back(second))
+    return out is not None and into is not None and float(out @ into) > 0.8
+
+
+def around_corners(found: list[Chain]) -> list[Chain]:
+    """Chains, linked where one ends right at another's end, whichever way that one goes."""
+    found = list(found)
+    while True:
+        best: tuple[int, int, Chain] | None = None
+        nearest = float(CORNER)
+        for i, a in enumerate(found):
+            for j, b in enumerate(found[:i]):
+                for first in (a, back(a)):
+                    for second in (b, back(b)):
+                        out, into = first[-1], second[0]
+                        gap = float(np.linalg.norm(into.path[0] - out.path[-1]))
+                        gap -= sum(dash.size / 2 for dash in (out, into) if dash.dot)
+                        if gap < nearest and alike(a, b) and not doubles_back(first, second):
+                            best, nearest = (i, j, first + second), gap
+        if best is None:
+            return found
+        i, j, both = best
+        found[j] = both
+        del found[i]
+
+
+def trimmed(chain: Chain) -> Chain:
+    """A chain without a dot at its end that's off to a side, such as a crumb of something else."""
+    while len(chain) > 2 and chain[-1].dot:
+        way = way_on(chain[:-1])
+        step = heading(np.array([chain[-2].path[-1], chain[-1].path[0]]))
+        if way is None or way @ step > 0.8:
+            break
+        chain = chain[:-1]
+    return chain
+
+
+def end_of(chain: Chain) -> Floats:
+    """The last point of a chain's line.
+
+    A dot's center is off to a side when something covers half of it,
+    and so close to the end even a little would look like a turn,
+    so a last dot only says how far the line goes.
+    """
+    last = chain[-1]
+    way = way_on(chain[:-1]) if last.dot and len(chain) > 1 else None
+    if way is None:
+        return last.path[-1]
+    before = points_of(chain[:-1])[-1]
+    return before + way * ((last.path[0] - before) @ way + last.size / 2)
+
+
+def before_end(chain: Chain) -> Floats:
+    """The points of a chain's last dash, except the one that `end_of` finds."""
+    points = points_of(chain[-1:])
+    return points[:-1] if len(points) > 1 or chain[-1].dot else points
+
+
+def center_line(chain: Chain) -> Floats:
+    """A line through a chain's dashes, or a point twice for a dot by itself."""
+    chain = back(trimmed(back(trimmed(chain))))
+    if len(chain) == 1:
+        return np.vstack((chain[0].path[0], chain[0].path[1:-1], chain[0].path[-1]))
+    turned = back(chain)
+    middle = [points_of([dash]) for dash in chain[1:-1]]
+    return np.vstack(
+        (end_of(turned), before_end(turned)[::-1], *middle, before_end(chain), end_of(chain))
+    )
+
+
+def around(mask: Bytes, x: int, y: int, reach: int) -> bool:
+    """Whether a mask has anything near a point."""
+    left, top = max(0, x - reach), max(0, y - reach)
+    return bool(mask[top : y + reach + 1, left : x + reach + 1].any())
+
+
+def covered(a: Floats, b: Floats, names: Names) -> bool:
+    """Whether names cover the whole way between two points, with no other line's dashes there."""
+    count = max(2, int(np.linalg.norm(b - a) / 5))
+    way: list[tuple[int, int]] = np.linspace(a, b, count).round().astype(int).tolist()
+    return all(around(names.glow, x, y, NAMED) for x, y in way) and not any(
+        around(names.dashes, x, y, SAME) for x, y in way[3:-3]
+    )
+
+
+def connected(a: Floats, b: Floats, names: Names | None = None) -> Floats | None:
+    """Two pieces as one, if one continues the other across a small gap, or one that names cover."""
+    if length(a) < LONG:
+        return None
     for first, second in ((a, b), (a, b[::-1]), (a[::-1], b), (a[::-1], b[::-1])):
         step = second[0] - first[-1]
         gap = float(np.linalg.norm(step))
-        ahead = heading(first[-3:])
+        ahead = heading(ending(first))
         side = abs(ahead[0] * step[1] - ahead[1] * step[0])
         small = np.linalg.norm(second[-1] - second[0]) < 25
-        in_line = small or ahead @ heading(second[:3]) > 0.93
-        if gap < GAP and side < 7 + gap * 0.12 and step @ ahead > -8 and in_line:
+        in_line = small or ahead @ -heading(ending(second[::-1])) > 0.93
+        if gap > 2 * GAP or side > 7 + gap * 0.12 or step @ ahead < -8 or not in_line:
+            continue
+        if gap < GAP or (names is not None and covered(first[-1], second[0], names)):
             return np.vstack((first, second[-1:] if small else second))
     return None
 
 
-def join(parts: list[Floats]) -> list[Floats]:
+def join(parts: list[Floats], names: Names | None = None) -> list[Floats]:
+    """Connect pieces of lines, each to the nearest one that continues it."""
     parts = sorted(parts, key=lambda p: -float(np.linalg.norm(p[-1] - p[0])))
     i = 0
     while i < len(parts):
-        for j in range(i + 1, len(parts)):
-            both = connected(parts[i], parts[j])
-            if both is not None:
-                parts[i] = both
-                del parts[j]
-                # A longer piece may now meet one that was passed over.
-                i = -1
-                break
+        whole = length(parts[i])
+        both = [
+            (length(line) - whole - length(parts[j]), j, line)
+            for j in range(i + 1, len(parts))
+            if (line := connected(parts[i], parts[j], names)) is not None
+        ]
+        if both:
+            _, j, parts[i] = min(both, key=lambda found: found[:2])
+            del parts[j]
+            # A longer piece may now meet one that was passed over.
+            i = -1
         i += 1
     return parts
 
 
-def lines(mask: Bytes, least_length: float) -> list[Floats]:
-    joined = morph(mask, cv2.MORPH_CLOSE, REACH)
-    found = join(walls_of(joined, mask))
-    return [p for p in found if np.linalg.norm(p[-1] - p[0]) >= least_length]
+def reaching(side: Floats, long: list[Floats]) -> Floats | None:
+    """A short line, up to the ends of the long ones it meets, if it meets any."""
+    ends = np.array([line[i] for line in long for i in (0, -1)]).reshape(-1, 2)
+    met = False
+    for _ in range(2):
+        side = side[::-1]
+        steps = ends - side[-1]
+        far = np.linalg.norm(steps, axis=1)
+        far[steps @ heading(side) <= 0] = np.inf
+        if len(ends) and far.min() < LINK:
+            met = True
+            side = np.vstack((side, ends[far.argmin()]))
+    return side if met else None
+
+
+def pattern(chain: Chain) -> Wall | None:
+    """Which kind of wall a chain's dashes are for, if there are enough to tell."""
+    if any(dash.size > SHORT for dash in chain):
+        return "absorptive"
+    plain = "".join("." if dash.dot else "-" for dash in chain)
+    return "reflective" if RUN in plain else None
+
+
+def by_pattern(chain: Chain) -> list[Chain]:
+    """A chain's parts of one kind each. Walls of both kinds continue each other on some sheets."""
+    signs = "".join("." if d.dot else "=" if d.size > SHORT else "-" for d in chain)
+    if "=" not in signs:
+        return [chain]
+    cuts = [0]
+    for run in re.finditer(rf"{RUN}+(\.*{RUN}+)*", signs):
+        # Only dots before or after a run are the last dashes of the same wall, partly covered.
+        start = run.start() if "=" in signs[: run.start()] else 0
+        end = run.end() if "=" in signs[run.end() :] else len(signs)
+        cuts += [start, end]
+    cuts = sorted({*cuts, len(signs)})
+    return [chain[a:b] for a, b in itertools.pairwise(cuts)]
+
+
+def split_lines(chain: Chain) -> list[tuple[Wall | None, Floats]]:
+    """A chain's lines by kind, each up to where the next one starts."""
+    parts = by_pattern(chain)
+    found = [center_line(part) for part in parts]
+    for i, (a, b) in enumerate(itertools.pairwise(found)):
+        between = (a[-1:] + b[:1]) / 2
+        found[i], found[i + 1] = np.vstack((a, between)), np.vstack((between, b))
+    return [(pattern(part), line) for part, line in zip(parts, found, strict=True)]
+
+
+def lines(mask: Bytes, least_length: float, glow: Bytes | None = None) -> list[Floats]:
+    """The center lines of a mask's dashed lines, which the names' glow may cover parts of."""
+    parts = [
+        part for chain in around_corners(chains(dashes_of(mask))) for part in split_lines(chain)
+    ]
+    names = None if glow is None else Names(glow, mask)
+    unsure = [line for kind, line in parts if kind is None]
+    found = join([line for kind, line in parts if kind == "absorptive"] + unsure, names)
+    left = [line for line in found if any(line is other for other in unsure)]
+    found = [line for line in found if not any(line is other for other in left)]
+    found += join([line for kind, line in parts if kind == "reflective"] + left, names)
+    long = [line for line in found if length(line) >= least_length]
+    # A short side of a wall, whose corners went to the sides it meets.
+    sides = [line for line in found if SHORT < length(line) < least_length]
+    return long + [side for short in sides if (side := reaching(short, long)) is not None]
 
 
 def read(engine: RapidOCR, image: Bytes) -> list[tuple[str, Point]]:
     """The NW and DS names: black on a pale yellow glow, turned along the wall."""
-    glow = morph(near(image, (255, 255, 190), 22), cv2.MORPH_CLOSE, 15)
+    glow = morph(near(image, GLOW, 22), cv2.MORPH_CLOSE, 15)
     out: list[tuple[str, Point]] = []
     for blob in pieces(glow, 700):
         (cx, cy), (w, h), angle = cv2.minAreaRect(blob.astype(np.float32))
@@ -266,10 +560,10 @@ def trace(image: Bytes, plain: Bytes) -> list[tuple[Kind, Floats]]:
         for (_, _, w, h, area), center in zip(stats[1:].tolist(), centers[1:], strict=True)
         if area >= 6
     ]
-    for line in lines(teal, 60):
+    for line in lines(teal, 60, near(image, GLOW, 22)):
         # Absorptive walls have long dashes, and reflective ones only dots.
         longest = max((size for size, at in dashes if distance(at, line) < 6), default=0)
-        out.append(("absorptive" if longest >= 30 else "reflective", line))
+        out.append(("absorptive" if longest >= SHORT else "reflective", line))
     out += [("cantilever", line) for line in lines(only_here((85, 255, 0), 40), 60)]
     out += [("50mph", line) for line in lines(only_here((230, 230, 0), 28), 250)]
     deck = morph(only_here((255, 170, 0), 40), cv2.MORPH_CLOSE, 61)
@@ -353,8 +647,12 @@ def kinds_of(
         return [("absorptive", line)]
     partly = settings["partly_absorptive"]
     if page in partly["pages"]:
-        north = affine.to_feet(line)[:, 1] > partly["south_of"]
-        return [("reflective", line[north]), ("absorptive", line[~north])]
+        # With a point right where the kind changes, which both parts keep.
+        north = affine.to_feet(line)[:, 1] - partly["south_of"]
+        for i in np.flatnonzero(north[:-1] * north[1:] < 0)[::-1].tolist():
+            at = line[i] + (line[i + 1] - line[i]) * north[i] / (north[i] - north[i + 1])
+            line, north = np.insert(line, i + 1, at, axis=0), np.insert(north, i + 1, 0)
+        return [("reflective", line[north >= 0]), ("absorptive", line[north <= 0])]
     return [(kind, line)]
 
 
