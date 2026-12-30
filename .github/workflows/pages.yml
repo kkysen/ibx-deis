@@ -1,0 +1,69 @@
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  # Builds without publishing.
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  # Not stopped partway, as a stopped build's finished steps are only cached at its end.
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: jdx/mise-action@v5
+
+      # For `pdftotext`.
+      - name: install poppler
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes poppler-utils
+
+      # Each step of the build keeps its own key, so an outdated cache is still useful:
+      # only the steps that something changed for run again.
+      - uses: actions/cache/restore@v6.1.0
+        with:
+          path: .cache/steps
+          key: steps-
+          restore-keys: steps-
+
+      - name: build
+        run: uv run python -m ibx_deis --prune
+
+      # Saved even if the build failed, so that the next one starts from where it stopped.
+      # The key is made from the hashes of every step's output,
+      # so nothing is saved when nothing changed.
+      - uses: actions/cache/save@v6.1.0
+        if: always()
+        with:
+          path: .cache/steps
+          key: steps-${{ hashFiles('.cache/steps/**/*.sha256') }}
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/dist
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

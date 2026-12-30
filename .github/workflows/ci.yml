@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # Everything but the build itself, which `pages.yml` runs.
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Installs what `mise.toml` lists.
+      - uses: jdx/mise-action@v5
+
+      - name: install
+        run: |
+          uv sync
+          bun install --frozen-lockfile
+
+      - name: ruff format
+        run: uv run ruff format --check
+
+      - name: ruff check
+        run: uv run ruff check
+
+      - name: ty
+        run: uv run ty check
+
+      - name: pyrefly
+        run: uv run pyrefly check
+
+      - name: pytest
+        run: uv run pytest
+
+      - name: biome
+        run: bun x biome check
+
+      - name: tsc
+        run: bun x tsc --noEmit
+
+      - name: bun test
+        run: bun run test
