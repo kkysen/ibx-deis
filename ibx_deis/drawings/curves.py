@@ -1,6 +1,7 @@
 """The curves whose radii are labeled, traced from the red tracks on the DEIS noise maps."""
 
 import json
+import re
 from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
@@ -10,6 +11,7 @@ from scipy.ndimage import median_filter
 from skimage.morphology import skeletonize
 
 from ibx_deis.drawings import pictures
+from ibx_deis.drawings.circle import arc, fit_circle
 from ibx_deis.files import load_json, load_toml
 from ibx_deis.geometry import Bools, Floats, from_sheet, load_registration, path_data, spot
 from ibx_deis.mapdata import Curve, Point
@@ -20,6 +22,7 @@ type Pixel = tuple[int, int]  # row and column
 type Followed = Literal["track", "middle", "right"]
 
 STEP = 4.0  # feet between points of a curve
+ROUGH = 1.06  # how far off its label a radius can be, as a factor
 BREAK = 160.0  # feet: the longest break in the tracks to carry on over
 # The two appendices' pictures are at different resolutions.
 # How far down each picture the map goes, the width of impact symbols, and pixels to App. 11C's one.
@@ -38,6 +41,11 @@ class Listed(TypedDict):
     offset: Point
     lines: list[Line]
     longest_break: NotRequired[float]
+
+
+class Arc(TypedDict):
+    points: list[Point]
+    radius: float  # feet
 
 
 class Catalog(TypedDict):
@@ -242,11 +250,29 @@ def run_sheet(inputs: Inputs, out: Path) -> None:
         paths["track"] = trace(solid_lines(mask, UNIT[appendix]), UNIT[appendix])
     if wanted - {"track"}:
         paths |= pair_lines(mask, scale, settings["longest_break"])
-    arcs = [
-        between(paths[line["track"]], np.array(line["from"]), np.array(line["to"]), scale)
-        for line in settings["lines"]
+    found: list[Arc] = []
+    for line in settings["lines"]:
+        ends = np.array(line["from"]), np.array(line["to"])
+        along = between(paths[line["track"]], *ends, scale)
+        circle = fit_circle(along)
+        points = arc(circle, along).round(3).tolist()
+        found.append({"points": points, "radius": round(circle.radius * scale, 1)})
+    (out / "arcs.json").write_text(json.dumps(found))
+
+
+def radii_in(text: str) -> list[tuple[int, int]]:
+    """The least and most feet of each radius that a label gives."""
+    numbers = re.findall(r"([\d,]+)(?:-([\d,]+))? ft", text)
+    return [
+        (int(least.replace(",", "")), int((most or least).replace(",", "")))
+        for least, most in numbers
     ]
-    (out / "arcs.json").write_text(json.dumps([arc.round(3).tolist() for arc in arcs]))
+
+
+def check(text: str, radius: float) -> None:
+    """Refuse a label that doesn't give a curve's measured radius."""
+    if not any(least / ROUGH < radius < most * ROUGH for least, most in radii_in(text)):
+        raise ValueError(f'the curve labeled "{text}" measures {radius:.0f} ft')
 
 
 def sheet_name(curve: Listed) -> str:
@@ -257,16 +283,17 @@ def run_layers(inputs: Inputs, out: Path) -> None:
     registration = load_registration(inputs["registration"])
     listed = load_catalog(inputs["catalog"])
     arcs = {
-        name: iter(load_json(inputs[f"arcs-{name}"] / "arcs.json", list[list[Point]]))
+        name: iter(load_json(inputs[f"arcs-{name}"] / "arcs.json", list[Arc]))
         for name in {sheet_name(curve) for curve in listed}
     }
     curves: list[Curve] = []
     for curve in listed:
+        found = [next(arcs[sheet_name(curve)]) for _ in curve["lines"]]
+        for each in found:
+            check(curve["text"], each["radius"])
         lines = [
-            from_sheet(
-                registration, curve["appendix"], curve["page"], next(arcs[sheet_name(curve)])
-            )
-            for _ in curve["lines"]
+            from_sheet(registration, curve["appendix"], curve["page"], each["points"])
+            for each in found
         ]
         middle = lines[-1][len(lines[-1]) // 2]
         curves.append(
