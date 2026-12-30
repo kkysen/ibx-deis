@@ -26,7 +26,7 @@ class Outputs:
     map: Step  # `map.json`
     svg: Step  # `ibx-map.svg`
     png: Step  # `ibx-map.png`
-    small: Step  # `overview.webp`
+    small: Step  # `overview.webp`, and the page's icons
 
 
 def outputs(root: Path) -> Outputs:
@@ -54,11 +54,12 @@ def outputs(root: Path) -> Outputs:
     )
     picture = Step("svg", svg.run, {"map": whole, "drawer": root / "map"})
     inputs = {"svg": picture, **fonts(data)}
+    icon = root / "site" / "icon.svg"
     return Outputs(
         map=whole,
         svg=picture,
         png=Step("png", render.run, inputs),
-        small=Step("small-pictures", render.run_small, inputs),
+        small=Step("small-pictures", render.run_small, {**inputs, "icon": icon}),
     )
 
 
@@ -71,7 +72,7 @@ def build(root: Path, *, prune: bool, memory: int) -> list[Path]:
         "map.json": steps.map,
         "ibx-map.svg": steps.svg,
         "ibx-map.png": steps.png,
-        "overview.webp": steps.small,
+        **dict.fromkeys(("overview.webp", *render.ICONS), steps.small),
     }
     # Flushed, so that a log shows each step when it finishes.
     with Build(root / ".cache" / "steps", partial(print, flush=True), memory=memory) as run:

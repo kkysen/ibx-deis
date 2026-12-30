@@ -30,6 +30,7 @@ ADLER = 65521  # the modulus of Adler-32
 WORKERS = 4
 OVERVIEW = 16  # map pixels to a pixel of the page's first picture, as `WHOLE` in `tiles.ts`
 QUALITY = 78  # of that picture, out of 100
+ICONS = {"icon-32.png": 32, "apple-touch-icon.png": 180}  # pixels
 
 
 class Squares(TypedDict):
@@ -189,8 +190,14 @@ def run(inputs: Inputs, out: Path) -> None:
 
 
 def run_small(inputs: Inputs, out: Path) -> None:
-    """The picture that the page starts from."""
+    """The picture that the page starts from, and its icons."""
     squares = load_json(inputs["svg"] / "squares.json", Squares)
     plain = (inputs["svg"] / "plain.svg").read_text()
     whole = draw(plain, fonts_in(inputs), squares["width"] // OVERVIEW)
     Image.fromarray(whole).save(out / "overview.webp", quality=QUALITY, method=6)
+    icon = inputs["icon"].read_text()
+    for name, side in ICONS.items():
+        png = resvg_py.svg_to_bytes(
+            svg_string=icon, width=side, background="#fff" if side > 100 else None
+        )
+        (out / name).write_bytes(png)

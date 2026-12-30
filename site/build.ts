@@ -1,6 +1,10 @@
 /**
  * `bun site/build.ts map.json [file ...]` builds the page into `site/dist/`,
- * next to copies of the files, and the map split into cells.
+ * next to copies of the files, the favicon, and the map split into cells.
+ *
+ * Bun can't draw SVG, so PNG favicons are drawn elsewhere from `site/icon.svg`
+ * and passed as files named `icon-32.png` (32px) and `apple-touch-icon.png` (180px).
+ * The page links whichever of them it's given.
  */
 
 import { rm } from "node:fs/promises";
@@ -28,6 +32,15 @@ for (const [name, text] of Object.entries(fill))
   page = page.replaceAll(`{{${name}}}`, escapeXml(text));
 const [from, ...others] = process.argv.slice(2);
 if (!from) throw new Error("usage: bun site/build.ts map.json [file ...]");
+const PNG_ICONS = {
+  "icon-32.png": 'rel="icon" sizes="32x32"',
+  "apple-touch-icon.png": 'rel="apple-touch-icon"',
+};
+const given = new Set(others.map((file) => basename(file)));
+const icons = Object.entries(PNG_ICONS)
+  .filter(([name]) => given.has(name))
+  .map(([name, attributes]) => `    <link ${attributes} href="${name}" />\n`);
+page = page.replace("{{PNG_ICONS}}", () => icons.join(""));
 const map: MapData = await Bun.file(from).json();
 const { header, cells } = ink(map);
 // Nothing in it can end the element that it's in.
@@ -36,6 +49,6 @@ await Bun.write(join(out, "index.html"), page);
 for (const [i, cell] of cells.entries()) {
   await Bun.write(join(out, "cells", `${i}.json`), JSON.stringify(cell));
 }
-for (const file of [from, ...others]) {
+for (const file of [from, ...others, join(here, "icon.svg")]) {
   await Bun.write(join(out, basename(file)), Bun.file(file));
 }
