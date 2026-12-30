@@ -3,6 +3,7 @@
 import json
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
+from itertools import combinations
 from pathlib import Path
 from typing import TypedDict
 
@@ -18,6 +19,7 @@ from shapely import (
     box,
     get_coordinates,
     get_parts,
+    intersects_xy,
     prepare,
     unary_union,
 )
@@ -66,6 +68,8 @@ WIDEST = 240  # pixels: the longest stretch of track that a street can hide
 CURVES = np.radians(20)  # the most that a track turns in a gap
 ASIDE = 8.0  # pixels: the most that it steps aside in a short gap
 SLANT = 0.06  # and in a long one, for each pixel of it
+ACROSS = 0.12  # and under a platform, where an end on each side already shows that it goes on
+THINNED = 20  # pixels: how much of a track's end a platform that is drawn partly over it thins
 MOSTLY = 0.4  # the least of a stretch that has to be covered
 LONGEST_WALL = 200  # pixels
 BITE = 14  # pixels: the widest bite that a letter takes out of a shape
@@ -267,6 +271,47 @@ def bridged(lines: list[Floats], over: BaseGeometry, streets: BaseGeometry) -> T
     return Tracks(seen, [between(finished[a], finished[b]) for a, b in hidden])
 
 
+def carried_across(tracks: Tracks, platforms: Sequence[Polygon]) -> Tracks:
+    """The tracks with their gaps filled where the DEIS draws a platform on top of one."""
+    lines = [dense(line) for line in tracks.seen]
+    under = list(tracks.under)
+    joined_up: set[int] = set()
+    for platform in platforms:
+        beside = [
+            (i, last)
+            for i, line in enumerate(lines)
+            for last in (False, True)
+            if len(line) > 2 * THINNED
+            and platform.distance(Point(spot_of(lines, (i, last)))) < NEAR
+        ]
+        for a, b in combinations(beside, 2):
+            gap = LineString([spot_of(lines, a), spot_of(lines, b)])
+            if a[0] == b[0] or gap.intersection(platform).length < MOSTLY * gap.length:
+                continue
+            first, second = (inward(lines[i], last=last)[THINNED:] for i, last in (a, b))
+            ends = end_of([first, second], (0, False), 0), end_of([first, second], (1, False), 0)
+            if mismatch(*ends, CURVES, max(ASIDE, ACROSS * gap.length)) == np.inf:
+                continue
+            path = dense(between(*ends))
+            covered = np.flatnonzero(intersects_xy(platform, path[:, 0], path[:, 1]))
+            if not len(covered):
+                continue
+            start, stop = int(covered[0]), int(covered[-1])
+            for (i, last), whole in (
+                (a, np.vstack((path[: start + 1][::-1], first))),
+                (b, np.vstack((path[stop:], second))),
+            ):
+                lines[i] = inward(whole, last=last)
+            joined_up |= {a[0], b[0]}
+            under.append(path[start : stop + 1])
+            break
+    # Those that nothing changed keep the few points they had.
+    for i in range(len(lines)):
+        if i not in joined_up:
+            lines[i] = tracks.seen[i]
+    return Tracks(lines, under)
+
+
 def off_walls(lines: list[Floats], walls: STRtree, yard: STRtree) -> list[Floats]:
     """The lines that aren't a wall, or the edge of the yard, that was printed thick."""
 
@@ -430,6 +475,7 @@ def run(inputs: Inputs, out: Path) -> None:
     red = bridged(ibx, over, streets)
     outlines = [*black, *(shape["d"] for name in MARKED for shape in shapes.get(name, []))]
     platforms = platforms_of(outlines, [*red.seen, *red.under], unary_union(yard))
+    red = carried_across(red, [each.outline() for each in platforms])
     blocks = [polygon_of(shape["d"]) for shape in buildings]
     walls = [each.boundary.buffer(NEAR) for each in blocks]
     edges = [each.boundary.buffer(NEAR + 1) for each in yard]

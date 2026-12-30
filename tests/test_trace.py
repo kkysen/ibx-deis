@@ -5,7 +5,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from shapely import Point, Polygon, STRtree
+from shapely import LineString, Point, Polygon, STRtree
 from shapely import box as area_of
 
 from ibx_deis.geometry import path_data, rings
@@ -17,6 +17,7 @@ from ibx_deis.trace.forms import form
 from ibx_deis.trace.hatching import hatched
 from ibx_deis.trace.platforms import platforms_of
 from ibx_deis.trace.signs import center_of, circle, placed, rectangles, upright
+from ibx_deis.trace.smooth import Tracks, carried_across
 from ibx_deis.trace.sort import Sorted, sort
 from ibx_deis.trace.stations import Proposed, load_stations
 from ibx_deis.trace.straighten import without_chamfers
@@ -199,3 +200,16 @@ def test_a_curve_goes_on_curving_to_its_end() -> None:
     circle = 400 * np.column_stack((np.cos(turn), np.sin(turn)))
     fixed = with_true_ends(circle)
     assert np.abs(np.linalg.norm(fixed, axis=1) - 400).max() < 0.5
+
+
+def test_a_track_goes_on_under_a_platform_drawn_over_it() -> None:
+    platform = area_of(100, -5, 200, 5)
+    left, right = np.array([(0.0, 0), (101, 0)]), np.array([(199.0, 8), (300, 8)])
+    apart = np.array([(0.0, 90), (300, 90)])
+    crossed = carried_across(Tracks([left, right, apart], []), [platform])
+    [under] = crossed.under
+    assert area_of(99, -6, 201, 6).covers(LineString(under))
+    assert crossed.seen[2] is apart
+    first, second, _ = crossed.seen
+    assert first[-1].tolist() == under[0].tolist()
+    assert second[0].tolist() == under[-1].tolist()
