@@ -10,6 +10,7 @@ import cv2
 import numpy as np
 from scipy.spatial import KDTree
 from shapely import (
+    LinearRing,
     LineString,
     Point,
     Polygon,
@@ -25,13 +26,24 @@ from shapely.geometry.base import BaseGeometry
 from ibx_deis.files import load_json
 from ibx_deis.geometry import Floats, TracedLayer, load_sheet_map, path_data, rings
 from ibx_deis.labels.placed import Lettering, load_unread
-from ibx_deis.mapdata import Shape, ShapeLayer
+from ibx_deis.mapdata import Label, Shape, ShapeLayer
 from ibx_deis.sheets.catalog import Box
 from ibx_deis.step import Inputs
 from ibx_deis.trace.black import joined, squares, thick_lines
 from ibx_deis.trace.cover import BLACK, dots, polygon_of, symbols
 from ibx_deis.trace.footprints import outline_of
 from ibx_deis.trace.forms import Form, form
+from ibx_deis.trace.hatching import hatched
+from ibx_deis.trace.platforms import platforms_of
+from ibx_deis.trace.signs import diamonds, frames, rectangles, triangles, whole_dots
+from ibx_deis.trace.straighten import (
+    completed,
+    evened,
+    straighten,
+    without_chamfers,
+    without_spikes,
+)
+from ibx_deis.trace.streets import Name, mended
 from ibx_deis.trace.tracks import (
     GAP,
     Key,
@@ -53,10 +65,21 @@ ASIDE = 8.0  # pixels: the most that it steps aside
 MOSTLY = 0.4  # the least of a stretch that has to be covered
 LONGEST_WALL = 200  # pixels
 BITE = 14  # pixels: the widest bite that a letter takes out of a shape
-OUTLINE = 1.5  # pixels: how exact the outline of a platform or yard is
+OUTLINE = 1.5  # pixels: how exact the outline of a street or park is
+EXACT = 0.5  # and before its hidden sides are worked out from the others
+EDGE = 2.0  # pixels: how far around a platform its own black edge is
+CHAMFER = 7.0  # pixels: a shorter side across a square corner is only its trace
+WALL = 3.0  # pixels: how exact the walls of a yard are
 NICK = 3  # pixels: half the widest nick in the side of a street or park
+UNSURE = 2.5  # pixels: how much farther than that what's beside lettering was traced wrong
 BLOT = 200  # square pixels: a smaller piece or hole is only a speck
-STIPPLE = 9  # pixels: the size of the dots on a platform
+STIPPLE = 9  # pixels: the size of the dots on a park
+LETTER = 7.0  # pixels: half the widest bite that a letter takes out of the side of a park
+FRINGE = 6.0  # pixels: how far around a platform its white and its edge were traced as other things
+SCRAP = 500.0  # square pixels: a bigger building beside a platform is a real one
+LINE = 2.4  # by `form`: a thicker piece of black isn't a line
+VIBRATION = 3.3  # pixels: how wide the lines of its hatching are
+NOISE = 2.0
 NEAR = 5.0  # pixels: ink this close to the edge of something known is part of it
 THIN = 1.0  # pixels: half the width of a line that is only a wall or an outline
 SPECK = 12.0  # square pixels: less ink than this is nothing
@@ -70,12 +93,13 @@ PIECE = 22  # pixels: the shortest piece of freight track that is by itself
 PIECE_WIDE = 3.5
 PIECE_THICK = 1.8  # by `form`
 PARALLEL = np.cos(np.radians(25))
+# What closes platforms in, besides what is black.
+MARKED: tuple[TracedLayer, ...] = ("ibx-stations-edge", "ibx-tracks")
 OUTLINED: tuple[TracedLayer, ...] = (
     "substations",
     "severe",
     "moderate",
     "indoor",
-    "ibx-stations",
 )
 
 
@@ -233,13 +257,12 @@ def bridged(lines: list[Floats], over: BaseGeometry, streets: BaseGeometry) -> T
     return Tracks(seen, under)
 
 
-def off_walls(lines: list[Floats], walls: BaseGeometry, yard: BaseGeometry) -> list[Floats]:
+def off_walls(lines: list[Floats], walls: STRtree, yard: STRtree) -> list[Floats]:
     """The lines that aren't a wall, or the edge of the yard, that was printed thick."""
-    prepare(walls)
-    prepare(yard)
 
-    def is_on(line: LineString, edges: BaseGeometry) -> bool:
-        return line.intersection(edges).length > MOSTLY * line.length
+    def is_on(line: LineString, edges: STRtree) -> bool:
+        near = edges.geometries[edges.query(line, "intersects")]
+        return line.intersection(unary_union(near)).length > MOSTLY * line.length
 
     drawn = [LineString(line) for line in lines]
     return [
@@ -249,24 +272,90 @@ def off_walls(lines: list[Floats], walls: BaseGeometry, yard: BaseGeometry) -> l
     ]
 
 
+def is_scrap(shape: BaseGeometry, fringe: BaseGeometry) -> bool:
+    """Whether a shape is only part of a platform that was traced as something else."""
+    return shape.area < SCRAP and shape.intersection(fringe).area > shape.area / 2
+
+
+def thin_freight(pieces: Sequence[Shape], beside: Floats) -> list[Floats]:
+    """The freight tracks on the sheets that printed them no thicker than walls."""
+    near = KDTree(beside)
+    thin = [
+        shape["d"]
+        for shape in pieces
+        if (each := form(shape["d"])).long > SHORTEST and each.thick < LINE
+    ]
+    out: list[Floats] = []
+    for data in thin:
+        parts = [rings(data)]
+        corner = np.floor(parts[0][0].min(axis=0)) - 4
+        wide, tall = (np.ceil(parts[0][0].max(axis=0)) - corner + 5).astype(int).tolist()
+        lines = [line + corner for line in tracks_of(ink_of(parts, corner, (wide, tall)))]
+        out += [line for line in lines if runs_along(line, beside, near)]
+    return out
+
+
+def squared(shape: Shape) -> Polygon:
+    """A yard, with the straight walls and square corners it was printed with."""
+    edge = without_bites(shape).exterior.segmentize(1)
+    ring = np.round(get_coordinates(edge)[:-1]).astype(np.int32)
+    return Polygon(without_chamfers(straighten(ring, WALL), CHAMFER))
+
+
 def without_bites(shape: Shape) -> Polygon:
-    """A platform or yard, without the holes and bites that lettering over it left."""
+    """A yard, without the holes and bites that lettering over it left."""
     grown = polygon_of(shape["d"]).buffer(BITE / 2, join_style="mitre")
     whole = max(get_parts(grown).tolist(), key=lambda part: part.area)
     back = Polygon(whole.exterior).buffer(-BITE / 2, join_style="mitre").simplify(OUTLINE)
     return max(get_parts(back).tolist(), key=lambda part: part.area)
 
 
-def cleaned(shapes: Sequence[Shape]) -> list[Shape]:
+def without_nicks(parks: BaseGeometry) -> BaseGeometry:
+    """Parks without the nicks that their own dots left in their sides."""
+    closed = parks.buffer(LETTER, join_style="mitre").buffer(-LETTER, join_style="mitre")
+    nicks = [part for part in get_parts(closed.difference(parks)).tolist() if part.area < BLOT]
+    return unary_union([parks, *nicks])
+
+
+def closed_near(shapes: BaseGeometry, letters: BaseGeometry) -> BaseGeometry:
+    """Shapes without the bites that lettering took out of them."""
+    near = shapes.intersection(letters.buffer(2 * LETTER))
+    closed = near.buffer(LETTER, join_style="mitre").buffer(-LETTER, join_style="mitre")
+    return shapes.union(closed.intersection(letters))
+
+
+def names_in(labels: Sequence[Label], unread: Sequence[Lettering]) -> list[Name]:
+    """All the lettering, read or not, that could be over a street."""
+    out: list[Name] = []
+    for label in labels:
+        turn = np.radians(label["angle"])
+        way = np.array([np.cos(turn), np.sin(turn)])
+        out.append(Name(np.array(label["at"], float), way, label["length"], label["size"]))
+    for x, y, width, height, angle in unread:
+        turn = np.radians(angle if width > height else angle + 90)
+        way = np.array([np.cos(turn), np.sin(turn)])
+        long, tall = max(width, height), min(width, height)
+        out.append(Name(np.array([x, y]) - way * long / 2, way, long, tall))
+    return out
+
+
+def cleaned(whole: BaseGeometry, hidden: BaseGeometry) -> list[Shape]:
     """Streets or parks with smooth sides, without the nicks and specks that lettering left."""
-    whole = unary_union([polygon_of(shape["d"]) for shape in shapes])
     filled = whole.buffer(NICK, join_style="mitre").buffer(-2 * NICK, join_style="mitre")
-    even = filled.buffer(NICK, join_style="mitre").simplify(OUTLINE)
+    even = filled.buffer(NICK, join_style="mitre").simplify(EXACT)
     out: list[Shape] = []
     for part in get_parts(even).tolist():
         if isinstance(part, Polygon) and part.area > BLOT:
-            holes = [hole for hole in part.interiors if Polygon(hole).area > BLOT]
-            out.append({"d": outline_of(Polygon(part.exterior, holes))})
+            edge, *holes = (
+                get_coordinates(
+                    LinearRing(
+                        completed(without_spikes(evened(get_coordinates(ring)[:-1])), hidden)
+                    ).simplify(OUTLINE)
+                )
+                for ring in (part.exterior, *part.interiors)
+                if Polygon(ring).area > BLOT
+            )
+            out.append({"d": outline_of(Polygon(edge, holes).buffer(0))})
     return out
 
 
@@ -285,9 +374,9 @@ def runs_along(line: Floats, beside: Floats, near: KDTree, shortest: int = SHORT
     return bool(np.mean((cosines > PARALLEL) & (far < BESIDE)) > 0.6)
 
 
-def leftover(black: Sequence[str], known: BaseGeometry, unread: Sequence[Polygon]) -> list[Shape]:
+def leftover(black: Sequence[str], known: STRtree, unread: Sequence[Polygon]) -> list[Shape]:
     """What is black but isn't part of anything known, mostly lettering that couldn't be read."""
-    known_parts, letterings = STRtree(get_parts(known)), STRtree(unread)
+    letterings = STRtree(unread)
     out: list[Shape] = []
     for data in black:
         whole = polygon_of(data)
@@ -296,8 +385,8 @@ def leftover(black: Sequence[str], known: BaseGeometry, unread: Sequence[Polygon
             [whole.intersection(unread[i]) for i in letterings.query(whole, "intersects").tolist()]
         )
         rest = whole.difference(letters)
-        for i in known_parts.query(rest, predicate="intersects").tolist():
-            rest = rest.difference(known_parts.geometries[i])
+        for i in known.query(rest, predicate="intersects").tolist():
+            rest = rest.difference(known.geometries[i])
         out += [
             {"d": outline_of(part)}
             for part in get_parts(letters.union(rest)).tolist()
@@ -326,46 +415,89 @@ def run(inputs: Inputs, out: Path) -> None:
         if form(shape["d"]).long >= DASH / 2 or not in_any(shape, dotted)
     )
     beside = np.vstack([dense(line) for line in ibx])
-    yard = [without_bites(shape) for shape in shapes["yard"]]
-    platforms = [without_bites(shape) for shape in shapes["platforms"]]
-    walls = [polygon_of(shape["d"]).boundary for shape in buildings]
-    edges = [each.boundary.buffer(NEAR + 1) for each in (*yard, *platforms)]
-    lines = off_walls(
-        freight(black, beside) + short_freight(shapes["freight-tracks"], beside),
-        unary_union([wall.buffer(NEAR) for wall in walls]),
-        unary_union(edges),
-    )
+    yard = [squared(shape) for shape in shapes["yard"]]
     streets = unary_union([polygon_of(shape["d"]) for shape in shapes["streets"]])
-    red, dark = bridged(ibx, over, streets), bridged(lines, over, streets)
+    red = bridged(ibx, over, streets)
+    outlines = [*black, *(shape["d"] for name in MARKED for shape in shapes.get(name, []))]
+    platforms = platforms_of(outlines, [*red.seen, *red.under], unary_union(yard))
+    blocks = [polygon_of(shape["d"]) for shape in buildings]
+    walls = [each.boundary.buffer(NEAR) for each in blocks]
+    edges = [each.boundary.buffer(NEAR + 1) for each in yard]
+    strips = [each.outline(EDGE) for each in platforms]
+    thick = off_walls(
+        freight(black, beside) + short_freight(shapes["freight-tracks"], beside),
+        STRtree(walls),
+        STRtree([*edges, *strips]),
+    )
     boxes = squares(black)
-    unread = [Polygon(corners_of(each)) for each in load_unread(inputs["text"])]
-    outlined = [polygon_of(shape["d"]).boundary for name in OUTLINED for shape in shapes[name]]
-    known = unary_union(
+    letterings = load_unread(inputs["text"])
+    unread = [Polygon(corners_of(each)) for each in letterings]
+    stations = triangles(shapes["ibx-stations"], outlines[: -len(shapes["ibx-tracks"])])
+    outlined = [
+        polygon_of(shape["d"]).boundary
+        for each in (*(shapes[name] for name in OUTLINED), stations)
+        for shape in each
+    ]
+    known = STRtree(
         [
-            over,
-            *(wall.buffer(NEAR) for wall in (*walls, *outlined)),
+            *get_parts(over),
+            *walls,
+            *(wall.buffer(NEAR) for wall in outlined),
             *edges,
-            *(LineString(line).buffer(NEAR) for line in (*red.seen, *dark.seen)),
+            *strips,
+            *(LineString(line).buffer(NEAR) for line in (*red.seen, *thick)),
             *(box(*corner, *(corner + side)).buffer(NEAR) for corner, side in boxes),
         ]
     )
+    rest = leftover(black, known, unread)
+    dark = bridged(thick + thin_freight(rest, beside), over, streets)
+    freights = STRtree([LineString(line).buffer(NEAR) for line in dark.seen])
+    letters = unary_union([over, *unread]).buffer(NICK)
+    hidden = letters.buffer(UNSURE)
+    prepare(hidden)
+    fringe = unary_union([each.outline(FRINGE) for each in platforms])
+    prepare(fringe)
+    marks = sheet_map["marks"]
+    paved = [polygon_of(shape["d"]) for shape in shapes["streets"]]
+    roads, stretches = mended(
+        [each for each in paved if not is_scrap(each, fringe)],
+        names_in(sheet_map["labels"], letterings),
+    )
+    parks = unary_union([polygon_of(shape["d"]) for shape in shapes["parks"]])
+    # The sides that were made straight are known, though lettering covers them.
+    unknown = hidden.difference(stretches.boundary.buffer(OUTLINE))
+    prepare(unknown)
+    tree = STRtree(blocks)
+    gaps: list[Shape] = [{"d": outline_of(part)} for part in get_parts(fringe).tolist()]
     done: dict[ShapeLayer, list[Shape]] = {
+        # Under the platforms too, whose white was traced as gaps in the ground.
+        "ground": [*shapes["ground"], *gaps],
         "ibx-tracks": [{"d": data} for data in [*dashed, *map(path_data, red.seen)]],
         "freight-tracks": [{"d": path_data(line)} for line in dark.seen],
         "ibx-tracks-under": [{"d": path_data(line)} for line in red.under],
         "freight-tracks-under": [{"d": path_data(line)} for line in dark.under],
         "study-area": [{"d": dash_of(form(shape["d"]))} for shape in shapes["study-area"]],
         "no-impact": [{"d": boxed(corner, side)} for corner, side in boxes],
-        "other-lines": leftover(black, known, unread),
-        "buildings": buildings,
+        "other-lines": leftover([shape["d"] for shape in rest], freights, unread),
+        "buildings": [
+            shape
+            for shape, block in zip(buildings, blocks, strict=True)
+            if not is_scrap(block, fringe)
+        ],
         "yard": [{"d": outline_of(each)} for each in yard],
-        "streets": cleaned(shapes["streets"]),
-        "parks": cleaned(shapes["parks"]),
-        "platforms": [{"d": outline_of(each)} for each in platforms],
+        "streets": cleaned(roads, unknown),
+        "parks": cleaned(closed_near(without_nicks(parks), letters).difference(stretches), hidden),
+        "platforms": [{"d": outline_of(each.outline())} for each in platforms],
         # Without what is left of the parks' borders, which the smooth ones don't follow exactly.
         "park-dots": [shape for shape in shapes["park-dots"] if form(shape["d"]).long < STIPPLE],
-        "platform-dots": [
-            shape for shape in shapes["platform-dots"] if form(shape["d"]).long < STIPPLE
-        ],
+        "platform-dots": [{"d": each.dots()} for each in platforms],
+        "ventilation": frames(shapes["ventilation"]),
+        "substations": rectangles(shapes["substations"]),
+        "ibx-stations": stations,
+        "moderate": whole_dots(shapes["moderate"], marks.get("moderate", [])),
+        "severe": whole_dots(shapes["severe"], marks.get("severe", [])),
+        "indoor": diamonds(shapes["indoor"]),
+        "vibration-impacts": hatched(shapes["vibration-impacts"], tree, (-1,), VIBRATION),
+        "noise-impacts": hatched(shapes["noise-impacts"], tree, (-1, 1), NOISE),
     }
     (out / REDRAWN).write_text(json.dumps(done))

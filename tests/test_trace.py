@@ -5,14 +5,22 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+from shapely import Point, Polygon, STRtree
+from shapely import box as area_of
 
-from ibx_deis.geometry import rings
+from ibx_deis.geometry import path_data, rings
+from ibx_deis.mapdata import Shape
 from ibx_deis.raster import Raster, open_raster, write_raster
 from ibx_deis.sheets.catalog import Box
 from ibx_deis.trace.classify import Kind, classify, fill_under
 from ibx_deis.trace.forms import form
+from ibx_deis.trace.hatching import hatched
+from ibx_deis.trace.platforms import platforms_of
+from ibx_deis.trace.signs import center_of, circle, placed, rectangles, upright
 from ibx_deis.trace.sort import Sorted, sort
 from ibx_deis.trace.stations import Proposed, load_stations
+from ibx_deis.trace.straighten import without_chamfers
+from ibx_deis.trace.streets import Name, mended
 from ibx_deis.trace.traced import Group, nothing
 from ibx_deis.trace.windows import trace_window, without_lettering
 
@@ -126,3 +134,51 @@ def test_stations() -> None:
     stations = load_stations(DATA / "stations.toml")
     assert len(stations) == 19
     assert [each["name"] for each in stations if each.get("optional")] == ["Queens Boulevard"]
+
+
+def test_a_bitten_platform_is_a_straight_strip() -> None:
+    outer = [(0, 5), (205, 5), (205, 20), (0, 20)]
+    top = [(x, 7 + 3 * (x // 10 % 2)) for x in range(2, 204, 5)]
+    bottom = [(x, 18 - 3 * (x // 15 % 2)) for x in range(203, 1, -5)]
+    data = path_data(outer, close=True) + path_data([*top, *bottom], close=True)
+    [strip] = platforms_of([data], [np.array([(-50.0, 0.0), (300.0, 0.0)])], Point(900, 900))
+    corners = strip.outline()
+    assert len(corners.exterior.coords) == 5
+    assert abs(np.array(corners.bounds) - [1, 6, 204, 19]).max() < 1.5
+    # The gap between two tracks, with nothing printed around it, isn't one.
+    assert platforms_of([], [np.array([(0.0, 0.0), (300.0, 0.0)])], Point(900, 900)) == []
+
+
+def test_symbols_are_whole_again() -> None:
+    dot = Polygon(circle(np.array([50.0, 60.0]), 10)).difference(Point(62, 60).buffer(11))
+    assert isinstance(dot, Polygon)
+    at = center_of(dot, 10)
+    assert at is not None and np.allclose(at, (50, 60), atol=0.6)
+    corners = upright(10, 40, 28, 24)
+    np.testing.assert_allclose(placed(corners, 28, 24), corners)
+    [building] = rectangles([{"d": "M0 0l60 0 0 25 -5 5 -55 0z"}])
+    np.testing.assert_allclose(form(building["d"]).edge.bounds, (-1, -1, 61, 31))
+
+
+def test_hatching_is_even_and_stays_in_its_building() -> None:
+    building = area_of(0, 0, 100, 60)
+    scraps: list[Shape] = [
+        {"d": path_data([(x, 55), (x + 50, 5), (x + 53, 5), (x + 3, 55)], close=True)}
+        for x in (-10, 15, 40)
+    ]
+    [lines] = hatched(scraps, STRtree([building, area_of(200, 0, 300, 60)]), (-1,), 3)
+    drawn = [Polygon(ring) for ring in rings(lines["d"])]
+    assert len(drawn) > 3
+    assert all(building.buffer(0.1).contains(line) for line in drawn)
+
+
+def test_streets_are_straight_beside_their_names() -> None:
+    street = area_of(0, 0, 400, 20).difference(area_of(150, 12, 170, 30))
+    name = Name(np.array([140.0, 12.0]), np.array([1.0, 0.0]), 100, 14)
+    whole, _ = mended([street], [name])
+    assert whole.symmetric_difference(area_of(0, 0, 400, 20)).area < 1e-6
+
+
+def test_chamfers_are_corners() -> None:
+    cut = np.array([(0, 0), (47, 0), (50, 3), (50, 50), (0, 50)], float)
+    np.testing.assert_allclose(without_chamfers(cut, 7), [(0, 0), (50, 0), (50, 50), (0, 50)])
