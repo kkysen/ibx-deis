@@ -1,0 +1,243 @@
+/** The panel: stations, layers, saving, and credits. */
+
+import { type GroupId, SWITCHES, type SwitchId, symbolSize } from "../map/layers.ts";
+import type { Station } from "../map/mapdata.ts";
+import { button, iconButton, make, options } from "./dom.ts";
+import * as words from "./strings.ts";
+import { DEFAULT_RADIUS, HIDDEN_AT_FIRST, RADII, type State, slug } from "./view.ts";
+
+export type Format = "svg" | "png";
+
+export interface Actions {
+  station: (station: string | undefined) => void;
+  within: (feet: number | undefined) => void;
+  hidden: (hidden: ReadonlySet<SwitchId>) => void;
+  save: (format: Format, longSide: number) => Promise<string>;
+  close: () => void;
+}
+
+const GROUPS = Object.keys(words.GROUPS) as GroupId[];
+const LONG_SIDES = [2000, 4000, 8000];
+const REPO = "https://github.com/kkysen/ibx-deis";
+
+const heading = (text: string) => make("h2", {}, text);
+const link = (text: string, href: string) => make("a", { href }, text);
+
+function legendSymbol(symbol: string, [width, height]: readonly [number, number]): HTMLElement {
+  const holder = make("span", { className: "symbol", aria: { hidden: "true" } });
+  if (!symbol) holder.classList.add("blank");
+  holder.innerHTML = `<svg viewBox="${-width / 2} ${-height / 2} ${width} ${height}">${symbol}</svg>`;
+  return holder;
+}
+
+export class Panel {
+  readonly element: HTMLElement;
+  readonly #close: HTMLButtonElement;
+  readonly #station = make("select", { id: "station" });
+  readonly #only = make("input", { type: "checkbox", id: "only" });
+  readonly #radius = make("select", { id: "within" });
+  readonly #size = make("select", { id: "png-size" });
+  readonly #status = make("p", { className: "status", role: "status" });
+  readonly #boxes = new Map<SwitchId, HTMLInputElement>();
+  readonly #groups = new Map<GroupId, HTMLInputElement>();
+  #hidden: ReadonlySet<SwitchId> = HIDDEN_AT_FIRST;
+
+  constructor(
+    private readonly stations: readonly Station[],
+    private readonly actions: Actions,
+  ) {
+    this.#close = button(words.CLOSE_PANEL, actions.close, "close");
+    this.element = make(
+      "aside",
+      { id: "panel", aria: { label: words.OPEN_PANEL } },
+      make("header", {}, make("h1", {}, words.TITLE), this.#close),
+      this.#stationPart(),
+      this.#layerPart(),
+      this.#savePart(),
+      this.#aboutPart(),
+    );
+  }
+
+  focus(): void {
+    this.#close.focus();
+  }
+
+  update({ station, within, hidden }: State): void {
+    this.#station.value = station ?? "";
+    this.#only.checked = within !== undefined;
+    this.#only.disabled = station === undefined;
+    this.#radius.disabled = within === undefined;
+    if (within) this.#radius.value = String(within);
+    this.#hidden = hidden;
+    for (const [id, box] of this.#boxes) box.checked = !hidden.has(id);
+    for (const [group, box] of this.#groups) {
+      const shown = this.#switches(group).filter((id) => !hidden.has(id)).length;
+      box.checked = shown > 0;
+      box.indeterminate = shown > 0 && shown < this.#switches(group).length;
+    }
+  }
+
+  /** Says how big each PNG would be. */
+  sizes(sizeFor: (longSide: number) => readonly [number, number]): void {
+    const chosen = this.#size.value || String(LONG_SIDES[1]);
+    options(
+      this.#size,
+      LONG_SIDES.map((side) => [String(side), words.PIXELS(...sizeFor(side))] as const),
+    );
+    this.#size.value = chosen;
+  }
+
+  #switches(group: GroupId): SwitchId[] {
+    return SWITCHES.filter((layer) => layer.group === group).map((layer) => layer.id);
+  }
+
+  #set(ids: readonly SwitchId[], show: boolean): void {
+    const hidden = new Set(this.#hidden);
+    for (const id of ids) {
+      if (show) hidden.delete(id);
+      else hidden.add(id);
+    }
+    this.actions.hidden(hidden);
+  }
+
+  #stationPart(): HTMLElement {
+    options(this.#station, [
+      ["", words.CHOOSE_STATION],
+      ...this.stations.map(
+        ({ name, optional }) =>
+          [slug(name), optional ? words.OPTIONAL_STATION(name) : name] as const,
+      ),
+    ]);
+    options(
+      this.#radius,
+      RADII.map((feet) => [String(feet), words.FEET(feet)] as const),
+    );
+    this.#radius.value = String(DEFAULT_RADIUS);
+    this.#station.onchange = () => this.actions.station(this.#station.value || undefined);
+    const within = () =>
+      this.actions.within(this.#only.checked ? Number(this.#radius.value) : undefined);
+    this.#only.onchange = within;
+    this.#radius.onchange = within;
+    const step = (by: number) => {
+      const at = this.stations.findIndex(({ name }) => slug(name) === this.#station.value);
+      const first = by > 0 ? 0 : this.stations.length - 1;
+      const next = this.stations[at < 0 ? first : at + by];
+      if (next) this.actions.station(slug(next.name));
+    };
+    return make(
+      "section",
+      {},
+      make("h2", {}, make("label", { htmlFor: "station" }, words.STATION)),
+      make(
+        "div",
+        { className: "row" },
+        iconButton("←", words.PREVIOUS_STATION, () => step(-1)),
+        this.#station,
+        iconButton("→", words.NEXT_STATION, () => step(1)),
+      ),
+      make("label", { className: "check" }, this.#only, words.ONLY_STATION),
+      make(
+        "div",
+        { className: "field" },
+        make("label", { htmlFor: "within" }, words.WITHIN),
+        this.#radius,
+      ),
+    );
+  }
+
+  #layerPart(): HTMLElement {
+    const every = SWITCHES.map((layer) => layer.id);
+    return make(
+      "section",
+      {},
+      make(
+        "div",
+        { className: "row" },
+        heading(words.LAYERS),
+        button(words.ALL, () => this.#set(every, true)),
+        button(words.NONE, () => this.#set(every, false)),
+        button(words.RESET, () => this.actions.hidden(HIDDEN_AT_FIRST)),
+      ),
+      ...GROUPS.map((group) => this.#group(group)),
+    );
+  }
+
+  #group(group: GroupId): HTMLElement {
+    const all = make("input", { type: "checkbox" });
+    all.onchange = () => this.#set(this.#switches(group), all.checked);
+    this.#groups.set(group, all);
+    const rows = SWITCHES.filter((layer) => layer.group === group).map((layer) => {
+      const box = make("input", { type: "checkbox", value: layer.id });
+      box.onchange = () => this.#set([layer.id], box.checked);
+      this.#boxes.set(layer.id, box);
+      const symbol = legendSymbol(layer.symbol, symbolSize(layer));
+      const name = make("span", {}, words.SWITCHES[layer.id]);
+      return make("li", {}, make("label", { className: "check" }, box, symbol, name));
+    });
+    const title = make("label", { className: "check" }, all, words.GROUPS[group]);
+    return make(
+      "div",
+      { className: "group", role: "group", aria: { label: words.GROUPS[group] } },
+      make("h3", {}, title),
+      make("ul", {}, ...rows),
+    );
+  }
+
+  #savePart(): HTMLElement {
+    const save = (text: string, format: Format) => {
+      const press = button(text, async () => {
+        press.disabled = true;
+        this.#status.textContent = words.SAVING;
+        this.#status.textContent = await this.actions
+          .save(format, Number(this.#size.value))
+          .catch(() => words.SAVE_FAILED);
+        press.disabled = false;
+      });
+      return press;
+    };
+    return make(
+      "section",
+      {},
+      heading(words.SAVE),
+      make("p", {}, words.SAVE_VIEW),
+      make(
+        "div",
+        { className: "field" },
+        make("label", { htmlFor: "png-size" }, words.PNG_SIZE),
+        this.#size,
+      ),
+      make("div", { className: "row" }, save(words.SAVE_PNG, "png"), save(words.SAVE_SVG, "svg")),
+      this.#status,
+      make("p", {}, words.FULL_MAP),
+      make(
+        "ul",
+        { className: "links" },
+        make("li", {}, link(words.FULL_SVG, "ibx-map.svg")),
+        make("li", {}, link(words.FULL_PNG, "ibx-map.png")),
+      ),
+    );
+  }
+
+  #aboutPart(): HTMLElement {
+    return make(
+      "section",
+      {},
+      heading(words.ABOUT),
+      make("p", {}, words.UNOFFICIAL),
+      make(
+        "ul",
+        { className: "links" },
+        make("li", {}, link(words.FINDINGS, `${REPO}/blob/main/FINDINGS.md`)),
+        make("li", {}, link(words.CODE, REPO)),
+      ),
+      make("h3", {}, words.SOURCES),
+      make(
+        "ul",
+        { className: "links" },
+        make("li", {}, words.SOURCE_MTA),
+        make("li", {}, link(words.SOURCE_OSM, "https://www.openstreetmap.org/copyright")),
+        make("li", {}, words.SOURCE_PLUTO),
+      ),
+    );
+  }
+}

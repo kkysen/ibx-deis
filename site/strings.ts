@@ -1,0 +1,132 @@
+/** Every word on the page that isn't in the map data or the map's own legends. */
+
+import type { GroupId, SwitchId } from "../map/layers.ts";
+
+export const TITLE = "Interborough Express map";
+export const DESCRIPTION =
+  "See the whole proposed Interborough Express on one map, built from the maps in the MTA's Draft Environmental Impact Statement.";
+
+export const LOADING = "Loading the map…";
+export const LOAD_FAILED = "The map didn't load. Check your connection and reload the page.";
+export const NO_SCRIPT = "This map needs JavaScript. You can open the full map as an SVG instead.";
+
+export const MAP_LABEL = "Map";
+export const MAP_KEYS =
+  "Use the arrow keys to move the map, plus and minus to zoom, and zero to see the whole line. Press Enter to describe what's in the middle.";
+export const NOTHING_HERE = "Nothing is labeled here.";
+
+export const OPEN_PANEL = "Stations and layers";
+export const CLOSE_PANEL = "Close";
+export const ZOOM_IN = "Zoom in";
+export const ZOOM_OUT = "Zoom out";
+export const WHOLE_LINE = "Show the whole line";
+
+export const STATION = "Station";
+export const CHOOSE_STATION = "Choose a station";
+export const PREVIOUS_STATION = "Previous station";
+export const NEXT_STATION = "Next station";
+export const OPTIONAL_STATION = (name: string): string => `${name} (optional)`;
+export const ONLY_STATION = "Show only the area around this station";
+export const WITHIN = "Distance from station";
+
+export const FEET = (feet: number): string => `${feet.toLocaleString("en-US")} ft`;
+export const MILES = (miles: number): string => `${miles} mi`;
+
+export const LAYERS = "Layers";
+export const ALL = "All";
+export const NONE = "None";
+export const RESET = "Reset";
+
+export const GROUPS: Record<GroupId, string> = {
+  line: "The IBX line",
+  noise: "Noise and vibration, before any noise reduction measures",
+  abatement: "Noise walls and decks",
+  property: "Property the IBX would need",
+  construction: "Bridges and construction",
+  tunnels: "Tunnels",
+  existing: "Existing subway and LIRR",
+  base: "Streets and surroundings",
+};
+
+export const SWITCHES: Record<SwitchId, string> = {
+  streets: "Streets",
+  parks: "Parks and open space",
+  yard: "Operations facility and storage yard",
+  buildings: "Buildings",
+  platforms: "IBX platforms",
+  "property-full": "Full acquisition",
+  "property-partial": "Partial fee acquisition",
+  "property-easement": "Sublease, lease, or permanent easement",
+  "property-air": "Air rights",
+  "eny-tunnel": "East New York Tunnel",
+  "existing-boxes": "Station outlines",
+  "existing-platforms": "Platforms",
+  "existing-subway": "Subway tracks and station names",
+  "existing-lirr": "LIRR tracks and station names",
+  "vibration-impacts": "Groundborne noise and vibration impact",
+  "noise-impacts": "Groundborne noise impact",
+  "study-area": "Study area",
+  "other-lines": "Other lines and text from the DEIS maps",
+  "freight-tracks": "Freight tracks",
+  "ibx-tracks": "IBX tracks",
+  ventilation: "Ventilation buildings",
+  substations: "Power substations",
+  "no-impact": "No impact",
+  moderate: "Moderate impact",
+  severe: "Severe impact",
+  indoor: "Indoor impact",
+  "ibx-stations": "IBX stations",
+  labels: "Street and station names",
+  "existing-entrances": "Subway entrances",
+  "existing-elevators": "Subway elevators",
+  "tunnel-works": "Proposed tunnel walls (2023 drawing)",
+  "tunnel-buildings": "Building or abutment work (2023 drawing)",
+  "tunnel-tracks": "IBX tracks (2023 drawing)",
+  "study-tracks": "IBX tracks from the 2022 study (approximate)",
+  "eny-tracks": "Tracks in the East New York Tunnel (approximate)",
+  "eny-platform": "Atlantic Avenue platform (approximate)",
+  "speed-limit": "50 mph speed limit",
+  "option-1": "Option 1",
+  "option-2": "Option 2",
+  "option-1-deck": "Deck structure",
+  "option-1-reflective": "Reflective wall",
+  "option-1-absorptive": "Absorptive wall",
+  "option-1-cantilever": "Cantilever wall",
+  "option-1-names": "Wall and deck names",
+  "temporal-separation": "Temporal Separation Alternative",
+  "curve-radii": "Estimated curve radii",
+  staging: "Possible staging areas (approximate)",
+  "bridges-new": "New bridge",
+  "bridges-replace": "Bridge to be replaced",
+  "bridges-parallel": "Partial demolition or new parallel bridge",
+  "bridges-modify": "Bridge to be modified",
+};
+
+export const SAVE = "Save";
+export const SAVE_VIEW = "Save what you see now, with the layers you've turned on.";
+export const SAVE_SVG = "Save SVG";
+export const SAVE_PNG = "Save PNG";
+export const PNG_SIZE = "PNG size";
+export const PIXELS = (width: number, height: number): string =>
+  `${width.toLocaleString("en-US")} × ${height.toLocaleString("en-US")} pixels`;
+export const SAVING = "Saving…";
+export const SAVED = (file: string): string => `Saved ${file}`;
+export const SAVED_SMALLER = (file: string, width: number, height: number): string =>
+  `Saved ${file} at ${PIXELS(width, height)}, the largest size this browser can make.`;
+export const SAVE_FAILED = "The image couldn't be made. Try a smaller size.";
+export const FULL_MAP = "Or download the whole map:";
+export const FULL_SVG = "Full map (SVG)";
+export const FULL_PNG = "Full map (PNG)";
+
+export const ABOUT = "About";
+export const UNOFFICIAL = "This map is unofficial. The MTA did not make or endorse it.";
+export const SOURCES = "Sources";
+export const SOURCE_MTA =
+  "MTA: IBX Draft Environmental Impact Statement, and Planning and Environmental Linkages (PEL) study";
+export const SOURCE_OSM = "© OpenStreetMap contributors";
+export const SOURCE_PLUTO = "New York City: MapPLUTO tax lot data";
+export const CODE = "Code on GitHub";
+export const FINDINGS = "What we found in the Draft EIS";
+
+export const EXPORT_CREDIT =
+  "Unofficial. Data: MTA IBX DEIS and PEL study, © OpenStreetMap contributors, NYC MapPLUTO";

@@ -1,0 +1,344 @@
+@font-face {
+  font-family: "Open Sans";
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/open-sans/files/open-sans-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Open Sans";
+  font-weight: 700;
+  font-display: swap;
+  src: url("@fontsource/open-sans/files/open-sans-latin-700-normal.woff2") format("woff2");
+}
+
+:root {
+  --paper: #fff;
+  --ink: #111;
+  --quiet: #555;
+  --rule: #c4c4c4;
+  --edge: #111;
+  --press: #ececec;
+  --focus: #0050d8;
+  --link: #0039a6;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #17191c;
+    --ink: #f0f0ee;
+    --quiet: #b3b5b8;
+    --rule: #44474c;
+    --edge: #8a8d92;
+    --press: #2b2e33;
+    --focus: #7db0ff;
+    --link: #9cc2ff;
+  }
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+[hidden] {
+  /* biome-ignore lint/complexity/noImportantStyles: hidden things stay hidden, whatever their layout. */
+  display: none !important;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+body {
+  background: #fff;
+  color: var(--ink);
+  font:
+    0.875rem / 1.4 "Open Sans",
+    Verdana,
+    sans-serif;
+}
+main {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* The map stays light, like the paper maps it comes from. */
+#map {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #fff;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#map:active {
+  cursor: grabbing;
+}
+#map:focus-visible {
+  outline-offset: -3px;
+  outline-color: #0050d8;
+}
+.symbol > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#map > svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+}
+/* These have no hover text, and would hide that of what's under them. */
+#map text,
+#ground,
+#streets,
+#buildings,
+#other-lines,
+#existing-subway-names,
+#existing-lirr-names {
+  pointer-events: none;
+}
+
+#loading {
+  position: absolute;
+  inset: 45% 1rem auto;
+  margin: 0;
+  color: #111;
+  text-align: center;
+}
+#tooltip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  max-width: min(20rem, calc(100% - 1rem));
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--edge);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.8125rem;
+  pointer-events: none;
+}
+
+button,
+select {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--edge);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:hover {
+  background: var(--press);
+}
+:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.icon {
+  flex: none;
+  width: 2.25rem;
+  padding: 0;
+  font-size: 1.125rem;
+  line-height: 1;
+}
+a {
+  color: var(--link);
+}
+
+#open {
+  position: absolute;
+  top: max(0.75rem, env(safe-area-inset-top));
+  left: 0.75rem;
+  font-weight: 700;
+}
+.controls {
+  position: absolute;
+  right: 0.75rem;
+  bottom: max(2.25rem, env(safe-area-inset-bottom));
+  display: grid;
+}
+.controls .icon {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.controls .icon + .icon {
+  margin-top: -1px;
+}
+.scale {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 0.75rem;
+  border: solid #111;
+  border-width: 0 2px 2px;
+  color: #111;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  text-align: center;
+  text-shadow:
+    0 0 3px #fff,
+    0 0 3px #fff,
+    0 0 3px #fff;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.credit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0.1rem 0.75rem;
+  background: rgb(255 255 255 / 85%);
+  color: #0039a6;
+  font-size: 0.75rem;
+}
+
+#panel {
+  --side: 1rem;
+  position: absolute;
+  z-index: 4;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--paper);
+}
+#panel header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem var(--side);
+  border-bottom: 2px solid var(--edge);
+  background: var(--paper);
+}
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-size: 0.875rem;
+}
+h1 {
+  font-size: 1.0625rem;
+  line-height: 1.25;
+}
+h2 {
+  font-size: 1rem;
+}
+section {
+  padding: 0.85rem var(--side);
+}
+section + section {
+  border-top: 1px solid var(--edge);
+}
+section p {
+  margin: 0.35rem 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.row h2 {
+  margin-right: auto;
+}
+.row select {
+  flex: 1;
+  min-width: 0;
+}
+h2 + .row {
+  margin-top: 0.35rem;
+}
+.field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0.35rem 0;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 1.75rem;
+  cursor: pointer;
+}
+input[type="checkbox"] {
+  flex: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+  accent-color: var(--link);
+}
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.group {
+  margin-top: 0.5rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--rule);
+}
+.group li .check:hover {
+  background: var(--press);
+}
+.symbol {
+  flex: none;
+  width: 2.6rem;
+  height: 1.3rem;
+  background: #fff; /* the symbols are drawn for the map's own light background */
+}
+.symbol.blank {
+  display: none;
+}
+.links li {
+  padding: 0.2rem 0;
+}
+.links + h3 {
+  margin-top: 0.6rem;
+}
+.status:empty {
+  display: none;
+}
+
+@media (min-width: 48rem) {
+  #panel {
+    inset: 0 auto 0 0;
+    width: 21rem;
+    border-right: 2px solid var(--edge);
+  }
+  .with-panel .scale {
+    left: 21.75rem;
+  }
+}
+@media (max-width: 47.99rem) {
+  #panel {
+    inset: auto 0 0;
+    max-height: 72dvh;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 2px solid var(--edge);
+  }
+  .check,
+  button,
+  select {
+    min-height: 2.75rem;
+  }
+  select {
+    font-size: 1rem; /* or iPhones zoom in on it */
+  }
+}
