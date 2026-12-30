@@ -233,10 +233,10 @@ function temporal({ temporal_separation: stretch }: MapData, measure: Measure): 
         attributes: {
           d: path(around, true),
           fill: "#ff4d9d",
-          "fill-opacity": 0.1,
+          "fill-opacity": 0.06,
           stroke: "#e0007a",
-          "stroke-width": 14,
-          "stroke-dasharray": "60 24",
+          "stroke-width": 4,
+          "stroke-dasharray": "18 9",
           "pointer-events": "stroke",
         },
         title,
@@ -245,7 +245,7 @@ function temporal({ temporal_separation: stretch }: MapData, measure: Measure): 
     },
   ];
   for (const { mark, lines, box } of ends(stretch, measure)) {
-    const style = { d: path(mark, false), fill: "none", stroke: "#e0007a", "stroke-width": 24 };
+    const style = { d: path(mark, false), fill: "none", stroke: "#e0007a", "stroke-width": 6 };
     items.push({ element: { tag: "path", attributes: style, title }, box: () => box });
     for (const { text: words, at } of lines) {
       items.push(label(text(words, at, HALO), box));
