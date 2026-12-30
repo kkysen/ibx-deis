@@ -26,6 +26,8 @@ SPECK = 80  # pixels: a smaller hole in a line is a flaw in the picture
 CORNER = np.radians(50)  # a sharper turn is a corner, not a curve
 SIDE = 9.0  # pixels: how long both sides of a corner have to be
 TOLERANCE = 0.7
+CUT = 16  # pixels: how far from its end a line that is cut at a slant bends toward the cut's tip
+CURVED = 40  # points: how much of a line it takes to tell how it curves
 
 
 def neighbors(p: Pixel, on: set[Pixel]) -> list[Pixel]:
@@ -156,6 +158,39 @@ def dense(path: Floats) -> Floats:
     along = np.concatenate(([0.0], long[long > 0].cumsum()))
     at = np.linspace(0, along[-1], max(2, round(along[-1]) + 1))
     return np.column_stack([np.interp(at, along, path[:, k]) for k in (0, 1)])
+
+
+def carried_on(path: Floats) -> Floats:
+    """A path whose first points go on the way that those after them do.
+
+    A street cuts a track off at a slant, to a point at one side of it,
+    and the middle of what is left bends that way.
+    """
+    seen = path[CUT : CUT + LOOK]
+    if len(seen) < CUT:
+        return path
+    middle = seen.mean(axis=0)
+    axis = np.linalg.svd(seen - middle, full_matrices=False)[2][0]
+    aside = np.array([-axis[1], axis[0]])
+    along, off = (seen - middle) @ axis, (seen - middle) @ aside
+    bend = np.polynomial.Polynomial.fit(along, off, 2 if len(seen) >= CURVED else 1)
+    ends = (path[0] - middle) @ axis, along[0]
+    at = np.linspace(*ends, CUT, endpoint=False)
+    return np.vstack((middle + at[:, None] * axis + bend(at)[:, None] * aside, path[CUT:]))
+
+
+def with_true_ends(path: Floats) -> Floats:
+    path = carried_on(dense(path))
+    return carried_on(path[::-1])[::-1]
+
+
+def between(a: End, b: End) -> Floats:
+    """The smooth line from one end to another, which leaves both the way that they head."""
+    far = float(np.linalg.norm(b.at - a.at))
+    t = np.linspace(0, 1, max(2, round(far / 6)))[:, None]
+    start, stop = a.at + a.ahead * far / 3, b.at + b.ahead * far / 3
+    rest = 1 - t
+    return rest**3 * a.at + 3 * rest**2 * t * start + 3 * rest * t**2 * stop + t**3 * b.at
 
 
 def pair(branches: Sequence[Floats], groups: list[list[Key]]) -> dict[Key, Key]:

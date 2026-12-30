@@ -150,7 +150,10 @@ def linked(ours: list[Floats], theirs: Sequence[Floats]) -> list[Floats]:
             met = [way for way in met if way[-1] @ ahead < first + NEXT]
             met.sort(key=lambda way: -float(way[-1] @ right))
             near.sort(key=lambda i: -float(ours[i][-1] @ right))
-            short = {i: ours[i][: -BEND // STEP] for i in near}
+            # The rest of the line, or half of one that's too short for that.
+            short = {
+                i: ours[i][: max(len(ours[i]) - BEND // STEP, len(ours[i]) // 2)] for i in near
+            }
             for n, way in enumerate(met):
                 i = near[min(n, len(near) - 1)]
                 bend = curve(short[i], way)

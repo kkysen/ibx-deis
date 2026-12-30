@@ -22,6 +22,7 @@ from ibx_deis.trace.stations import Proposed, load_stations
 from ibx_deis.trace.straighten import without_chamfers
 from ibx_deis.trace.streets import Name, mended
 from ibx_deis.trace.traced import Group, nothing
+from ibx_deis.trace.tracks import with_true_ends
 from ibx_deis.trace.windows import trace_window, without_lettering
 
 DATA = Path(__file__).parent.parent / "data"
@@ -182,3 +183,19 @@ def test_streets_are_straight_beside_their_names() -> None:
 def test_chamfers_are_corners() -> None:
     cut = np.array([(0, 0), (47, 0), (50, 3), (50, 50), (0, 50)], float)
     np.testing.assert_allclose(without_chamfers(cut, 7), [(0, 0), (50, 0), (50, 50), (0, 50)])
+
+
+def test_ends_cut_at_a_slant_go_on_straight() -> None:
+    x = np.arange(200.0)
+    # The last few pixels at each end bend to one side.
+    y = np.where(x < 10, (10 - x) * 0.3, 0) + np.where(x > 189, (189 - x) * 0.3, 0)
+    fixed = with_true_ends(np.column_stack((x, y)))
+    assert np.abs(fixed[:, 1]).max() < 0.05
+    np.testing.assert_allclose(fixed[[0, -1], 0], [0, 199], atol=0.5)
+
+
+def test_a_curve_goes_on_curving_to_its_end() -> None:
+    turn = np.linspace(0, 1, 400)
+    circle = 400 * np.column_stack((np.cos(turn), np.sin(turn)))
+    fixed = with_true_ends(circle)
+    assert np.abs(np.linalg.norm(fixed, axis=1) - 400).max() < 0.5

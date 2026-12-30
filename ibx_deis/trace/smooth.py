@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TypedDict
 
@@ -46,7 +46,9 @@ from ibx_deis.trace.straighten import (
 from ibx_deis.trace.streets import Name, mended
 from ibx_deis.trace.tracks import (
     GAP,
+    End,
     Key,
+    between,
     chains,
     dense,
     end_of,
@@ -56,12 +58,14 @@ from ibx_deis.trace.tracks import (
     smoothed,
     spot_of,
     tracks_of,
+    with_true_ends,
 )
 
 HIDDEN = 110  # pixels: the longest stretch of track that lettering or a symbol can hide
-WIDEST = 200  # pixels: the longest stretch of track that a street can hide
+WIDEST = 240  # pixels: the longest stretch of track that a street can hide
 CURVES = np.radians(20)  # the most that a track turns in a gap
-ASIDE = 8.0  # pixels: the most that it steps aside
+ASIDE = 8.0  # pixels: the most that it steps aside in a short gap
+SLANT = 0.06  # and in a long one, for each pixel of it
 MOSTLY = 0.4  # the least of a stretch that has to be covered
 LONGEST_WALL = 200  # pixels
 BITE = 14  # pixels: the widest bite that a letter takes out of a shape
@@ -222,7 +226,7 @@ class Tracks:
 
 def bridged(lines: list[Floats], over: BaseGeometry, streets: BaseGeometry) -> Tracks:
     """The tracks with their gaps filled, where something else is drawn over them."""
-    lines = [dense(line) for line in lines]
+    lines = [with_true_ends(line) for line in lines]
     prepare(over)
     prepare(streets)
     keys = [(i, last) for i in range(len(lines)) for last in (False, True)]
@@ -230,7 +234,8 @@ def bridged(lines: list[Floats], over: BaseGeometry, streets: BaseGeometry) -> T
     spots = np.array([spot_of(lines, key) for key in keys])
     pairs: list[tuple[float, bool, Key, Key]] = []
     for i, j in KDTree(spots).query_pairs(WIDEST):
-        worse = mismatch(ends[keys[i]], ends[keys[j]], CURVES, ASIDE)
+        step = max(ASIDE, SLANT * float(np.linalg.norm(spots[i] - spots[j])))
+        worse = mismatch(ends[keys[i]], ends[keys[j]], CURVES, step)
         if keys[i][0] == keys[j][0] or worse == np.inf:
             continue
         gap = LineString([spots[i], spots[j]])
@@ -240,21 +245,26 @@ def bridged(lines: list[Floats], over: BaseGeometry, streets: BaseGeometry) -> T
             # The nearest of the ends that line up is the same track.
             pairs.append((worse + gap.length / GAP, is_under, keys[i], keys[j]))
     mates: dict[Key, Key] = {}
-    under: list[Floats] = []
+    hidden: list[tuple[Key, Key]] = []
     used: set[Key] = set()
     for _, is_under, a, b in sorted(pairs):
         if a in used or b in used:
             continue
         used |= {a, b}
         if is_under:
-            under.append(np.array([spot_of(lines, a), spot_of(lines, b)]))
+            hidden.append((a, b))
         else:
             mates[a], mates[b] = b, a
-    seen = [
-        smoothed(np.concatenate([inward(lines[i], last=last) for i, last in chain]))
-        for chain in chains(range(len(lines)), mates)
-    ]
-    return Tracks(seen, under)
+    seen: list[Floats] = []
+    finished: dict[Key, End] = {}
+    for chain in chains(range(len(lines)), mates):
+        line = smoothed(np.concatenate([inward(lines[i], last=last) for i, last in chain]))
+        whole = [dense(line)]
+        end, last = chain[-1]
+        for key, at_last, spot in ((chain[0], False, line[0]), ((end, not last), True, line[-1])):
+            finished[key] = replace(end_of(whole, (0, at_last), 0), at=spot)
+        seen.append(line)
+    return Tracks(seen, [between(finished[a], finished[b]) for a, b in hidden])
 
 
 def off_walls(lines: list[Floats], walls: STRtree, yard: STRtree) -> list[Floats]:
