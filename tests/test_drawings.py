@@ -11,7 +11,7 @@ from ibx_deis.drawings.abatement import Named, Settings, Traced
 from ibx_deis.drawings.fit import Drawing, Run
 from ibx_deis.drawings.steps import Facts
 from ibx_deis.files import load_toml
-from ibx_deis.geometry import Affine, dense
+from ibx_deis.geometry import Affine, Floats, dense
 
 DATA = Path(__file__).parent.parent / "data"
 
@@ -169,3 +169,20 @@ def test_data_files() -> None:
     assert len(curves.load_catalog(DATA / "curves.toml")) == 10
     facts = load_toml(DATA / "drawings.toml", Facts)
     assert all("lot" in sheet["lines"] for sheet in facts["sheet"])
+
+
+def test_study_tracks_bend_gently_into_the_deis_tracks() -> None:
+    def straight(start: tuple[float, float], end: tuple[float, float]) -> Floats:
+        return np.array(LineString([start, end]).segmentize(study.STEP).coords)
+
+    ours = [straight((0, 0), (600, 0)), straight((0, 12), (600, 12))]
+    # Two tracks that turn off by 37 degrees, and a third that joins one of them.
+    theirs = [straight((790, y + 120), (630, y)) for y in (0, 12, 24)]
+    first, second, third = study.linked(ours, theirs)
+    assert first[-1] == pytest.approx([630, 12])
+    assert second[-1] == pytest.approx([630, 24])
+    assert third[-1] == pytest.approx([630, 0])
+    for line in (first, second, third):
+        ways = np.diff(LineString(line).segmentize(3).simplify(0.05).segmentize(8).coords, axis=0)
+        angles = np.unwrap(np.arctan2(ways[:, 1], ways[:, 0]))
+        assert np.abs(np.diff(angles)).max() < np.radians(15)

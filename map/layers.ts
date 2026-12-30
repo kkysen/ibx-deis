@@ -501,8 +501,12 @@ const TABLE = [
     id: "study-tracks",
     name: "IBX tracks missing from the Draft EIS maps (2022 study)",
     group: "line",
-    style: line(IBX, 5, "16 5"),
+    style: { fill: "none", "stroke-dasharray": "16 5" },
     hover: STUDY_HOVER,
+    parts: [
+      { from: "study-tracks", style: { stroke: IBX, "stroke-width": 5 } },
+      { from: "study-freight", style: { stroke: "#000", "stroke-width": 4 } },
+    ],
     symbol: swatch(IBX, "40 14"),
     legend: project(11, "IBX track (2022 study, approximate)"),
   },

@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 from ibx_deis.drawings import (
     abatement,
@@ -19,7 +19,7 @@ from ibx_deis.drawings import (
     tunnels,
 )
 from ibx_deis.files import load_toml
-from ibx_deis.sheets.catalog import load_catalog, sheet_name
+from ibx_deis.sheets.catalog import dotted_boxes, load_catalog, sheet_name
 from ibx_deis.step import Setting, Step
 
 CHAPTER_6 = "229756"  # the DEIS chapter with Table 6-21
@@ -34,6 +34,7 @@ class Sheet(TypedDict):
     feet_per_point: float
     starts: list[Mapping[str, Setting]]
     plan_rows: list[float]
+    line_rows: NotRequired[list[float]]
     lots: list[float]
     lines: Mapping[str, Mapping[str, Setting]]
 
@@ -83,6 +84,8 @@ def fitted(sheet: Sheet, documents: dict[str, Step]) -> Step:
         "plan_rows": sheet["plan_rows"],
         "lines": sheet["lines"],
     }
+    if "line_rows" in sheet:
+        settings["line_rows"] = sheet["line_rows"]
     inputs = {"document": documents[sheet["document"]], "lots": around}
     return Step(f"fitted-{name}", fit.run, inputs, settings)
 
@@ -151,9 +154,9 @@ def drawings(
     osm: Step,
     registration: Step,
     affine: Step,
-    sheet_map: Step,
+    redrawn: Step,
 ) -> Drawings:
-    """`registration`, `affine`, and `sheet_map` are the folders of the files of those names."""
+    """`registration`, `affine`, and `redrawn` are the folders of the files of those names."""
     facts = load_toml(data / "drawings.toml", Facts)
     sheets = {sheet["name"]: fitted(sheet, documents) for sheet in facts["sheet"]}
     on_map = {"affine": affine}
@@ -188,7 +191,12 @@ def drawings(
             "east-new-york": Step(
                 "east-new-york", tunnels.run_east_new_york, {**ends, **on_map}, tubes
             ),
-            "study": Step("study", study.run, {"sheet_map": sheet_map, **study_sheets, **on_map}),
+            "study": Step(
+                "study",
+                study.run,
+                {"redrawn": redrawn, **study_sheets, **on_map},
+                {"dotted": dotted_boxes(data)},
+            ),
             "bridges": Step(
                 "bridges", bridges.run, {"bridges": data / "bridges.toml", **on_ground}
             ),

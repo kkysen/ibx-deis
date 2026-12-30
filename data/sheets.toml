@@ -34,7 +34,7 @@ box = [3330, 31490, 3560, 31620]
 page = 7
 box = [7990, 34405, 8200, 34487]
 
-# Where the sheets draw the IBX as a dotted line, whose dashes look like impact markers.
+# Where the sheets draw one dotted line for all the tracks, and other layers draw each of them.
 # Boxes from here on are left, top, right, bottom, in pixels of the finished map.
 [[dotted_tracks]]  # the decking near 65th Street
 box = [1400, 25300, 2800, 26350]
@@ -253,3 +253,6 @@ appendix = "11E"
 page = 56
 scale_bar = [500, 448]
 overlaps_11C = [20, 22]
+
+[[leftover_lettering]]  # "and Freight" in the note at the decking, whose words are moved aside
+box = [1600, 25565, 1725, 25690]

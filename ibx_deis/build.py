@@ -40,7 +40,7 @@ def outputs(root: Path) -> Outputs:
     traced = sheet_map(data, joined, HEIGHT, text, freight_line)
     today = existing(data, fetched.osm, fetched.stations, placed, affine)
     tracks = redrawn(data, traced, text, fetched.extract, affine)
-    drawn = drawings(data, fetched.documents, fetched.osm, placed, affine, traced)
+    drawn = drawings(data, fetched.documents, fetched.osm, placed, affine, tracks)
     parts = {
         "redrawn": tracks,
         "registration": placed,

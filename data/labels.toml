@@ -57,6 +57,26 @@ to = [23249, 17198]
 read_at = [2021.0, 24665.5]
 label = { text = "Terminal", at = [1964, 24676.5], angle = 0.7, size = 31, length = 136, bold = true }
 
+# The note at the decking near 65th Street runs into the dotted line there.
+# It's moved aside by 12 pixels, since the tracks from the 2022 study are now drawn where it was.
+[[by_hand]]
+read_at = [1591.5, 25566.5]  # "IBX", the start of its first line
+label = { text = "IBX and", at = [1563.8, 25569.0], angle = 38.2, size = 26, length = 94.7, bold = true }
+
+[[by_hand]]
+read_at = [1783.5, 25719.5]  # "Alignments"
+label = { text = "Freight Alignments", at = [1643.3, 25631.6], angle = 38.2, size = 26, length = 235.3, bold = true }
+
+[[move]]
+text = "are under"
+read_at = [1604.0, 25616.0]
+to = [1543.2, 25592.7]
+
+[[move]]
+text = "decking here"
+read_at = [1715.7, 25703.8]
+to = [1643.7, 25668.6]
+
 # Open Sans, under the SIL Open Font License: https://github.com/googlefonts/opensans
 [font.regular]
 name = "OpenSans-Regular.ttf"

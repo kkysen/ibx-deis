@@ -20,7 +20,7 @@ type ShapeLayer = Literal[
     "substations", "no-impact", "moderate", "severe", "indoor", "ibx-stations",
     # From the DEIS's tables and drawings.
     "property-full", "property-partial", "property-easement", "property-air",
-    "tunnel-works", "tunnel-buildings", "tunnel-tracks", "study-tracks",
+    "tunnel-works", "tunnel-buildings", "tunnel-tracks", "study-tracks", "study-freight",
     "eny-tunnel", "eny-tunnel-walls", "eny-tracks", "eny-freight", "eny-platform",
     "speed-limit", "curve-radii",
     "option-1-deck", "option-1-reflective", "option-1-absorptive", "option-1-cantilever",

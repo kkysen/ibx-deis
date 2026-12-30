@@ -65,6 +65,27 @@ railroad = { layer = "Existing_Railroad" }
 # The 2022 study's sheets where the DEIS maps leave out IBX tracks.
 # Their `starts` were found by sliding each sheet along the freight line until its property lines fit.
 
+# Under 2nd Avenue. The starts are on the freight track,
+# which is straight from here to the next sheet: its distances are 1,163 and 800 feet before 30+00 there.
+[[sheet]]
+name = "study-993"
+document = "114891"
+page = 993
+feet_per_point = 1.38875
+starts = [
+    { page = [1416, 461], feet = [976701, 172746] },
+    { page = [1416, 200], feet = [976986, 172521] },
+]
+plan_rows = [135, 735]
+line_rows = [135, 215]  # south of here, the tracks branch
+lots = [975500, 171400, 978250, 174450]
+
+[sheet.lines]
+lot = { layer = "Pluto_Property" }
+ibx = { layer = "P-TRACK-CL-NB", least_width = 2 }
+ibx2 = { layer = "P-TRACK-CL-SB", least_width = 2 }
+freight = { layer = "P-TRACK-FRT", least_width = 2 }
+
 # 4th Avenue.
 [[sheet]]
 name = "study-994"
@@ -82,6 +103,7 @@ lots = [976940, 169900, 980910, 172720]
 lot = { layer = "Pluto_Property" }
 ibx = { layer = "P-TRACK-CL-NB", least_width = 2 }
 ibx2 = { layer = "P-TRACK-CL-SB", least_width = 2 }
+freight = { layer = "P-TRACK-FRT", least_width = 2 }
 
 # New Utrecht Avenue to 16th Avenue.
 [[sheet]]

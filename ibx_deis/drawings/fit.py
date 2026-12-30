@@ -47,6 +47,7 @@ class Drawing(TypedDict):
     feet_per_point: float
     starts: list[Start]
     plan_rows: tuple[float, float]
+    line_rows: NotRequired[tuple[float, float]]  # where to take lines from, if not the whole plan
     lines: dict[str, Ink]
 
 
@@ -147,9 +148,11 @@ def fit(drawing: Drawing, property_lines: list[Run], ground: Floats) -> tuple[co
 
 def run(inputs: Inputs, out: Path) -> None:
     drawing = load_json(inputs["settings"], Drawing)
+    plan = drawing["plan_rows"]
+    rows = drawing.get("line_rows", plan)
     with pymupdf.open(inputs["document"] / "document.pdf") as document:
         found = {
-            name: [run for run in runs if on_plan(run, drawing["plan_rows"])]
+            name: [run for run in runs if on_plan(run, plan if name == "lot" else rows)]
             for name, runs in runs_of(document[drawing["page"] - 1], drawing["lines"]).items()
         }
     if missing := [name for name, runs in found.items() if not runs]:
