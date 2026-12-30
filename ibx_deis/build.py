@@ -1,0 +1,73 @@
+"""Every step of the build, from the downloads to the finished map."""
+
+import shutil
+import subprocess
+from dataclasses import dataclass
+from functools import partial
+from pathlib import Path
+
+from ibx_deis import assemble, render, svg
+from ibx_deis.cache import Build, Step
+from ibx_deis.drawings.steps import drawings
+from ibx_deis.existing.steps import corridor, existing
+from ibx_deis.geometry import HEIGHT
+from ibx_deis.georeference import georeference
+from ibx_deis.labels.steps import fonts, labels
+from ibx_deis.sheets.steps import joined_map, registration
+from ibx_deis.sources.steps import sources
+from ibx_deis.trace.steps import sheet_map
+
+PNG_SCALE = 0.5  # half size, as most programs can't open an image of the full size
+BIGGEST_KEPT = 200_000_000  # bytes: an output bigger than this isn't worth keeping in CI's cache
+
+
+@dataclass(frozen=True)
+class Outputs:
+    map: Step  # `map.json`
+    svg: Step  # `ibx-map.svg`
+    png: Step  # `ibx-map.png`
+
+
+def outputs(root: Path) -> Outputs:
+    data = root / "data"
+    fetched = sources(data)
+    placed = registration(data, fetched.documents)
+    joined = joined_map(data, placed)
+    affine = georeference(joined, fetched.osm)
+    freight_line = corridor(fetched.osm, affine)
+    text = labels(data, joined, HEIGHT, affine, fetched.osm)
+    traced = sheet_map(data, joined, HEIGHT, text, freight_line)
+    today = existing(data, fetched.osm, fetched.stations, placed, affine)
+    drawn = drawings(data, fetched.documents, fetched.osm, placed, affine, traced)
+    parts = {
+        "stops": today.stops,
+        "curves": drawn.curves,
+        "temporal_separation": drawn.temporal_separation,
+        "corridor": freight_line,
+    }
+    whole = assemble.step(traced, affine, parts, {**today.layers, **drawn.layers})
+    picture = Step("svg", svg.run, {"map": whole, "drawer": root / "map"})
+    inputs = {"svg": picture, **fonts(data)}
+    return Outputs(whole, picture, Step("png", render.run, inputs, {"scale": PNG_SCALE}))
+
+
+def build(root: Path, *, prune: bool) -> list[Path]:
+    """Make the map and the page, and return the files to look at."""
+    steps = outputs(root)
+    # Flushed, so that a log shows each step when it finishes.
+    run = Build(root / ".cache" / "steps", partial(print, flush=True))
+    out = root / "out"
+    out.mkdir(exist_ok=True)
+    made: list[Path] = []
+    for step, name in (
+        (steps.map, "map.json"),
+        (steps.svg, "ibx-map.svg"),
+        (steps.png, "ibx-map.png"),
+    ):
+        made.append(out / name)
+        shutil.copyfile(run(step) / name, made[-1])
+    subprocess.run(["bun", "install", "--frozen-lockfile"], cwd=root, check=True)
+    subprocess.run(["bun", "site/build.ts", *map(str, made)], cwd=root, check=True)
+    if prune:
+        run.prune(BIGGEST_KEPT)
+    return [*made, root / "site" / "dist" / "index.html"]
