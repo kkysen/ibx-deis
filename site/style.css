@@ -249,6 +249,11 @@ section p {
   flex: 1;
   min-width: 0;
 }
+.tools button {
+  padding-inline: 0.5rem;
+  border-color: var(--rule);
+  font-size: 0.8125rem;
+}
 h2 + .row {
   margin-top: 0.35rem;
 }
@@ -278,28 +283,58 @@ ul {
   padding: 0;
   list-style: none;
 }
-.group {
-  margin-top: 0.5rem;
-  padding-top: 0.35rem;
-  border-top: 1px solid var(--rule);
-}
-.group li .check:hover {
-  background: var(--press);
-}
-.symbol {
-  flex: none;
-  width: 2.6rem;
-  height: 1.3rem;
-  background: #fff; /* the symbols are drawn for the map's own light background */
-}
-.symbol.blank {
-  display: none;
-}
 .links li {
   padding: 0.2rem 0;
 }
 .links + h3 {
   margin-top: 0.6rem;
+}
+.symbol {
+  flex: none;
+  width: 3rem;
+  height: 1.5rem;
+  border: 1px solid var(--rule);
+  background: #fff; /* the symbols are drawn for the map's own light background */
+}
+.symbol.blank {
+  visibility: hidden;
+}
+.group {
+  margin-top: 1.1rem;
+}
+.group h3 {
+  padding-bottom: 0.1rem;
+  border-bottom: 2px solid var(--edge);
+  margin-bottom: 0.2rem;
+}
+/* A legend: symbol, name, and a switch at the far edge. */
+.group .check {
+  gap: 0.65rem;
+  padding: 0.15rem 0.15rem 0.15rem 0;
+}
+.group .check > span:not(.symbol) {
+  flex: 1;
+  min-width: 0;
+}
+.group input[type="checkbox"] {
+  width: 0.95rem;
+  height: 0.95rem;
+  accent-color: var(--quiet);
+}
+.group li + li {
+  border-top: 1px solid var(--rule);
+}
+.group li .check {
+  min-height: 2rem;
+}
+.group li .check:hover {
+  background: var(--press);
+}
+.group li .check:has(input:not(:checked)) {
+  color: var(--quiet);
+}
+.group li .check:has(input:not(:checked)) .symbol {
+  opacity: 0.35;
 }
 .status:empty {
   display: none;
@@ -323,6 +358,7 @@ ul {
     border-top: 2px solid var(--edge);
   }
   .check,
+  .group li .check,
   button,
   select {
     min-height: 2.75rem;

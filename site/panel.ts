@@ -1,6 +1,6 @@
 /** The panel: stations, layers, saving, and credits. */
 
-import { type GroupId, SWITCHES, type SwitchId, symbolSize } from "../map/layers.ts";
+import { DECK_PATTERN, type GroupId, SWITCHES, type SwitchId, symbolSize } from "../map/layers.ts";
 import type { Station } from "../map/mapdata.ts";
 import { button, iconButton, make, options } from "./dom.ts";
 import * as words from "./strings.ts";
@@ -26,7 +26,8 @@ const link = (text: string, href: string) => make("a", { href }, text);
 function legendSymbol(symbol: string, [width, height]: readonly [number, number]): HTMLElement {
   const holder = make("span", { className: "symbol", aria: { hidden: "true" } });
   if (!symbol) holder.classList.add("blank");
-  holder.innerHTML = `<svg viewBox="${-width / 2} ${-height / 2} ${width} ${height}">${symbol}</svg>`;
+  const defs = symbol.includes("url(#deck)") ? `<defs>${DECK_PATTERN}</defs>` : "";
+  holder.innerHTML = `<svg viewBox="${-width / 2} ${-height / 2} ${width} ${height}">${defs}${symbol}</svg>`;
   return holder;
 }
 
@@ -135,7 +136,7 @@ export class Panel {
       {},
       make(
         "div",
-        { className: "row" },
+        { className: "row tools" },
         heading(words.LAYERS),
         button(words.ALL, () => this.#set(every, true)),
         button(words.NONE, () => this.#set(every, false)),
@@ -155,9 +156,9 @@ export class Panel {
       this.#boxes.set(layer.id, box);
       const symbol = legendSymbol(layer.symbol, symbolSize(layer));
       const name = make("span", {}, words.SWITCHES[layer.id]);
-      return make("li", {}, make("label", { className: "check" }, box, symbol, name));
+      return make("li", {}, make("label", { className: "check" }, symbol, name, box));
     });
-    const title = make("label", { className: "check" }, all, words.GROUPS[group]);
+    const title = make("label", { className: "check" }, make("span", {}, words.GROUPS[group]), all);
     return make(
       "div",
       { className: "group", role: "group", aria: { label: words.GROUPS[group] } },
