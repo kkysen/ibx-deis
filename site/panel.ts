@@ -50,7 +50,17 @@ export class Panel {
     this.element = make(
       "aside",
       { id: "panel", aria: { label: words.OPEN_PANEL } },
-      make("header", {}, make("h1", {}, words.TITLE), this.#close),
+      make(
+        "header",
+        {},
+        make(
+          "div",
+          {},
+          make("h1", {}, words.TITLE),
+          make("p", { className: "author" }, words.AUTHOR),
+        ),
+        this.#close,
+      ),
       this.#stationPart(),
       this.#layerPart(),
       this.#savePart(),

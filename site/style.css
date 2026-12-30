@@ -225,6 +225,11 @@ h1 {
   font-size: 1.0625rem;
   line-height: 1.25;
 }
+.author {
+  margin: 0.15rem 0 0;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
 h2 {
   font-size: 1rem;
 }

@@ -2,7 +2,8 @@
 
 import type { GroupId, SwitchId } from "../map/layers.ts";
 
-export const TITLE = "Interborough Express map";
+export const TITLE = "IBX DEIS Map";
+export const AUTHOR = "by Khyber Sen (ETA)";
 export const DESCRIPTION =
   "See the whole proposed Interborough Express on one map, built from the maps in the MTA's Draft Environmental Impact Statement.";
 
