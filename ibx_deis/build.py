@@ -40,12 +40,15 @@ def outputs(root: Path) -> Outputs:
     today = existing(data, fetched.osm, fetched.stations, placed, affine)
     drawn = drawings(data, fetched.documents, fetched.osm, placed, affine, traced)
     parts = {
+        "registration": placed,
         "stops": today.stops,
         "curves": drawn.curves,
         "temporal_separation": drawn.temporal_separation,
         "corridor": freight_line,
     }
-    whole = assemble.step(traced, affine, parts, {**today.layers, **drawn.layers})
+    whole = assemble.step(
+        data / "sheets.toml", traced, affine, parts, {**today.layers, **drawn.layers}
+    )
     picture = Step("svg", svg.run, {"map": whole, "drawer": root / "map"})
     inputs = {"svg": picture, **fonts(data)}
     return Outputs(whole, picture, Step("png", render.run, inputs, {"scale": PNG_SCALE}))

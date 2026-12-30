@@ -28,6 +28,7 @@ const MAP: MapData = {
     { text: "Far Avenue", at: [9000, 9000], angle: 0, size: 36, length: 200, bold: false },
   ],
   stations: [{ name: "Here", at: [150, 150], optional: false }],
+  sheets: [],
   stops: [{ name: "36 St", at: [600, 600], system: "subway", routes: ["D", "N"] }],
   curves: [],
   temporal_separation: {
@@ -147,9 +148,12 @@ describe("render()", () => {
     );
   });
 
-  test("hides what's outside a circle", () => {
-    const svg = render(MAP, { within: { at: [150, 150], radius: 200 }, legends: false });
+  test("hides what's outside a box, and labels that its edge would cut", () => {
+    const svg = render(MAP, { within: [-50, -50, 350, 350], legends: false });
     expect(svg).toContain('clip-path="url(#within)"');
+    const names = (right: number) =>
+      render(MAP, { within: [-500, -500, right, 1000], legends: false }).includes("1st Avenue");
+    expect([names(1000), names(250)]).toEqual([true, false]);
     expect(svg).not.toContain("M5000 5000");
   });
 

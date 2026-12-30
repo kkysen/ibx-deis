@@ -1,6 +1,6 @@
 /** What the page shows, and how that's written in its address. */
 
-import type { Box } from "../map/boxes.ts";
+import { type Box, inside } from "../map/boxes.ts";
 import { OFF_AT_FIRST, SWITCHES, type SwitchId, switched } from "../map/layers.ts";
 import type { MapData, Point, Station } from "../map/mapdata.ts";
 
@@ -12,12 +12,9 @@ export interface View {
 export interface State {
   view?: View;
   station?: string;
-  within?: number; // feet around the station, if only it shows
+  sheet?: true; // whether only the DEIS map around the station shows
   hidden: ReadonlySet<SwitchId>;
 }
-
-export const RADII = [1000, 2000, 4000] as const;
-export const DEFAULT_RADIUS = 2000;
 
 export const HIDDEN_AT_FIRST: ReadonlySet<SwitchId> = new Set(
   SWITCHES.map((layer) => layer.id).filter((id) => OFF_AT_FIRST.has(id)),
@@ -32,13 +29,13 @@ export const slug = (name: string): string =>
     .replaceAll(/[^a-z0-9]+/g, "-")
     .replaceAll(/^-|-$/g, "");
 
-export function toHash({ view, station, within, hidden }: State): string {
+export function toHash({ view, station, sheet, hidden }: State): string {
   const parts: string[] = [];
   if (view) {
     parts.push(`view=${[...view.at, view.span].map((n) => Math.round(n)).join(",")}`);
   }
   if (station) parts.push(`station=${station}`);
-  if (station && within) parts.push(`within=${within}`);
+  if (station && sheet) parts.push("sheet=1");
   const ids = SWITCHES.map((layer) => layer.id);
   const hide = ids.filter((id) => hidden.has(id) && !HIDDEN_AT_FIRST.has(id));
   const show = ids.filter((id) => !hidden.has(id) && HIDDEN_AT_FIRST.has(id));
@@ -63,8 +60,7 @@ export function fromHash(hash: string, stations: readonly Station[]): State {
   const station = stations.find(({ name }) => slug(name) === given.get("station"));
   if (station) {
     state.station = slug(station.name);
-    const within = RADII.find((radius) => String(radius) === given.get("within"));
-    if (within) state.within = within;
+    if (given.get("sheet") === "1") state.sheet = true;
   }
   return state;
 }
@@ -80,6 +76,25 @@ export function alongLine(stations: readonly Station[]): Station[] {
     ordered.push(...left.splice(left.indexOf(next), 1));
   }
   return ordered.reverse();
+}
+
+const middleOf = ([left, top, right, bottom]: Box): Point => [
+  (left + right) / 2,
+  (top + bottom) / 2,
+];
+
+/** The DEIS map that a station is nearest to the middle of. */
+export function sheetOf({ at }: Station, sheets: readonly Box[]): Box | undefined {
+  const far = (sheet: Box) => Math.hypot(at[0] - middleOf(sheet)[0], at[1] - middleOf(sheet)[1]);
+  return sheets
+    .filter((sheet) => inside([...at, ...at], sheet))
+    .reduce<Box | undefined>((a, b) => (a && far(a) <= far(b) ? a : b), undefined);
+}
+
+/** The view that just fits a box in a window of some size. */
+export function viewOf(box: Box, [wide, tall]: Point): View {
+  const scale = Math.min(wide / (box[2] - box[0]), tall / (box[3] - box[1]));
+  return { at: middleOf(box), span: Math.min(wide, tall) / scale };
 }
 
 export const toPixels = (map: MapData, feet: number): number => feet / map.feet_per_pixel;

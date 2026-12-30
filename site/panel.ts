@@ -4,13 +4,13 @@ import { type GroupId, SWITCHES, type SwitchId, symbolSize } from "../map/layers
 import type { Station } from "../map/mapdata.ts";
 import { button, iconButton, make, options } from "./dom.ts";
 import * as words from "./strings.ts";
-import { DEFAULT_RADIUS, HIDDEN_AT_FIRST, RADII, type State, slug } from "./view.ts";
+import { HIDDEN_AT_FIRST, type State, slug } from "./view.ts";
 
 export type Format = "svg" | "png";
 
 export interface Actions {
   station: (station: string | undefined) => void;
-  within: (feet: number | undefined) => void;
+  sheet: (only: boolean) => void;
   hidden: (hidden: ReadonlySet<SwitchId>) => void;
   save: (format: Format, longSide: number) => Promise<string>;
   close: () => void;
@@ -35,7 +35,6 @@ export class Panel {
   readonly #close: HTMLButtonElement;
   readonly #station = make("select", { id: "station" });
   readonly #only = make("input", { type: "checkbox", id: "only" });
-  readonly #radius = make("select", { id: "within" });
   readonly #size = make("select", { id: "png-size" });
   readonly #status = make("p", { className: "status", role: "status" });
   readonly #boxes = new Map<SwitchId, HTMLInputElement>();
@@ -62,12 +61,10 @@ export class Panel {
     this.#close.focus();
   }
 
-  update({ station, within, hidden }: State): void {
+  update({ station, sheet, hidden }: State): void {
     this.#station.value = station ?? "";
-    this.#only.checked = within !== undefined;
+    this.#only.checked = sheet === true;
     this.#only.disabled = station === undefined;
-    this.#radius.disabled = within === undefined;
-    if (within) this.#radius.value = String(within);
     this.#hidden = hidden;
     for (const [id, box] of this.#boxes) box.checked = !hidden.has(id);
     for (const [group, box] of this.#groups) {
@@ -108,16 +105,8 @@ export class Panel {
           [slug(name), optional ? words.OPTIONAL_STATION(name) : name] as const,
       ),
     ]);
-    options(
-      this.#radius,
-      RADII.map((feet) => [String(feet), words.FEET(feet)] as const),
-    );
-    this.#radius.value = String(DEFAULT_RADIUS);
     this.#station.onchange = () => this.actions.station(this.#station.value || undefined);
-    const within = () =>
-      this.actions.within(this.#only.checked ? Number(this.#radius.value) : undefined);
-    this.#only.onchange = within;
-    this.#radius.onchange = within;
+    this.#only.onchange = () => this.actions.sheet(this.#only.checked);
     const step = (by: number) => {
       const at = this.stations.findIndex(({ name }) => slug(name) === this.#station.value);
       const first = by > 0 ? 0 : this.stations.length - 1;
@@ -136,12 +125,6 @@ export class Panel {
         iconButton("→", words.NEXT_STATION, () => step(1)),
       ),
       make("label", { className: "check" }, this.#only, words.ONLY_STATION),
-      make(
-        "div",
-        { className: "field" },
-        make("label", { htmlFor: "within" }, words.WITHIN),
-        this.#radius,
-      ),
     );
   }
 

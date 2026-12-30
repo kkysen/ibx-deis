@@ -109,7 +109,14 @@ const checks: [string, () => Promise<void>][] = [
       await page.getByLabel(words.ONLY_STATION).click();
       await settle(page);
       assert.equal(await page.locator("#map [clip-path]").count(), 1);
-      assert.match(hash(page), /station=atlantic-avenue&within=2000/);
+      assert.match(hash(page), /station=atlantic-avenue&sheet=1/);
+      // The labels that the edge would cut are hidden.
+      const cut = await page.evaluate(() => {
+        const labels = [...document.querySelectorAll<SVGElement>("[data-box]")];
+        const hidden = labels.filter((label) => label.style.visibility === "hidden").length;
+        return { hidden, all: labels.length };
+      });
+      assert.ok(cut.hidden > 0 && cut.hidden < cut.all, JSON.stringify(cut));
       await shot(page, "station");
       await page.getByLabel(words.ONLY_STATION).click();
       assert.equal(await page.locator("#map [clip-path]").count(), 0);
@@ -203,7 +210,7 @@ const checks: [string, () => Promise<void>][] = [
   [
     "saved files work on their own",
     async () => {
-      const page = await open(1300, 850, "#station=wilson-avenue&within=1000&hide=buildings");
+      const page = await open(1300, 850, "#station=wilson-avenue&sheet=1&hide=buildings");
       const svg = await saved(page, words.SAVE_SVG);
       assert.equal(svg.suggestedFilename(), "ibx-map-wilson-avenue.svg");
       const file = join(await mkdtemp(join(tmpdir(), "ibx-")), "saved.svg");

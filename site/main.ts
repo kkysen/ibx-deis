@@ -1,3 +1,4 @@
+import { type Box, inside, shared, touches } from "../map/boxes.ts";
 import { LAYERS, type SwitchId } from "../map/layers.ts";
 import type { MapData } from "../map/mapdata.ts";
 import { render } from "../map/render.ts";
@@ -13,9 +14,11 @@ import {
   pictureSize,
   type State,
   scaleBar,
+  sheetOf,
   slug,
   toHash,
   toPixels,
+  viewOf,
 } from "./view.ts";
 import { Viewer } from "./viewer.ts";
 
@@ -23,22 +26,30 @@ const SVG = "http://www.w3.org/2000/svg";
 const STATION_FEET = 1600; // across the shorter side, when a station is chosen
 const WIDE = matchMedia("(min-width: 48rem)");
 
-/** Puts the layers inside a group that can be clipped to a circle. */
+/** Puts the layers inside a group that can be cut to a box, without the labels that its edge cuts. */
 function clipper(svg: SVGSVGElement) {
   const clip = document.createElementNS(SVG, "clipPath");
   clip.id = "within";
-  const circle = clip.appendChild(document.createElementNS(SVG, "circle"));
+  const edge = clip.appendChild(document.createElementNS(SVG, "path"));
   const all = document.createElementNS(SVG, "g");
   all.append(...svg.querySelectorAll(":scope > g"));
   svg.append(clip, all);
-  return (within?: { at: readonly [number, number]; radius: number }) => {
+  const labels = [...all.querySelectorAll<SVGElement>("[data-box]")].map((element) => {
+    const [left = 0, top = 0, right = 0, bottom = 0] = (element.dataset.box ?? "")
+      .split(" ")
+      .map(Number);
+    return { element, box: [left, top, right, bottom] as const };
+  });
+  return (within?: Box) => {
+    for (const { element, box } of labels) {
+      element.style.visibility = within && !inside(box, within) ? "hidden" : "";
+    }
     if (!within) {
       all.removeAttribute("clip-path");
       return;
     }
-    circle.setAttribute("cx", String(within.at[0]));
-    circle.setAttribute("cy", String(within.at[1]));
-    circle.setAttribute("r", String(within.radius));
+    const [left, top, right, bottom] = within;
+    edge.setAttribute("d", `M${left} ${top}H${right}V${bottom}H${left}z`);
     all.setAttribute("clip-path", "url(#within)");
   };
 }
@@ -55,10 +66,16 @@ function start(map: MapData, box: HTMLElement, main: HTMLElement): void {
   let state = fromHash(location.hash, stations);
   let written = 0;
 
-  const circle = () => {
-    const station = stations.find(({ name }) => slug(name) === state.station);
-    if (!station || !state.within) return undefined;
-    return { at: station.at, radius: toPixels(map, state.within) };
+  const stationNow = () => stations.find(({ name }) => slug(name) === state.station);
+  /** The only part of the map to show, if not all of it does. */
+  const within = (): Box | undefined => {
+    const station = state.sheet && stationNow();
+    return station ? sheetOf(station, map.sheets) : undefined;
+  };
+  /** What saving a picture saves: what's on the screen, without any blank edges. */
+  const onScreen = (): Box => {
+    const around = within();
+    return around && touches(around, viewer.area) ? shared(around, viewer.area) : viewer.area;
   };
 
   const bar = make("div", { className: "scale" });
@@ -75,7 +92,7 @@ function start(map: MapData, box: HTMLElement, main: HTMLElement): void {
     },
     settled: () => {
       state = { ...state, view: viewer.view };
-      panel.sizes((longSide) => pictureSize(viewer.area, longSide));
+      panel.sizes((longSide) => pictureSize(onScreen(), longSide));
       drawBar();
       clearTimeout(written);
       // Safari refuses more than 100 changes to the address in 30 seconds.
@@ -104,24 +121,27 @@ function start(map: MapData, box: HTMLElement, main: HTMLElement): void {
       if (hidden.has(id)) group?.setAttribute("display", "none");
       else group?.removeAttribute("display");
     }
-    clip(circle());
     tooltip.hide();
     panel.update(state);
     cover();
+    clip(within());
   };
 
   const goToStation = (smooth = true) => {
-    const station = stations.find(({ name }) => slug(name) === state.station);
+    const station = stationNow();
     if (!station) return;
-    const feet = state.within ? state.within * 2.1 : STATION_FEET;
-    viewer.show({ at: station.at, span: toPixels(map, feet) }, smooth);
+    const sheet = within();
+    const view = sheet
+      ? viewOf(sheet, viewer.clearSize)
+      : { at: station.at, span: toPixels(map, STATION_FEET) };
+    viewer.show(view, smooth);
   };
 
   const save = async (format: Format, longSide: number): Promise<string> => {
-    const { area } = viewer;
-    const onScreen = Math.max(area[2] - area[0], area[3] - area[1]) * viewer.scale;
-    const [wide, tall] = pictureSize(area, format === "png" ? longSide : onScreen);
-    const within = circle();
+    const around = within();
+    const area = onScreen();
+    const side = Math.max(area[2] - area[0], area[3] - area[1]) * viewer.scale;
+    const [wide, tall] = pictureSize(area, format === "png" ? longSide : side);
     const picture = render(map, {
       area,
       size: [wide, tall],
@@ -129,7 +149,7 @@ function start(map: MapData, box: HTMLElement, main: HTMLElement): void {
       legends: false,
       css: await fontCss(),
       credit: words.EXPORT_CREDIT,
-      ...(within && { within }),
+      ...(around && { within: around }),
     });
     const file = `ibx-map${state.station ? `-${state.station}` : ""}.${format}`;
     if (format === "svg") {
@@ -146,12 +166,12 @@ function start(map: MapData, box: HTMLElement, main: HTMLElement): void {
   const panel = new Panel(stations, {
     station: (station) => {
       if (station) change({ station });
-      else change({}, ["station", "within"]);
+      else change({}, ["station", "sheet"]);
       goToStation();
     },
-    within: (within) => {
-      if (within) change({ within });
-      else change({}, ["within"]);
+    sheet: (only) => {
+      if (only) change({ sheet: true });
+      else change({}, ["sheet"]);
       goToStation();
     },
     hidden: (hidden: ReadonlySet<SwitchId>) => change({ hidden }),

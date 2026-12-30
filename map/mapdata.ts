@@ -147,6 +147,7 @@ export interface MapData {
   marks: Partial<Record<MarkLayer, Mark[]>>;
   labels: Label[];
   stations: Station[];
+  sheets: [number, number, number, number][];
   stops: Stop[];
   curves: Curve[];
   temporal_separation: Stretch;

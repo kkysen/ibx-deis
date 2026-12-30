@@ -26,8 +26,7 @@ export const CHOOSE_STATION = "Choose a station";
 export const PREVIOUS_STATION = "Previous station";
 export const NEXT_STATION = "Next station";
 export const OPTIONAL_STATION = (name: string): string => `${name} (optional)`;
-export const ONLY_STATION = "Show only the area around this station";
-export const WITHIN = "Distance from station";
+export const ONLY_STATION = "Show only the DEIS map around this station";
 
 export const FEET = (feet: number): string => `${feet.toLocaleString("en-US")} ft`;
 export const MILES = (miles: number): string => `${miles} mi`;

@@ -107,6 +107,7 @@ class MapData(TypedDict):
     marks: dict[MarkLayer, list[Mark]]
     labels: list[Label]
     stations: list[Station]
+    sheets: list[tuple[float, float, float, float]]  # each App. 11C map: left, top, right, bottom
     stops: list[Stop]
     curves: list[Curve]
     temporal_separation: Stretch

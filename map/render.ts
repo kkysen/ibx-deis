@@ -1,6 +1,6 @@
 /** Draws the map as SVG. */
 
-import { around, type Box, bounds, overlap, pathPoints, touches } from "./boxes.ts";
+import { around, type Box, bounds, inside, overlap, pathPoints, touches } from "./boxes.ts";
 import {
   DECK_PATTERN,
   type KnownLayer,
@@ -16,11 +16,6 @@ import { type Attributes, attributes, type Element, type Hover, serialize } from
 import { ends, outline } from "./temporal.ts";
 import { boldWidth, FONT, type Measure } from "./text.ts";
 
-export interface Circle {
-  at: Point;
-  radius: number;
-}
-
 export interface Options {
   /** The layers to hide. The others show. By default, those that the table hides at first. */
   hidden?: ReadonlySet<LayerId>;
@@ -28,8 +23,8 @@ export interface Options {
   keepHidden?: boolean;
   /** Draw only what's in this box, which becomes the picture's edge. */
   area?: Box;
-  /** Hide everything outside this circle. */
-  within?: Circle;
+  /** Hide everything outside this box, and the labels that its edge would cut. */
+  within?: Box;
   /** Draw the clickable legends, which also keeps hidden layers. On by default. */
   legends?: boolean;
   /** The picture's size, if it isn't a tenth of the map's. */
@@ -46,7 +41,10 @@ export interface Options {
 interface Item {
   element: Element;
   box: () => Box;
+  label?: true; // which is no use cut in half
 }
+
+const label = (element: Element, box: Box): Item => ({ element, box: () => box, label: true });
 
 const HALO: Attributes = {
   stroke: "#fff",
@@ -129,11 +127,8 @@ function wallNames(map: MapData, layer: "option-1-names" | "option-2-names", mea
   )
     .flatMap((kind) => map.marks[kind] ?? [])
     .map((mark) => mark.at);
-  return spread(map.marks[layer] ?? [], bridges, measure).map(
-    ({ text: name, at: [x, y], box }): Item => ({
-      element: text(name, [x, y + 9], HALO),
-      box: () => box,
-    }),
+  return spread(map.marks[layer] ?? [], bridges, measure).map(({ text: name, at: [x, y], box }) =>
+    label(text(name, [x, y + 9], HALO), box),
   );
 }
 
@@ -142,8 +137,8 @@ function deisLabels(map: MapData): Item[] {
     const turn = (angle * Math.PI) / 180;
     const end: Point = [x + length * Math.cos(turn), y + length * Math.sin(turn)];
     const [left, top, right, bottom] = bounds([[x, y], end]);
-    return {
-      element: {
+    return label(
+      {
         tag: "text",
         attributes: {
           x,
@@ -156,8 +151,8 @@ function deisLabels(map: MapData): Item[] {
         },
         text: words,
       },
-      box: () => [left - size, top - size, right + size, bottom + size],
-    };
+      [left - size, top - size, right + size, bottom + size],
+    );
   });
 }
 
@@ -184,7 +179,7 @@ function stopName({ name, width, routes, box }: PlacedStop): Item {
     textLength: fixed(width),
     lengthAdjust: "spacingAndGlyphs",
   });
-  return { element: { tag: "g", children: [words, ...bullets] }, box: () => box };
+  return label({ tag: "g", children: [words, ...bullets] }, box);
 }
 
 interface PlacedCurve {
@@ -205,7 +200,7 @@ function curves(map: MapData, measure: Measure): PlacedCurve[] {
     const style: Attributes = { fill: "none", "stroke-width": 12, "stroke-opacity": 0.85 };
     const tracks = lines.map((d) => shape(d, style, `Estimated radius: ${words}`));
     const leader = `M${near.map((n) => fixed(n)).join(" ")}L${fixed(mx)} ${fixed(my)}`;
-    const label: Element[] = [
+    const callout: Element[] = [
       { tag: "path", attributes: { d: leader, "stroke-width": 5 } },
       {
         tag: "path",
@@ -219,7 +214,7 @@ function curves(map: MapData, measure: Measure): PlacedCurve[] {
       [mx, my],
     ]);
     return {
-      items: [...tracks, ...label.map((element): Item => ({ element, box: () => labelBox }))],
+      items: [...tracks, ...callout.map((element) => label(element, labelBox))],
       box,
     };
   });
@@ -250,7 +245,7 @@ function temporal({ temporal_separation: stretch }: MapData, measure: Measure): 
     const style = { d: path(mark, false), fill: "none", stroke: "#e0007a", "stroke-width": 24 };
     items.push({ element: { tag: "path", attributes: style, title }, box: () => box });
     for (const { text: words, at } of lines) {
-      items.push({ element: text(words, at, HALO), box: () => box });
+      items.push(label(text(words, at, HALO), box));
     }
   }
   const middle = stretch.line[Math.floor(stretch.line.length / 2)];
@@ -258,10 +253,8 @@ function temporal({ temporal_separation: stretch }: MapData, measure: Measure): 
     const words = "Temporal Separation Alternative: two tracks";
     const at: Point = [middle[0], middle[1] - 260];
     const half = measure(words, 64) / 2;
-    items.push({
-      element: text(words, at, HALO),
-      box: () => [at[0] - half, at[1] - 64, at[0] + half, at[1] + 20],
-    });
+    const box: Box = [at[0] - half, at[1] - 64, at[0] + half, at[1] + 20];
+    items.push(label(text(words, at, HALO), box));
   }
   return items;
 }
@@ -293,10 +286,14 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
     "existing-elevators": marks("existing-elevators").map((mark) => square(mark, 7)),
     "existing-subway-names": names("subway"),
     "existing-lirr-names": names("lirr"),
-    "speed-limit": marks("speed-limit").map(({ label = "", at }) => ({
-      element: text(label, at, { "text-anchor": "start", ...HALO }),
-      box: () => [at[0], at[1] - 48, at[0] + measure(label, 48), at[1] + 10],
-    })),
+    "speed-limit": marks("speed-limit").map(({ label: words = "", at }) =>
+      label(text(words, at, { "text-anchor": "start", ...HALO }), [
+        at[0],
+        at[1] - 48,
+        at[0] + measure(words, 48),
+        at[1] + 10,
+      ]),
+    ),
     "option-1-names": wallNames(map, "option-1-names", measure),
     "option-2-names": wallNames(map, "option-2-names", measure),
     "temporal-separation": temporal(map, measure),
@@ -331,9 +328,10 @@ export function render(map: MapData, options: Options = {}): string {
   const found = extras(map, withLegends, measure);
 
   const crops = options.area !== undefined || within !== undefined;
-  const reach: Box = within ? around(within.at, within.radius) : page;
-  const kept = ({ box }: Item): boolean => {
+  const reach = within ?? page;
+  const kept = ({ box, label: isLabel }: Item): boolean => {
     if (!crops) return true;
+    if (within && isLabel && !inside(box(), within)) return false;
     const [left, top, right, bottom] = box();
     const m = CROP_MARGIN;
     const grown: Box = [left - m, top - m, right + m, bottom + m];
@@ -342,7 +340,12 @@ export function render(map: MapData, options: Options = {}): string {
   const draw = (items: readonly Item[]): string =>
     items
       .filter(kept)
-      .map(({ element }) => `${serialize(element, hover)}\n`)
+      .map(({ element, box, label: isLabel }) => {
+        // For the page to know which labels an edge would cut.
+        const spot = hover === "data" && isLabel && { "data-box": box().map(Math.round).join(" ") };
+        const { attributes: own } = element;
+        return `${serialize(spot ? { ...element, attributes: { ...own, ...spot } } : element, hover)}\n`;
+      })
       .join("");
 
   const contents = ({ id, hover: layerHover, parts, passes }: KnownLayer): string => {
@@ -385,7 +388,7 @@ export function render(map: MapData, options: Options = {}): string {
       )
     : "";
   const clip = within
-    ? `<clipPath id="within"><circle cx="${within.at[0]}" cy="${within.at[1]}" r="${within.radius}"/></clipPath>`
+    ? `<clipPath id="within"><path d="M${within[0]} ${within[1]}H${within[2]}V${within[3]}H${within[0]}z"/></clipPath>`
     : "";
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="${area[0]} ${area[1]} ${width} ${height}" width="${wide}" height="${tall}" font-family="${FONT}">\n`,

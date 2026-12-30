@@ -6,7 +6,16 @@ from typing import get_args
 
 from ibx_deis.cache import Inputs, Step
 from ibx_deis.files import load_json
-from ibx_deis.geometry import HEIGHT, Layers, load_affine, load_sheet_map
+from ibx_deis.geometry import (
+    HEIGHT,
+    Layers,
+    Registration,
+    from_sheet,
+    load_affine,
+    load_registration,
+    load_sheet_map,
+    spot,
+)
 from ibx_deis.mapdata import (
     Curve,
     MapData,
@@ -18,9 +27,11 @@ from ibx_deis.mapdata import (
     Stop,
     Stretch,
 )
+from ibx_deis.sheets.catalog import Catalog, load_catalog
 
 # Drawn from other parts of the map's data, not from shapes.
 OTHERWISE: set[ShapeLayer] = {"curve-radii"}
+WHOLE_LINE = "11C"  # the appendix whose maps cover all of it
 LAYERS = "layers-"  # how the names of inputs that hold layers start
 
 
@@ -38,6 +49,18 @@ def together(parts: list[Layers]) -> Layers:
     if missing:
         raise ValueError(f"nothing makes {sorted(missing)}")
     return {"shapes": shapes, "marks": marks}
+
+
+def frames(catalog: Catalog, registration: Registration) -> list[tuple[float, float, float, float]]:
+    """Where the maps that cover the whole line are, from south to north."""
+    left, top, right, bottom = catalog["appendix"][WHOLE_LINE]["frame"]
+    out: list[tuple[float, float, float, float]] = []
+    for sheet in catalog["sheet"]:
+        if sheet["appendix"] == WHOLE_LINE:
+            corners = [(left, top), (right, bottom)]
+            low, high = from_sheet(registration, WHOLE_LINE, sheet["page"], corners)
+            out.append((*spot(low), *spot(high)))
+    return out
 
 
 def run(inputs: Inputs, out: Path) -> None:
@@ -63,6 +86,9 @@ def run(inputs: Inputs, out: Path) -> None:
         "marks": layers["marks"],
         "labels": sheet_map["labels"],
         "stations": sheet_map["stations"],
+        "sheets": frames(
+            load_catalog(inputs["catalog"]), load_registration(inputs["registration"])
+        ),
         "stops": load_json(inputs["stops"] / "stops.json", list[Stop]),
         "curves": load_json(inputs["curves"] / "curves.json", list[Curve]),
         "temporal_separation": load_json(stretch, Stretch),
@@ -72,7 +98,15 @@ def run(inputs: Inputs, out: Path) -> None:
     (out / "map.json").write_text(text)
 
 
-def step(sheet_map: Step, affine: Step, parts: dict[str, Step], layers: dict[str, Step]) -> Step:
-    """`parts` are `stops`, `curves`, `temporal_separation`, and `corridor`."""
+def step(
+    catalog: Path,
+    sheet_map: Step,
+    affine: Step,
+    parts: dict[str, Step],
+    layers: dict[str, Step],
+) -> Step:
+    """`parts` are `registration`, `stops`, `curves`, `temporal_separation`, and `corridor`."""
     named = {f"{LAYERS}{name}": made for name, made in layers.items()}
-    return Step("map", run, {"sheet_map": sheet_map, "affine": affine, **parts, **named})
+    return Step(
+        "map", run, {"catalog": catalog, "sheet_map": sheet_map, "affine": affine, **parts, **named}
+    )
