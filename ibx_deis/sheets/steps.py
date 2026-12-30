@@ -32,7 +32,7 @@ def registration(data: Path, documents: dict[str, Step]) -> Step:
 
 
 def joined_map(data: Path, placed: Step) -> Step:
-    """The map as `map.rgb` and `map-shape.json`; read it with `ibx_deis.raster`."""
+    """The map's pixels; read them with `ibx_deis.raster`."""
     images = {name: made for name, made in placed.inputs.items() if name.startswith(IMAGES)}
     inputs = {"catalog": data / "sheets.toml", "registration": placed, **images}
     return Step("joined-map", compose.run, inputs)
