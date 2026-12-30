@@ -6,26 +6,26 @@ One that has none, such as a building that is gone, keeps its traced outline.
 """
 
 import json
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
-import osmium
-import osmium.filter
-import osmium.osm
 from shapely import (
     Polygon,
     STRtree,
     affinity,
     get_parts,
+    is_valid,
+    linearrings,
     make_valid,
+    polygons,
     unary_union,
 )
 from shapely.geometry.base import BaseGeometry
 
-from ibx_deis.geometry import Floats, load_affine, load_sheet_map, path_data
+from ibx_deis.geometry import load_affine, load_sheet_map, path_data
 from ibx_deis.mapdata import Shape
-from ibx_deis.sources.osm import to_feet, within
+from ibx_deis.sources.osm import load_buildings
 from ibx_deis.step import Inputs
 from ibx_deis.trace.cover import BLACK, MARGIN, polygon_of, symbols
 
@@ -36,23 +36,6 @@ WALLED = 0.7  # the least of a small building's walls that has to be drawn
 LEAST = 12.0  # pixels: the least of a building that has to show
 FAR = 7.0  # pixels: the most that a footprint is moved to where the DEIS drew it
 BETTER = 0.04  # how much more of the two has to overlap for moving it to be worth it
-
-
-def footprints(extract: Path) -> Iterator[Floats]:
-    """The outline of every building near the IBX, in feet."""
-    ways = (
-        osmium.FileProcessor(str(extract), osmium.osm.NODE | osmium.osm.WAY)
-        .with_locations()
-        .with_filter(osmium.filter.EntityFilter(osmium.osm.WAY))
-        .with_filter(osmium.filter.KeyFilter("building"))
-    )
-    for way in ways:
-        if not isinstance(way, osmium.osm.Way) or len(way.nodes) < 4:
-            continue
-        first = way.nodes[0].location
-        if first.valid() and within(first.lon, first.lat):
-            places = [node.location for node in way.nodes if node.location.valid()]
-            yield np.array(to_feet([(place.lon, place.lat) for place in places]))
 
 
 def alike(a: BaseGeometry, b: BaseGeometry) -> float:
@@ -144,11 +127,12 @@ def run(inputs: Inputs, out: Path) -> None:
     affine = load_affine(inputs["affine"])
     sheet_map = load_sheet_map(inputs["sheet_map"])
     traced = sheet_map["shapes"]["buildings"]
-    known = [
-        Polygon(affine.to_pixels(each))
-        for each in footprints(inputs["extract"] / "new-york.osm.pbf")
-    ]
-    known = [each for each in known if each.is_valid]
+    points, whose = load_buildings(inputs["osm"])
+    everywhere = np.asarray(polygons(linearrings(affine.to_pixels(points), indices=whose)))
+    # Only those near something traced matter, out of half a million.
+    around = [polygon_of(shape["d"]).buffer(FAR).envelope for shape in traced]
+    near = everywhere[np.unique(STRtree(everywhere).query(around, predicate="intersects")[1])]
+    known: list[Polygon] = near[is_valid(near)].tolist()
     shapes, used = real(traced, known, symbols(sheet_map))
     black = [shape for name in BLACK for shape in sheet_map["shapes"].get(name, [])]
     shapes += walled([each for j, each in enumerate(known) if j not in used], black)

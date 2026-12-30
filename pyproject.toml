@@ -9,7 +9,6 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "numpy>=2.6.0",
     "opencv-python==5.1.0.95",
-    "osmium>=4.4.0",
     "pillow>=13.0.0",
     "pydantic>=2.14.4",
     "pymupdf>=2.3",

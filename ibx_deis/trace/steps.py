@@ -35,9 +35,9 @@ def sheet_map(data: Path, joined_map: Step, height: int, text: Step, corridor: S
     )
 
 
-def redrawn(data: Path, sheet_map: Step, text: Step, extract: Step, affine: Step) -> Step:
-    """The layers that take the place of what's traced. `extract` is from OpenStreetMap."""
-    inputs = {"extract": extract, "affine": affine, "sheet_map": sheet_map}
+def redrawn(data: Path, sheet_map: Step, text: Step, osm: Step, affine: Step) -> Step:
+    """The layers that take the place of what's traced."""
+    inputs = {"osm": osm, "affine": affine, "sheet_map": sheet_map}
     buildings = Step("footprints", footprints.run, inputs)
     return Step(
         "redrawn",

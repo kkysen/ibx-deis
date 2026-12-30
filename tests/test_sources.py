@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 
 from ibx_deis.sources import fetch
-from ibx_deis.sources.osm import TAGS, WayKind, kind_of
+from ibx_deis.sources.osm import KINDS, WayKind, kind_of
+from ibx_deis.sources.pbf import fields, running_totals, runs_in, ways_of
 from ibx_deis.sources.steps import sources
 from ibx_deis.sources.text import tidy
 
@@ -59,12 +60,34 @@ def test_tidy_keeps_columns_apart() -> None:
 )
 def test_kind_of(tags: dict[str, str], kind: WayKind | None) -> None:
     assert kind_of(tags) == kind
-    # What osmium skips has to be of no kind.
-    assert kind is None or any(tag in TAGS for tag in tags.items())
+    # What isn't looked at has to be of no kind.
+    looked_at = any(key.encode() in KINDS for key in tags) or "building" in tags
+    assert kind is None or looked_at
 
 
-def test_osmium_keeps_only_tags_with_a_kind() -> None:
-    assert all(kind_of({key: value}) for key, value in TAGS)
+def test_reads_numbers_stored_as_changes() -> None:
+    # 1, 1 - 2, and 1 - 2 + 150, whose sign is in the lowest bit.
+    assert running_totals(bytes([2, 3, 0xAC, 2])).tolist() == [1, -1, 149]
+
+
+def test_reads_fields() -> None:
+    # The first field is the number 150, and the second is two bytes.
+    assert list(fields(b"\x08\x96\x01\x12\x02hi")) == [(1, 150, b""), (2, 0, b"hi")]
+
+
+def test_reads_ways() -> None:
+    # Way 5 has two tags and the nodes 150, 151, and 149; way 300 has no tags and the node 7.
+    first = b"\x08\x05\x12\x02\x01\x02\x1a\x02\x03\x04\x42\x04\xac\x02\x02\x03"
+    second = b"\x08\xac\x02\x42\x01\x0e"
+    ways = ways_of(b"".join(bytes([0x1A, len(way)]) + way for way in (first, second)))
+    assert ways.ids.tolist() == [5, 300]
+    assert ways.first_nodes().tolist() == [150, 7]
+    nodes = ways.nodes()
+    assert nodes.numbers.tolist() == [150, 151, 149, 7]
+    assert nodes.lengths.tolist() == [3, 1]
+    keys = runs_in(ways.raw, ways.keys)
+    assert keys.numbers.tolist() == [1, 2]
+    assert keys.lengths.tolist() == [2, 0]
 
 
 def test_every_source_is_pinned() -> None:
