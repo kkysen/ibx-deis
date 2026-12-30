@@ -1,0 +1,45 @@
+"""Find the points of one sheet that can be recognized on another."""
+
+from pathlib import Path
+from typing import NamedTuple, TypedDict
+
+import cv2
+import numpy as np
+from numpy.typing import NDArray
+
+from ibx_deis.cache import Inputs
+from ibx_deis.files import load_json
+from ibx_deis.raster import Bytes
+from ibx_deis.sheets.catalog import Box, read_color
+
+
+class Settings(TypedDict):
+    frame: Box
+
+
+class Features(NamedTuple):
+    points: NDArray[np.float64]  # in pixels of the whole sheet, from its corner
+    descriptors: NDArray[np.float32]
+
+
+def find(color: Bytes, left: int, top: int) -> Features:
+    gray = cv2.cvtColor(color, cv2.COLOR_RGB2GRAY)
+    # The park stipple repeats and has the same print size at every map scale: skip it.
+    green, blue = (color[..., i].astype(np.int16) for i in (1, 2))
+    park = cv2.dilate(((green - blue) > 60).astype(np.uint8), np.ones((9, 9), np.uint8))
+    finder = cv2.SIFT.create(nfeatures=15000, contrastThreshold=0.02)
+    keys, found = finder.detectAndCompute(gray, (1 - park).astype(np.uint8))
+    root = np.sqrt(found / found.sum(axis=1, keepdims=True)).astype(np.float32)
+    # A keypoint coordinate refers to a pixel's center; the joined map uses pixel edges.
+    return Features(np.array([key.pt for key in keys]) + [left + 0.5, top + 0.5], root)
+
+
+def load_features(folder: Path) -> Features:
+    return Features(np.load(folder / "points.npy"), np.load(folder / "descriptors.npy"))
+
+
+def run(inputs: Inputs, out: Path) -> None:
+    frame = load_json(inputs["settings"], Settings)["frame"]
+    found = find(read_color(inputs["sheet"], frame), frame[0], frame[1])
+    np.save(out / "points.npy", found.points)
+    np.save(out / "descriptors.npy", found.descriptors)

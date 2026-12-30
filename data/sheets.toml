@@ -1,0 +1,255 @@
+# The noise map sheets that the joined map is made of, and corrections to what they draw.
+# Appendix 11C, pages 5 to 22, covers the whole line.
+# Appendix 11E's "No Mitigation" figures are sharper but have gaps, so they are drawn over 11C.
+
+feet_per_pixel = 1.3  # of the joined map, before it is shrunk
+
+# `frame` is the inside of the map's border (left, top, right, bottom), the same on every sheet.
+# `tick` is the width of a scale bar's end mark, which its length includes.
+[appendix.11C]
+document = "229991"
+frame = [29, 28, 2616, 1439]
+tick = 2
+
+[appendix.11E]
+document = "230061"
+frame = [47, 48, 4288, 2298]
+tick = 4
+
+# Station names that a seam cuts or doubles: this box of the joined map is drawn from one 11C page.
+# Boxes are left, top, right, bottom, in pixels before shrinking.
+[[label_box]]  # Linden Blvd Station
+page = 13
+box = [28875, 25800, 29130, 25965]
+
+[[label_box]]  # Brooklyn Army Terminal Station
+page = 5
+box = [2225, 29795, 2450, 29905]
+
+[[label_box]]  # 4th Ave Station
+page = 6
+box = [3330, 31490, 3560, 31620]
+
+[[label_box]]  # New Utrecht Ave Station
+page = 7
+box = [7990, 34405, 8200, 34487]
+
+# Where the sheets draw the IBX as a dotted line, whose dashes look like impact markers.
+# Boxes from here on are left, top, right, bottom, in pixels of the finished map.
+[[dotted_tracks]]  # the decking near 65th Street
+box = [1400, 25300, 2800, 26350]
+
+[[dotted_tracks]]  # the East New York Tunnel
+box = [22650, 15500, 23400, 17500]
+
+# Lettering that is left over after its label is replaced with real text.
+[[leftover_lettering]]  # "Ave Station" at Atlantic Avenue, where two sheets overlap
+box = [23200, 17165, 23390, 17212]
+
+# `scale_bar` is the bar's length in feet, and in pixels from end to end, read off each sheet.
+# `overlaps_11C` is the first and last 11C page that an 11E sheet can overlap,
+# from a search of every pair, with a page of slack at both ends.
+
+[[sheet]]
+appendix = "11C"
+page = 5
+scale_bar = [1000, 391]
+
+[[sheet]]
+appendix = "11C"
+page = 6
+scale_bar = [1000, 391]
+
+[[sheet]]
+appendix = "11C"
+page = 7
+scale_bar = [1000, 391]
+
+[[sheet]]
+appendix = "11C"
+page = 8
+scale_bar = [1000, 391]
+
+[[sheet]]
+appendix = "11C"
+page = 9
+scale_bar = [1000, 391]
+
+[[sheet]]
+appendix = "11C"
+page = 10
+scale_bar = [1000, 391]
+
+[[sheet]]
+appendix = "11C"
+page = 11
+scale_bar = [1000, 391]
+
+[[sheet]]
+appendix = "11C"
+page = 12
+scale_bar = [1000, 391]
+
+[[sheet]]
+appendix = "11C"
+page = 13
+scale_bar = [1000, 391]
+
+[[sheet]]
+appendix = "11C"
+page = 14
+scale_bar = [1000, 391]
+# This page omits the dashed tunnel line that page 15 draws at Atlantic Avenue.
+behind = true
+# The published PDF has two neighboring blocks of this JPEG's bytes swapped.
+# Swapping them back recovers every pixel.
+swapped_bytes = [76072, 87025, 94940]
+note = "JPEG repaired: two swapped byte blocks restored to order"
+
+[[sheet]]
+appendix = "11C"
+page = 15
+scale_bar = [1000, 391]
+
+[[sheet]]
+appendix = "11C"
+page = 16
+scale_bar = [1000, 391]
+
+[[sheet]]
+appendix = "11C"
+page = 17
+scale_bar = [1000, 391]
+
+[[sheet]]
+appendix = "11C"
+page = 18
+scale_bar = [1000, 391]
+
+[[sheet]]
+appendix = "11C"
+page = 19
+scale_bar = [1000, 391]
+
+[[sheet]]
+appendix = "11C"
+page = 20
+scale_bar = [1000, 391]
+
+[[sheet]]
+appendix = "11C"
+page = 21
+scale_bar = [1000, 391]
+
+[[sheet]]
+appendix = "11C"
+page = 22
+scale_bar = [1000, 391]
+
+[[sheet]]
+appendix = "11E"
+page = 5
+scale_bar = [420, 443]
+overlaps_11C = [5, 6]
+
+[[sheet]]
+appendix = "11E"
+page = 8
+scale_bar = [420, 443]
+overlaps_11C = [5, 8]
+
+[[sheet]]
+appendix = "11E"
+page = 11
+scale_bar = [520, 455]
+overlaps_11C = [6, 9]
+
+[[sheet]]
+appendix = "11E"
+page = 14
+scale_bar = [400, 450]
+overlaps_11C = [6, 9]
+
+[[sheet]]
+appendix = "11E"
+page = 17
+scale_bar = [400, 450]
+overlaps_11C = [7, 9]
+
+[[sheet]]
+appendix = "11E"
+page = 20
+scale_bar = [400, 450]
+overlaps_11C = [7, 10]
+
+[[sheet]]
+appendix = "11E"
+page = 23
+scale_bar = [400, 450]
+overlaps_11C = [7, 10]
+
+[[sheet]]
+appendix = "11E"
+page = 26
+scale_bar = [400, 450]
+overlaps_11C = [8, 10]
+
+[[sheet]]
+appendix = "11E"
+page = 29
+scale_bar = [400, 450]
+overlaps_11C = [8, 11]
+
+[[sheet]]
+appendix = "11E"
+page = 32
+scale_bar = [400, 450]
+overlaps_11C = [9, 12]
+
+[[sheet]]
+appendix = "11E"
+page = 35
+scale_bar = [400, 450]
+overlaps_11C = [14, 16]
+
+[[sheet]]
+appendix = "11E"
+page = 38
+scale_bar = [400, 450]
+overlaps_11C = [15, 17]
+
+[[sheet]]
+appendix = "11E"
+page = 41
+scale_bar = [500, 440]
+overlaps_11C = [15, 18]
+
+[[sheet]]
+appendix = "11E"
+page = 44
+scale_bar = [760, 449]
+overlaps_11C = [16, 19]
+
+[[sheet]]
+appendix = "11E"
+page = 47
+scale_bar = [500, 448]
+overlaps_11C = [18, 21]
+
+[[sheet]]
+appendix = "11E"
+page = 50
+scale_bar = [500, 448]
+overlaps_11C = [19, 21]
+
+[[sheet]]
+appendix = "11E"
+page = 53
+scale_bar = [500, 448]
+overlaps_11C = [20, 22]
+
+[[sheet]]
+appendix = "11E"
+page = 56
+scale_bar = [500, 448]
+overlaps_11C = [20, 22]
