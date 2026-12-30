@@ -1,0 +1,126 @@
+/** Finds room for the names that aren't printed on the DEIS maps. */
+
+import { around, away, type Box, overlap, touches } from "./boxes.ts";
+import type { MapData, Mark, Point } from "./mapdata.ts";
+import type { Measure } from "./text.ts";
+
+export interface Placed {
+  text: string;
+  at: Point; // the middle of its box
+  box: Box;
+}
+
+const WALL_NAME_SIZE = 26;
+const BRIDGE_REACH = 24;
+
+const MOVES: readonly Point[] = Array.from(
+  { length: 25 * 25 },
+  (_, i): Point => [Math.floor(i / 25) * 10 - 120, (i % 25) * 10 - 120],
+).sort((a, b) => a[0] ** 2 + a[1] ** 2 - (b[0] ** 2 + b[1] ** 2));
+
+/** Moves each name as little as it takes to clear the bridge marks and the other names. */
+export function spread(
+  names: readonly Mark[],
+  bridges: readonly Point[],
+  measure: Measure,
+): Placed[] {
+  const taken = bridges.map((at) => around(at, BRIDGE_REACH));
+  return names.map(({ label: text = "", at: [x, y] }) => {
+    const half = measure(text, WALL_NAME_SIZE) / 2 + 4;
+    const boxAt = ([dx, dy]: Point): Box => [
+      x + dx - half,
+      y + dy - 15,
+      x + dx + half,
+      y + dy + 15,
+    ];
+    const clear = (move: Point) => !taken.some((other) => touches(boxAt(move), other));
+    const [dx, dy] = MOVES.find(clear) ?? [0, 0];
+    const box = boxAt([dx, dy]);
+    taken.push(box);
+    return { text, at: [x + dx, y + dy], box };
+  });
+}
+
+const GAPS = [45, 80, 120, 170, 230];
+const PARTS = [0, 0.25, 0.5, 0.75, 1];
+
+export interface Surroundings {
+  page: Box;
+  taken: readonly Box[];
+  dots: readonly Point[]; // small things a name shouldn't cover
+  others: readonly Point[]; // the other stations
+}
+
+/** The spot around a station that covers little, stays close, and is nearer to it than to any other. */
+export function place(at: Point, [w, h]: Point, { page, taken, dots, others }: Surroundings): Box {
+  const [x0, y0] = at;
+  const reach = Math.max(...GAPS) + Math.max(w, h);
+  const near = dots.filter(([x, y]) => Math.abs(x - x0) < reach && Math.abs(y - y0) < reach);
+  let best: Box = [x0, y0, x0 + w, y0 + h];
+  let least = Infinity;
+  for (const gap of GAPS) {
+    for (const part of PARTS) {
+      const corners: Point[] = [
+        [x0 + gap, y0 - h * part],
+        [x0 - w - gap, y0 - h * part],
+        [x0 - w * part, y0 + gap],
+        [x0 - w * part, y0 - h - gap],
+      ];
+      for (const [x, y] of corners) {
+        const box: Box = [x, y, x + w, y + h];
+        const covered = taken.reduce((sum, other) => sum + overlap(box, other), 0);
+        const offPage = w * h - overlap(box, page);
+        const inside = near.filter(([a, b]) => a > x && a < x + w && b > y && b < y + h).length;
+        const nearest = others.reduce((low, other) => Math.min(low, away(other, box)), Infinity);
+        const rival = Math.max(0, away(at, box) + 25 - nearest);
+        const leftOf = x < x0 - w * 0.9 ? 300 : 0;
+        const cost = covered * 3 + offPage * 5 + inside * 2500 + gap * 45 + rival * 250 + leftOf;
+        if (cost < least) [least, best] = [cost, box];
+      }
+    }
+  }
+  return best;
+}
+
+export const STOP_SIZE = 60;
+export const BULLET = 30; // radius
+export const BULLET_STEP = 2 * BULLET + 8;
+
+export interface PlacedStop {
+  name: string;
+  width: number;
+  system: "subway" | "lirr";
+  routes: readonly string[];
+  box: Box;
+}
+
+export function placeStops(map: MapData, reserved: readonly Box[], measure: Measure): PlacedStop[] {
+  const taken = [...reserved];
+  for (const {
+    bold,
+    length,
+    at: [x, y],
+  } of map.labels) {
+    if (bold) taken.push([x - 10, y - 45, x + length + 10, y + 15]);
+  }
+  const doors = [
+    ...(map.marks["existing-entrances"] ?? []),
+    ...(map.marks["existing-elevators"] ?? []),
+  ];
+  const dots = [...doors.map((door) => door.at), ...map.corridor];
+  const page: Box = [0, 0, map.width, map.height];
+  return map.stops.map(({ name: plain, system, routes, at }) => {
+    const name = system === "lirr" ? `${plain} (LIRR)` : plain;
+    const width = measure(name, STOP_SIZE);
+    const size: Point = [
+      Math.max(width, routes.length * BULLET_STEP),
+      STOP_SIZE * 1.15 + (routes.length ? 2 * BULLET + 12 : 0),
+    ];
+    const others = map.stops
+      .map((stop) => stop.at)
+      .filter((other) => Math.hypot(other[0] - at[0], other[1] - at[1]) > 1);
+    const box = place(at, size, { page, taken, dots, others });
+    taken.push(box);
+    return { name, width, system, routes, box };
+  });
+}

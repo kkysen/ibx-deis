@@ -2,6 +2,6 @@
 # Python and the Python tools aren't, as `uv` manages those through `uv.lock`,
 # and neither is what `bun` manages through `bun.lock`.
 [tools]
-bun = "1.4.5"
+bun = "1.5.0"
 pre-commit = "4.7.0"
 uv = "0.14.0"

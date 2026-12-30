@@ -51,7 +51,7 @@ repos:
 
       - id: bun-test
         name: bun test
-        entry: bun test
+        entry: bun run test
         language: system
         types: [ts]
         pass_filenames: false

@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    // `mapdata.ts` and `open-sans.json` are written by scripts.
+    "includes": [
+      "map/**",
+      "site/**",
+      "*.json",
+      "!site/dist",
+      "!map/mapdata.ts",
+      "!map/open-sans.json"
+    ]
+  },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
+  "linter": {
+    "rules": {
+      "suspicious": { "noExplicitAny": "error" },
+      "style": { "noNonNullAssertion": "error" }
+    }
+  }
+}

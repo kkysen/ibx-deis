@@ -1,0 +1,232 @@
+import { describe, expect, test } from "bun:test";
+import { type Box, bounds, pathPoints, touches } from "./boxes.ts";
+import { LAYERS, type Layer, SWITCHES, switched } from "./layers.ts";
+import { LEGEND_BOXES } from "./legends.ts";
+import { MARK_LAYERS, type MapData, type Mark, SHAPE_LAYERS } from "./mapdata.ts";
+import { place, spread } from "./place.ts";
+import { render } from "./render.ts";
+import { outline, simplify } from "./temporal.ts";
+import { boldWidth } from "./text.ts";
+
+const MAP: MapData = {
+  width: 28736,
+  height: 30000,
+  feet_per_pixel: 1.5638,
+  shapes: {
+    "ibx-tracks": [{ d: "M100 100l10 0 0 10z" }, { d: "M5000 5000l10 0 0 10z" }],
+    buildings: [{ d: "M200 200l10 0 0 10z" }],
+    "property-full": [{ d: "M100 100L120 100L120 120z", title: 'A & B <"1">' }],
+    "tunnel-works": [{ d: "M100 100L120 100", title: "Proposed tunnel wall" }],
+  },
+  marks: {
+    severe: [{ at: [150, 150], radius: 9 }],
+    "option-1-names": [{ at: [300, 300], label: "NW1" }],
+    "bridges-new": [{ at: [300, 300], label: "1", title: "1. Bridge", approximate: true }],
+  },
+  labels: [
+    { text: "1st Avenue", at: [100, 400], angle: 0, size: 36, length: 200, bold: false },
+    { text: "Far Avenue", at: [9000, 9000], angle: 0, size: 36, length: 200, bold: false },
+  ],
+  stations: [{ name: "Here", at: [150, 150], optional: false }],
+  stops: [{ name: "36 St", at: [600, 600], system: "subway", routes: ["D", "N"] }],
+  curves: [],
+  temporal_separation: {
+    line: [
+      [7000, 7000],
+      [8000, 7000],
+      [9000, 7500],
+    ],
+    starts: "A",
+    ends: "B",
+  },
+  corridor: [],
+};
+
+describe("the layer table", () => {
+  test("covers every layer in the map data", () => {
+    const table: readonly Layer[] = LAYERS;
+    const drawn = new Set(
+      table.flatMap(({ id, parts }) => [id, ...(parts ?? []).map((p) => p.from)]),
+    );
+    expect([...SHAPE_LAYERS, ...MARK_LAYERS].filter((id) => !drawn.has(id))).toEqual([]);
+  });
+
+  test("has no repeated ids", () => {
+    const ids = LAYERS.map((layer) => layer.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  test("gives every layer one switch, apart from those that only hold others", () => {
+    const ids = SWITCHES.flatMap((layer) => switched(layer.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    const holders = LAYERS.filter((layer) => !ids.includes(layer.id)).map((layer) => layer.id);
+    expect(holders).toEqual(["property", "existing-rail", "bridges"]);
+  });
+
+  test("gives each row of a legend one place", () => {
+    const places = SWITCHES.flatMap(({ legend }) => {
+      if (!legend) return [];
+      return [
+        legend.box === "deis" ? `deis ${legend.column} ${legend.row}` : `project ${legend.row}`,
+      ];
+    });
+    expect(places.length).toBe(22 + 25);
+    expect(new Set(places).size).toBe(places.length);
+  });
+});
+
+const apart = (boxes: readonly Box[]) =>
+  boxes.every((a, i) => boxes.slice(i + 1).every((b) => !touches(a, b)));
+
+describe("placement", () => {
+  test("spread() keeps names off bridges and each other", () => {
+    const names: Mark[] = Array.from({ length: 6 }, (_, i) => ({
+      at: [i * 5, 0],
+      label: `NW${i}`,
+    }));
+    const placed = spread(names, [[0, 0]], boldWidth);
+    expect(apart([[-24, -24, 24, 24], ...placed.map(({ box }) => box)])).toBe(true);
+  });
+
+  test("spread() leaves a name with room where it is", () => {
+    expect(spread([{ at: [500, 500], label: "NW1" }], [[0, 0]], boldWidth)[0]?.at).toEqual([
+      500, 500,
+    ]);
+  });
+
+  test("place() stays on the page and off what's there", () => {
+    const page: Box = [0, 0, 1000, 1000];
+    const taken: Box[] = [[100, 0, 1000, 1000]];
+    const box = place([60, 500], [40, 20], { page, taken: [], dots: [], others: [] });
+    expect(
+      bounds([
+        [box[0], box[1]],
+        [0, 0],
+      ])[0],
+    ).toBe(0);
+    const crowded = place([500, 500], [200, 60], { page, taken, dots: [], others: [] });
+    const free = place([500, 500], [200, 60], {
+      page,
+      taken: [[540, 0, 1000, 1000]],
+      dots: [],
+      others: [],
+    });
+    expect(crowded).toHaveLength(4);
+    expect(free[2]).toBeLessThanOrEqual(540);
+  });
+
+  test("place() avoids dots", () => {
+    const at = [500, 500] as [number, number];
+    const right: [number, number][] = [
+      [600, 505],
+      [620, 490],
+      [640, 520],
+    ];
+    const surroundings = { page: [0, 0, 1000, 1000] as const, taken: [], others: [] };
+    const box = place(at, [200, 60], { ...surroundings, dots: right });
+    const covers = right.filter(([x, y]) => x > box[0] && x < box[2] && y > box[1] && y < box[3]);
+    expect(covers).toEqual([]);
+  });
+});
+
+describe("render()", () => {
+  test("keeps only what a crop touches", () => {
+    const svg = render(MAP, { area: [0, 0, 1000, 1000], legends: false });
+    expect(svg).toContain('viewBox="0 0 1000 1000"');
+    expect(svg).toContain("M100 100l10 0 0 10z");
+    expect(svg).toContain("1st Avenue");
+    expect(svg).toContain("36 St");
+    expect(svg).not.toContain("M5000 5000");
+    expect(svg).not.toContain("Far Avenue");
+  });
+
+  test("keeps a shape that surrounds the crop", () => {
+    const shapes = { ground: [{ d: "M0 0l9000 0 0 9000 -9000 0z" }] };
+    expect(render({ ...MAP, shapes }, { area: [400, 400, 500, 500], legends: false })).toContain(
+      "M0 0l9000",
+    );
+  });
+
+  test("hides what's outside a circle", () => {
+    const svg = render(MAP, { within: { at: [150, 150], radius: 200 }, legends: false });
+    expect(svg).toContain('clip-path="url(#within)"');
+    expect(svg).not.toContain("M5000 5000");
+  });
+
+  test("leaves hidden layers out, or keeps them for a script", () => {
+    const hidden = new Set(["ibx-tracks"] as const);
+    expect(render(MAP, { hidden, legends: false })).not.toContain('id="ibx-tracks"');
+    expect(render(MAP, { hidden })).toMatch(/id="ibx-tracks"[^>]*display="none"/);
+    expect(render(MAP)).toMatch(/id="option-2"[^>]*display="none"/);
+  });
+
+  test("escapes text, and doesn't repeat a layer's hover text on its shapes", () => {
+    const svg = render(MAP);
+    expect(svg).toContain("<title>A &amp; B &lt;&quot;1&quot;&gt;</title>");
+    expect(svg.match(/<title>Proposed tunnel wall<\/title>/g)).toHaveLength(1);
+    expect(render(MAP, { hover: "data" })).toContain('data-title="A &amp; B');
+  });
+
+  test("names every layer its legends work", () => {
+    const svg = render(MAP);
+    for (const [, layers = ""] of svg.matchAll(/data-layer="([^"]*)"/g)) {
+      for (const id of layers.split(" ")) expect(svg).toContain(`<g id="${id}"`);
+    }
+  });
+
+  test("keeps names out of the legends", () => {
+    const [legend] = LEGEND_BOXES;
+    if (!legend) throw new Error("no legend");
+    const at: [number, number] = [legend[0] - 30, legend[1] + 500];
+    const stop = { name: "Beside the legend", at, system: "subway", routes: [] } as const;
+    const svg = render({ ...MAP, stops: [{ ...stop, routes: [] }] });
+    const x = Number(/<text x="(\d+)"[^>]*>Beside/.exec(svg)?.[1]);
+    expect(x + boldWidth(stop.name, 60)).toBeLessThanOrEqual(legend[0]);
+  });
+});
+
+test("pathPoints() reads relative and absolute paths", () => {
+  expect(pathPoints("M10 10l5 0 0 5zM20 20l1 1z")).toEqual([
+    [10, 10],
+    [15, 10],
+    [15, 15],
+    [20, 20],
+    [21, 21],
+  ]);
+  expect(pathPoints("M1.5 2.0L-3 4z")).toEqual([
+    [1.5, 2],
+    [-3, 4],
+  ]);
+  expect(() => pathPoints("M0 0C1 1 2 2 3 3")).toThrow();
+});
+
+test("the Temporal Separation outline runs beside its line", () => {
+  expect(
+    simplify(
+      [
+        [0, 0],
+        [50, 1],
+        [100, 0],
+      ],
+      1.5,
+    ),
+  ).toEqual([
+    [0, 0],
+    [100, 0],
+  ]);
+  expect(
+    outline({
+      line: [
+        [0, 0],
+        [100, 0],
+      ],
+      starts: "",
+      ends: "",
+    }),
+  ).toEqual([
+    [0, 105],
+    [100, 105],
+    [100, -105],
+    [0, -105],
+  ]);
+});

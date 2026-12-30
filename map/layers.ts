@@ -1,0 +1,788 @@
+/**
+ * Every layer of the map, from the bottom up.
+ * The drawing, its legends, and the page's list of layers all come from this table.
+ */
+
+import type { ShapeLayer } from "./mapdata.ts";
+import type { Attributes } from "./svg.ts";
+
+export type GroupId =
+  "line" | "noise" | "abatement" | "property" | "construction" | "tunnels" | "existing" | "base";
+
+/** Shapes drawn in a layer: `from` names them in the map data. */
+export interface Part {
+  from: ShapeLayer;
+  style?: Attributes;
+  hover?: string; // for shapes without their own
+}
+
+/** Where a layer's row is in the drawn legends. */
+export type LegendRow =
+  | { box: "deis"; column: 0 | 1 | 2; row: number; text: string }
+  | { box: "project"; row: number; text: string };
+
+export interface Layer {
+  id: string;
+  name: string; // in Inkscape
+  group: GroupId;
+  parent?: string; // the layer this one is inside
+  style?: Attributes;
+  hover?: string; // for everything in the layer without its own
+  parts?: readonly Part[]; // the shapes of the same id, if not given
+  /** Its shapes are drawn once in each of these styles, so that neighbors meet at one thin line. */
+  passes?: readonly Attributes[];
+  off?: true; // hidden at first
+  /** Legend symbol, centered on 0,0. A layer with one has its own switch. */
+  symbol?: string;
+  legend?: LegendRow;
+  with?: string; // the layer whose switch also works this one
+}
+
+const SUBWAY = "#0039a6";
+const LIRR = "#008577";
+const IBX = "#e60000";
+const PURPLE = "#a03cc8";
+const AMBER = "#ffaa00";
+
+const solid = (color: string, stroke = 1): Attributes => ({
+  fill: color,
+  stroke: color,
+  "stroke-width": stroke,
+  "fill-rule": "evenodd",
+});
+const INK = solid("#000", 0.3);
+const EDGE: Attributes = { fill: "#000", stroke: "none" };
+const line = (color: string, width: number, dash = ""): Attributes => ({
+  fill: "none",
+  stroke: color,
+  "stroke-width": width,
+  ...(dash && { "stroke-dasharray": dash }),
+});
+const rail = (color: string, dash = ""): Attributes => ({
+  ...line(color, 4.5, dash),
+  "stroke-linejoin": "round",
+});
+const LABEL: Attributes = { "font-weight": "bold", "text-anchor": "middle" };
+const NAMES: Attributes = {
+  "font-weight": "bold",
+  "font-size": 60,
+  stroke: "#fff",
+  "stroke-width": 12,
+  "stroke-linejoin": "round",
+  "paint-order": "stroke",
+};
+const lot = (color: string): Attributes => ({ fill: color, stroke: color });
+const DECK: Attributes = { fill: "url(#deck)", stroke: "#ff8c00", "stroke-width": 5 };
+
+const swatch = (color: string, dash = "", thick = 16): string =>
+  `<path d="M-95 0h190" fill="none" stroke="${color}" stroke-width="${thick}"${dash && ` stroke-dasharray="${dash}"`}/>`;
+const lotSymbol = (color: string): string =>
+  `<path d="M-60-36h120v72h-120z" fill="${color}" fill-opacity=".45" stroke="${color}" stroke-width="8"/>`;
+const diamond = (color: string): string => `<path d="M0-40 40 0 0 40-40 0z" fill="${color}"/>`;
+const railSymbol = (color: string): string =>
+  `<path d="M-270-40h540" stroke="${color}" stroke-width="45"/>` +
+  `<path d="M-270 60h540" stroke="${color}" stroke-width="45" stroke-dasharray="130 60"/>`;
+const letters = (color: string): string =>
+  `<text y="26" font-size="76" font-weight="bold" text-anchor="middle" fill="${color}">Aa</text>`;
+
+const deis = (column: 0 | 1 | 2, row: number, text: string): LegendRow => ({
+  box: "deis",
+  column,
+  row,
+  text,
+});
+const project = (row: number, text: string): LegendRow => ({ box: "project", row, text });
+
+const REFLECTIVE = line("#00c2a0", 8);
+const ABSORPTIVE = line("#00c2a0", 8, "26 8 5 8");
+const CANTILEVER = line("#38b000", 8);
+
+const TUNNEL_HOVER =
+  "Outline of the East New York Tunnel, finished in 1915. It is about 3,530 feet long, with four tubes each 14 feet wide. Position is from the 2022 planning study's drawings.";
+const WALL_HOVER =
+  "Dividing wall between two tubes of the tunnel. The position is approximate, worked out from the tube widths.";
+const TUBE_HOVER = (whose: "IBX" | "freight"): string =>
+  `${whose === "IBX" ? "IBX" : "Freight"} track in the tunnel. Approximate: the Draft EIS doesn't say which tubes ${whose} uses, so this follows where its map draws the tracks at both ends.`;
+const PLATFORM_HOVER =
+  "Atlantic Avenue station's island platform. The MTA's Final Scoping Document says it is a center platform inside the tunnel. The tube, the exact spot under the bus parking lot, and the length are estimates.";
+const STUDY_HOVER =
+  "The Draft EIS maps leave out IBX tracks here, so these come from the MTA's 2022 planning study. That study is older, so the Draft EIS design may differ. Position was lined up using property lines.";
+
+const TABLE = [
+  {
+    id: "ground",
+    name: "ground",
+    group: "base",
+    style: solid("#ccc"),
+    with: "streets",
+  },
+  {
+    id: "streets",
+    name: "streets",
+    group: "base",
+    style: solid("#e1e1e1"),
+    symbol: `<path d="M-95-44h190v88h-190z" fill="#ccc"/>${swatch("#e1e1e1", "", 30)}`,
+  },
+  {
+    id: "parks",
+    name: "Park and open space",
+    group: "base",
+    style: solid("#bff487"),
+    hover: "Park and open space",
+    symbol: '<path d="M-300-130h600v260h-600z" fill="#bff487"/>',
+    legend: deis(2, 3, "Park and Open Space"),
+  },
+  {
+    id: "yard",
+    name: "Operations facility and storage yard",
+    group: "line",
+    style: solid("#ffff73"),
+    hover: "Operations facility and storage yard",
+    symbol: '<path d="M-260-120h520v240h-520z" fill="#ffff73" stroke="#000" stroke-width="25"/>',
+    legend: deis(1, 5, "Operations Facility and Storage Yard"),
+  },
+  {
+    id: "buildings",
+    name: "Buildings",
+    group: "base",
+    style: { "stroke-linejoin": "round", "fill-rule": "evenodd" },
+    passes: [
+      { fill: "#828282", stroke: "#828282", "stroke-width": 5.5 },
+      { fill: "#fff3e6", stroke: "#fff3e6", "stroke-width": 2.5 },
+    ],
+    symbol: '<path d="M-300-130h600v260h-600z" fill="#fff3e6" stroke="#828282" stroke-width="15"/>',
+    legend: deis(2, 2, "Model Building"),
+  },
+  {
+    id: "platforms",
+    name: "IBX platform",
+    group: "line",
+    style: solid("#fff"),
+    hover: "IBX platform",
+    symbol:
+      '<path d="M-260-120h520v240h-520z" fill="#fff" stroke="#000" stroke-width="25"/>' +
+      '<path d="M-200-50h420M-200 50h420" stroke="#000" stroke-width="25" stroke-dasharray="25 60"/>',
+    legend: deis(1, 4, "IBX Platform"),
+  },
+  {
+    id: "property",
+    name: "Property acquisitions and easements",
+    group: "property",
+    style: { "fill-opacity": 0.45, "stroke-width": 5 },
+    parts: [],
+  },
+  {
+    id: "property-full",
+    name: "Full acquisition",
+    group: "property",
+    parent: "property",
+    style: lot("#d00000"),
+    hover: "Full acquisition",
+    symbol: lotSymbol("#d00000"),
+    legend: project(20, "Full acquisition"),
+  },
+  {
+    id: "property-partial",
+    name: "Partial fee acquisition",
+    group: "property",
+    parent: "property",
+    style: lot("#0077b6"),
+    hover: "Partial fee acquisition",
+    symbol: lotSymbol("#0077b6"),
+    legend: project(21, "Partial fee acquisition"),
+  },
+  {
+    id: "property-easement",
+    name: "Sublease, lease, or permanent easement",
+    group: "property",
+    parent: "property",
+    style: lot("#2d6a4f"),
+    hover: "Sublease, lease, or permanent easement",
+    symbol: lotSymbol("#2d6a4f"),
+    legend: project(22, "Sublease, lease, or permanent easement"),
+  },
+  {
+    id: "property-air",
+    name: "Air rights",
+    group: "property",
+    parent: "property",
+    style: lot("#d4a800"),
+    hover: "Air rights",
+    symbol: lotSymbol("#d4a800"),
+    legend: project(23, "Air rights"),
+  },
+  {
+    id: "eny-tunnel",
+    name: "East New York Tunnel",
+    group: "tunnels",
+    parts: [
+      {
+        from: "eny-tunnel",
+        style: {
+          fill: "#b8a9c9",
+          "fill-opacity": 0.45,
+          stroke: "#4a3b5c",
+          "stroke-width": 4,
+        },
+        hover: TUNNEL_HOVER,
+      },
+      { from: "eny-tunnel-walls", style: line("#4a3b5c", 1.6), hover: WALL_HOVER },
+    ],
+    symbol:
+      '<path d="M-95-34h190v68h-190z" fill="#b8a9c9" fill-opacity=".45" stroke="#4a3b5c" stroke-width="10"/>',
+    legend: project(13, "East New York Tunnel outline and walls"),
+  },
+  { id: "existing-rail", name: "Existing rail", group: "existing", parts: [] },
+  {
+    id: "existing-boxes",
+    name: "Existing boxes",
+    group: "existing",
+    parent: "existing-rail",
+    style: { fill: "#9fb8e8", "fill-opacity": 0.45, stroke: SUBWAY, "stroke-width": 3 },
+    symbol: `<path d="M-260-120h520v240h-520z" fill="#9fb8e8" fill-opacity=".45" stroke="${SUBWAY}" stroke-width="25"/>`,
+    legend: deis(2, 7, "Existing Station"),
+  },
+  {
+    id: "existing-platforms",
+    name: "Existing platforms",
+    group: "existing",
+    parent: "existing-rail",
+    style: { fill: "#ffd9a0", stroke: "#7a4a00", "stroke-width": 2 },
+    symbol: '<path d="M-260-100h520v200h-520z" fill="#ffd9a0" stroke="#7a4a00" stroke-width="25"/>',
+    legend: deis(2, 6, "Existing Platform"),
+  },
+  {
+    id: "existing-subway-under",
+    name: "Existing subway-under",
+    group: "existing",
+    parent: "existing-rail",
+    style: rail(SUBWAY, "16 7"),
+    with: "existing-subway",
+  },
+  {
+    id: "existing-lirr-under",
+    name: "Existing lirr-under",
+    group: "existing",
+    parent: "existing-rail",
+    style: rail(LIRR, "16 7"),
+    with: "existing-lirr",
+  },
+  {
+    id: "existing-subway",
+    name: "Existing subway",
+    group: "existing",
+    parent: "existing-rail",
+    style: rail(SUBWAY),
+    symbol: railSymbol(SUBWAY),
+    legend: deis(2, 4, "Existing Subway"),
+  },
+  {
+    id: "existing-lirr",
+    name: "Existing lirr",
+    group: "existing",
+    parent: "existing-rail",
+    style: rail(LIRR),
+    symbol: railSymbol(LIRR),
+    legend: deis(2, 5, "Existing LIRR"),
+  },
+  {
+    id: "park-dots",
+    name: "Park and open space",
+    group: "base",
+    style: solid(AMBER),
+    hover: "Park and open space",
+    with: "parks",
+  },
+  {
+    id: "vibration-impacts",
+    name: "Groundborne noise and vibration impact",
+    group: "noise",
+    style: solid(AMBER),
+    hover: "Groundborne noise and vibration impact",
+    symbol:
+      `<path d="M-300-130h600v260h-600z" fill="none" stroke="${AMBER}" stroke-width="30"/>` +
+      `<path d="M-250 130 10-130M-50 130 210-130M150 130 300-20" stroke="${AMBER}" stroke-width="30"/>`,
+    legend: deis(0, 4, "Groundborn Noise + Vibration Impact"),
+  },
+  {
+    id: "noise-impacts",
+    name: "Groundborne noise impact",
+    group: "noise",
+    style: solid(PURPLE),
+    hover: "Groundborne noise impact",
+    symbol:
+      `<path d="M-300-130h600v260h-600z" fill="none" stroke="${PURPLE}" stroke-width="30"/>` +
+      `<path d="M-250 130 10-130M-50 130 210-130M-250-130 10 130M-50-130 210 130" stroke="${PURPLE}" stroke-width="20"/>`,
+    legend: deis(0, 5, "Groundborn Noise Impact"),
+  },
+  {
+    id: "study-area",
+    name: "Study area boundary",
+    group: "base",
+    style: INK,
+    hover: "Study area boundary",
+    symbol:
+      '<path d="M-260-120h520v240h-520z" fill="none" stroke="#000" stroke-width="30" stroke-dasharray="130 80"/>',
+    legend: deis(1, 0, "Study Area"),
+  },
+  {
+    id: "other-lines",
+    name: "Map lettering and other lines",
+    group: "base",
+    style: INK,
+    symbol: swatch("#000", "", 6),
+  },
+  {
+    id: "freight-tracks",
+    name: "Freight alignment",
+    group: "line",
+    style: INK,
+    hover: "Freight alignment",
+    symbol: '<path d="M-270 0h540" stroke="#000" stroke-width="30"/>',
+    legend: deis(1, 2, "Freight Alignment"),
+  },
+  {
+    id: "ibx-tracks",
+    name: "IBX alignment",
+    group: "line",
+    style: solid(IBX),
+    hover: "IBX alignment",
+    symbol: `<path d="M-270 0h540" stroke="${IBX}" stroke-width="45"/>`,
+    legend: deis(1, 1, "IBX Alignment"),
+  },
+  {
+    id: "platform-dots",
+    name: "IBX platform",
+    group: "line",
+    style: INK,
+    hover: "IBX platform",
+    with: "platforms",
+  },
+  {
+    id: "ventilation",
+    name: "IBX ventilation building",
+    group: "line",
+    style: solid("#55ff00"),
+    hover: "IBX ventilation building",
+    symbol: '<path d="M-260-120h520v240h-520z" fill="#fff" stroke="#55ff00" stroke-width="45"/>',
+    legend: deis(2, 0, "IBX Ventilation Building"),
+  },
+  {
+    id: "substations",
+    name: "Traction power substation",
+    group: "line",
+    style: solid(PURPLE),
+    hover: "Traction power substation",
+    parts: [{ from: "substations" }, { from: "substations-edge", style: EDGE }],
+    symbol: `<path d="M-260-120h520v240h-520z" fill="${PURPLE}" stroke="#000" stroke-width="25"/>`,
+    legend: deis(2, 1, "Traction Power Substation"),
+  },
+  {
+    id: "no-impact",
+    name: "Receptor with no noise impact",
+    group: "noise",
+    style: INK,
+    hover: "Receptor with no noise impact",
+    symbol: '<path d="M-65-65h130v130h-130z"/>',
+    legend: deis(0, 3, "No Impact"),
+  },
+  {
+    id: "moderate",
+    name: "FTA moderate noise impact",
+    group: "noise",
+    style: solid(AMBER),
+    hover: "FTA moderate noise impact",
+    parts: [{ from: "moderate" }, { from: "moderate-edge", style: EDGE }],
+    symbol: `<circle r="95" fill="${AMBER}" stroke="#000" stroke-width="20"/>`,
+    legend: deis(0, 1, "FTA Moderate Impact"),
+  },
+  {
+    id: "severe",
+    name: "FTA severe noise impact",
+    group: "noise",
+    style: solid(IBX),
+    hover: "FTA severe noise impact",
+    parts: [{ from: "severe" }, { from: "severe-edge", style: EDGE }],
+    symbol: `<circle r="110" fill="${IBX}" stroke="#000" stroke-width="25"/>`,
+    legend: deis(0, 0, "FTA Severe Impact"),
+  },
+  {
+    id: "indoor",
+    name: "Indoor noise impact",
+    group: "noise",
+    style: solid(IBX),
+    hover: "Indoor noise impact",
+    parts: [{ from: "indoor" }, { from: "indoor-edge", style: EDGE }],
+    symbol: `<path d="M0-130 70 0 0 130-70 0z" fill="${IBX}" stroke="#000" stroke-width="15"/>`,
+    legend: deis(0, 2, "Indoor Impact"),
+  },
+  {
+    id: "ibx-stations",
+    name: "ibx-stations",
+    group: "line",
+    style: { "stroke-width": 1, "fill-rule": "evenodd" },
+    parts: [
+      { from: "ibx-stations", style: { fill: "#ffbebe", stroke: "#ffbebe" } },
+      { from: "ibx-stations-edge", style: EDGE },
+    ],
+    symbol: '<path d="M0-130 140 110h-280z" fill="#ffbebe" stroke="#000" stroke-width="20"/>',
+    legend: deis(1, 3, "IBX Station"),
+  },
+  {
+    id: "labels",
+    name: "labels",
+    group: "base",
+    style: {
+      stroke: "#dcdcdc",
+      "stroke-width": 4,
+      "stroke-linejoin": "round",
+      "paint-order": "stroke",
+    },
+    parts: [],
+    symbol: letters("#000"),
+  },
+  {
+    id: "existing-entrances",
+    name: "Existing entrances",
+    group: "existing",
+    style: { fill: "#fff", stroke: SUBWAY, "stroke-width": 3 },
+    parts: [],
+    symbol: `<circle r="80" fill="#fff" stroke="${SUBWAY}" stroke-width="35"/>`,
+    legend: deis(1, 6, "Subway Entrance"),
+  },
+  {
+    id: "existing-elevators",
+    name: "Existing elevators",
+    group: "existing",
+    style: { fill: "#0aa5c9", stroke: SUBWAY, "stroke-width": 3 },
+    parts: [],
+    symbol: `<path d="M-80-80h160v160h-160z" fill="#0aa5c9" stroke="${SUBWAY}" stroke-width="35"/>`,
+    legend: deis(1, 7, "Subway Elevator"),
+  },
+  {
+    id: "existing-subway-names",
+    name: "Existing subway-names",
+    group: "existing",
+    style: { fill: "#111", ...NAMES },
+    parts: [],
+    with: "existing-subway",
+  },
+  {
+    id: "existing-lirr-names",
+    name: "Existing lirr-names",
+    group: "existing",
+    style: { fill: LIRR, ...NAMES },
+    parts: [],
+    with: "existing-lirr",
+  },
+  {
+    id: "tunnel-works",
+    name: "Tunnel walls",
+    group: "tunnels",
+    style: line("#c000c0", 6),
+    hover: "Proposed tunnel wall",
+    symbol: swatch("#c000c0"),
+    legend: project(9, "Proposed tunnel wall (2023 drawing)"),
+  },
+  {
+    id: "tunnel-buildings",
+    name: "Buildings to be underpinned or relocated, and new abutments",
+    group: "tunnels",
+    style: line("#0096c7", 4),
+    hover: "Building to be underpinned or relocated, or new abutment",
+    symbol: swatch("#0096c7"),
+    legend: project(12, "Building or abutment work (2023 drawing)"),
+  },
+  {
+    id: "tunnel-tracks",
+    name: "IBX tracks from the tunnel drawing",
+    group: "tunnels",
+    style: line(IBX, 5),
+    hover: "IBX track, from the tunnel drawing",
+    symbol: swatch(IBX, "40 14"),
+    legend: project(10, "IBX track (2023 tunnel drawing)"),
+  },
+  {
+    id: "study-tracks",
+    name: "IBX tracks missing from the Draft EIS maps (2022 study)",
+    group: "line",
+    style: line(IBX, 5, "16 5"),
+    hover: STUDY_HOVER,
+    symbol: swatch(IBX, "40 14"),
+    legend: project(11, "IBX track (2022 study, approximate)"),
+  },
+  {
+    id: "eny-tracks",
+    name: "Tracks in the East New York Tunnel (approximate)",
+    group: "tunnels",
+    style: { fill: "none", "stroke-dasharray": "16 5" },
+    parts: [
+      {
+        from: "eny-tracks",
+        style: { stroke: IBX, "stroke-width": 4 },
+        hover: TUBE_HOVER("IBX"),
+      },
+      {
+        from: "eny-freight",
+        style: { stroke: "#000", "stroke-width": 3 },
+        hover: TUBE_HOVER("freight"),
+      },
+    ],
+    symbol: swatch(IBX, "40 14"),
+    legend: project(14, "Tracks in the East New York Tunnel (approximate)"),
+  },
+  {
+    id: "eny-platform",
+    name: "Atlantic Avenue platform (approximate)",
+    group: "tunnels",
+    style: { fill: "#fff", stroke: "#000", "stroke-width": 2.5, "stroke-dasharray": "7 3" },
+    hover: PLATFORM_HOVER,
+    symbol:
+      '<path d="M-95-24h190v48h-190z" fill="#fff" stroke="#000" stroke-width="8" stroke-dasharray="24 10"/>',
+    legend: project(15, "Atlantic Avenue platform (approximate)"),
+  },
+  {
+    id: "speed-limit",
+    name: "50 mph speed limit",
+    group: "line",
+    style: { ...LABEL, "font-size": 48, fill: "#6b6200" },
+    parts: [
+      {
+        from: "speed-limit",
+        style: {
+          ...line("#e6d800", 26),
+          "stroke-opacity": 0.75,
+          "stroke-linecap": "round",
+        },
+        hover: "50 mph speed limit",
+      },
+    ],
+    symbol: swatch("#e6d800", "", 40),
+    legend: project(6, "50 mph speed limit"),
+  },
+  {
+    id: "option-1",
+    name: "Noise abatement, Option 1",
+    group: "abatement",
+    style: { ...LABEL, "font-size": 26, fill: "#000" },
+    parts: [],
+    symbol: "",
+    legend: project(0, "Noise abatement, Option 1"),
+  },
+  {
+    id: "option-1-deck",
+    name: "Deck structure",
+    group: "abatement",
+    parent: "option-1",
+    style: DECK,
+    hover: "Deck structure",
+    symbol: '<path d="M-95-34h190v68h-190z" fill="url(#deck)" stroke="#ff8c00" stroke-width="8"/>',
+    legend: project(2, "Deck structure (Option 1)"),
+  },
+  {
+    id: "option-1-reflective",
+    name: "Standard reflective noise barrier",
+    group: "abatement",
+    parent: "option-1",
+    style: REFLECTIVE,
+    hover: "Standard reflective noise barrier",
+    symbol: swatch("#00c2a0"),
+    legend: project(3, "Standard reflective noise barrier"),
+  },
+  {
+    id: "option-1-absorptive",
+    name: "Standard absorptive noise barrier",
+    group: "abatement",
+    parent: "option-1",
+    style: ABSORPTIVE,
+    hover: "Standard absorptive noise barrier",
+    symbol: swatch("#00c2a0", "52 16 10 16"),
+    legend: project(4, "Standard absorptive noise barrier"),
+  },
+  {
+    id: "option-1-cantilever",
+    name: "Cantilever noise barrier",
+    group: "abatement",
+    parent: "option-1",
+    style: CANTILEVER,
+    hover: "Cantilever noise barrier",
+    symbol: swatch("#38b000"),
+    legend: project(5, "Cantilever noise barrier"),
+  },
+  {
+    id: "option-1-names",
+    name: "Wall and deck names",
+    group: "abatement",
+    parent: "option-1",
+    parts: [],
+    symbol: letters("#000"),
+  },
+  {
+    id: "option-2",
+    name: "Noise abatement, Option 2",
+    group: "abatement",
+    style: { ...LABEL, "font-size": 26, fill: "#000" },
+    parts: [],
+    off: true,
+    symbol: "",
+    legend: project(1, "Noise abatement, Option 2 (hidden at first)"),
+  },
+  {
+    id: "option-2-deck",
+    name: "Deck structure",
+    group: "abatement",
+    parent: "option-2",
+    style: DECK,
+    hover: "Deck structure",
+    with: "option-1-deck",
+  },
+  {
+    id: "option-2-reflective",
+    name: "Standard reflective noise barrier",
+    group: "abatement",
+    parent: "option-2",
+    style: REFLECTIVE,
+    hover: "Standard reflective noise barrier",
+    with: "option-1-reflective",
+  },
+  {
+    id: "option-2-absorptive",
+    name: "Standard absorptive noise barrier",
+    group: "abatement",
+    parent: "option-2",
+    style: ABSORPTIVE,
+    hover: "Standard absorptive noise barrier",
+    with: "option-1-absorptive",
+  },
+  {
+    id: "option-2-cantilever",
+    name: "Cantilever noise barrier",
+    group: "abatement",
+    parent: "option-2",
+    style: CANTILEVER,
+    hover: "Cantilever noise barrier",
+    with: "option-1-cantilever",
+  },
+  {
+    id: "option-2-names",
+    name: "Wall and deck names",
+    group: "abatement",
+    parent: "option-2",
+    parts: [],
+    with: "option-1-names",
+  },
+  {
+    id: "temporal-separation",
+    name: "Temporal Separation Alternative",
+    group: "line",
+    style: { ...LABEL, "font-size": 64, fill: "#c2185b", "stroke-linecap": "butt" },
+    parts: [],
+    symbol:
+      '<path d="M-92-34h184v68h-184z" fill="#ff4d9d" fill-opacity=".1" stroke="#e0007a" stroke-width="12" stroke-dasharray="36 14"/>',
+    legend: project(7, "Temporal Separation Alternative"),
+  },
+  {
+    id: "curve-radii",
+    name: "Estimated curve radii",
+    group: "line",
+    style: { ...LABEL, stroke: "#0046c8", "stroke-linejoin": "round" },
+    symbol: swatch("#0046c8", "", 24),
+    legend: project(8, "Curve with estimated radius"),
+  },
+  {
+    id: "staging",
+    name: "Potential construction staging areas",
+    group: "construction",
+    style: { fill: "#8d5524", "fill-opacity": 0.8, stroke: "#fff", "stroke-width": 4 },
+    hover: "Potential construction staging area (approximate spot)",
+    parts: [],
+    symbol: '<path d="M-36-36h72v72h-72z" fill="#8d5524"/>',
+    legend: project(24, "Potential staging area (approximate)"),
+  },
+  {
+    id: "bridges",
+    name: "Bridges in Table 17-3",
+    group: "construction",
+    style: { ...LABEL, "font-size": 24 },
+    parts: [],
+  },
+  {
+    id: "bridges-new",
+    name: "New bridge",
+    group: "construction",
+    parent: "bridges",
+    style: { fill: "#7b2cbf" },
+    parts: [],
+    symbol: diamond("#7b2cbf"),
+    legend: project(16, "New bridge (numbers: Table 17-3)"),
+  },
+  {
+    id: "bridges-replace",
+    name: "Bridge to be replaced",
+    group: "construction",
+    parent: "bridges",
+    style: { fill: "#d62828" },
+    parts: [],
+    symbol: diamond("#d62828"),
+    legend: project(17, "Bridge to be replaced"),
+  },
+  {
+    id: "bridges-parallel",
+    name: "Partial demolition or new parallel bridge",
+    group: "construction",
+    parent: "bridges",
+    style: { fill: "#f77f00" },
+    parts: [],
+    symbol: diamond("#f77f00"),
+    legend: project(18, "Partial demolition or new parallel bridge"),
+  },
+  {
+    id: "bridges-modify",
+    name: "Bridge to be modified",
+    group: "construction",
+    parent: "bridges",
+    style: { fill: "#577590" },
+    parts: [],
+    symbol: diamond("#577590"),
+    legend: project(19, "Bridge to be modified"),
+  },
+] as const satisfies readonly Layer[];
+
+export type LayerId = (typeof TABLE)[number]["id"];
+
+/** A row of the layer list: its own layer, and those that go with it. */
+export type SwitchId = Extract<(typeof TABLE)[number], { symbol: string }>["id"];
+
+export interface KnownLayer extends Layer {
+  id: LayerId;
+  parent?: LayerId;
+  with?: SwitchId;
+}
+
+export const LAYERS: readonly KnownLayer[] = TABLE;
+
+export interface Switch extends KnownLayer {
+  id: SwitchId;
+  symbol: string;
+}
+
+const isSwitch = (layer: KnownLayer): layer is Switch => layer.symbol !== undefined;
+
+export const SWITCHES: readonly Switch[] = LAYERS.filter(isSwitch);
+
+/** The layers that a switch works. */
+export const switched = (id: SwitchId): LayerId[] => [
+  id,
+  ...LAYERS.filter((layer) => layer.with === id).map((layer) => layer.id),
+];
+
+export const OFF_AT_FIRST: ReadonlySet<LayerId> = new Set(
+  LAYERS.filter((layer) => layer.off).map((layer) => layer.id),
+);
+
+/** The size of the box that a switch's symbol is drawn in, around 0,0. */
+export const symbolSize = (layer: Layer): readonly [number, number] =>
+  layer.legend?.box === "deis" ? [680, 340] : [220, 110];
+
+export const DECK_PATTERN =
+  '<pattern id="deck" width="26" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v26" stroke="#ff8c00" stroke-width="7"/></pattern>';
