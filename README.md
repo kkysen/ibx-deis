@@ -94,7 +94,12 @@ This is an unofficial map, and the MTA did not make or endorse it.
 Some things on it are estimates or approximations, and their hover text says so.
 The curve radii are measured from the drawings.
 The DEIS does not say which tubes of the East New York Tunnel the IBX uses.
-Three short stretches of track are missing from the DEIS maps, so they come from the older 2022 study.
+The DEIS maps leave out the tracks in a few places, so the map takes those from the older 2022 study.
+The longest is under the decking between 2nd Avenue and 4th Avenue in Brooklyn,
+where the DEIS draws one dotted line for all the tracks;
+there the map shows both IBX tracks and the freight track.
+We drew the curves that join them to the DEIS's own tracks at each end.
+All of these are marked as approximate in their hover text.
 For anything official, use the DEIS.
 
 ## Website
@@ -104,7 +109,8 @@ It is hosted on GitHub Pages, and GitHub Actions builds and publishes it on each
 
 On it, you can:
 
-- Zoom to a station, and hide everything but the area around it.
+- Zoom to a station, and show only the DEIS map sheet around it
+  (a rectangle covering the same area as the DEIS's own station sheet).
 - Turn layers on and off.
 - Tap or hover over something to see what it is.
 - Save the current view as an SVG or PNG.
