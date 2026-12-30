@@ -19,10 +19,10 @@ from ibx_deis.sources.osm import Way
 from ibx_deis.step import Inputs, Step
 
 FEET_PER_PIXEL = 1.566  # near enough to start from
-COARSE = 8  # map pixels to a pixel of the first match, which finds where the whole map is
+COARSE = 16  # map pixels to a pixel of the first match, which finds where the whole map is
 FINE = 2  # and of the second, which places each tile
 TILE = 1600
-STRIDE = 800
+STRIDE = 1600
 REACH = 60  # how far a tile may be from where the first match puts it, in fine pixels
 LEAST_STREET = 15  # mean brightness of a tile with enough streets to match
 LEAST_SCORE = 0.55
@@ -64,12 +64,16 @@ def shrink(mask: Bytes, width: int, height: int) -> Bytes:
 
 def all_streets(raster: Raster) -> Bytes:
     """The whole map's streets, at the coarse scale."""
-    band = 1000
+    side = 64  # coarse pixels, of a square to read at once
+    far = side * COARSE
     out = np.zeros((raster.height // COARSE, raster.width // COARSE), np.uint8)
-    for top in range(0, raster.height - COARSE, band):
-        rows = band // COARSE
-        mask = streets(raster.window(0, top, raster.width, band))
-        out[top // COARSE : top // COARSE + rows] = shrink(mask, out.shape[1], rows)
+    for y in range(0, out.shape[0], side):
+        for x in range(0, out.shape[1], side):
+            if not raster.blank(x * COARSE, y * COARSE, far, far):
+                part = out[y : y + side, x : x + side]
+                rows, columns = part.shape
+                here = raster.window(x * COARSE, y * COARSE, columns * COARSE, rows * COARSE)
+                part[:] = shrink(streets(here), columns, rows)
     return out
 
 
@@ -126,6 +130,8 @@ def tile_matches(
     step = FEET_PER_PIXEL * FINE
     for top in range(0, raster.height - TILE, STRIDE):
         for left in range(0, raster.width - TILE, STRIDE):
+            if raster.blank(left, top, TILE, TILE):
+                continue
             tile = shrink(streets(raster.window(left, top, TILE, TILE)), side, side)
             if tile.mean() < LEAST_STREET:
                 continue
