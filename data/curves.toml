@@ -112,6 +112,41 @@ lines = [
     { track = "middle", from = [2083.6, 1566.4], to = [1953.3, 2000.2] },
 ]
 
+# East 56th St to Kings Highway, where the DEIS says 50 mph: gentler at the east end, then tighter.
+# One circle fits either track 2 to 3 times worse than these two do.
+# The radii of the two tracks differ by up to 200 ft here,
+# and the first arc is from the track that is less certain.
+[[curve]]
+appendix = "11E"
+page = 32
+text = "{}"
+size = 60
+offset = [330, 100]
+lines = [
+    { track = "track", from = [2662.1, 815.9], to = [2376.3, 1088.8] },
+]
+
+[[curve]]
+appendix = "11E"
+page = 32
+text = "{}"
+size = 60
+offset = [-110, -190]
+lines = [
+    { track = "middle", from = [2371.3, 1083.4], to = [2070.4, 1316.8] },
+]
+
+# Forest Ave to just past Cypress Ave, where the DEIS says 50 mph.
+[[curve]]
+appendix = "11E"
+page = 41
+text = "{}"
+size = 60
+offset = [330, 100]
+lines = [
+    { track = "middle", from = [2800.8, 481.9], to = [2159.4, 1558.9] },
+]
+
 # North end of Roosevelt Ave station, one track.
 [[curve]]
 appendix = "11C"

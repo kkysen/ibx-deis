@@ -166,7 +166,7 @@ def test_data_files() -> None:
     numbers = [*table["omitted"], *(bridge["number"] for bridge in table["bridge"])]
     assert sorted(numbers) == list(range(1, bridges.LAST + 1))
     assert all(("at" in bridge) != ("street" in bridge) for bridge in table["bridge"])
-    assert len(curves.load_catalog(DATA / "curves.toml")) == 10
+    assert len(curves.load_catalog(DATA / "curves.toml")) == 13
     facts = load_toml(DATA / "drawings.toml", Facts)
     assert all("lot" in sheet["lines"] for sheet in facts["sheet"])
 
