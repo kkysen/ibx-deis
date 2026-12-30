@@ -222,12 +222,7 @@ export class Panel {
       {},
       heading(words.ABOUT),
       make("p", {}, words.UNOFFICIAL),
-      make(
-        "ul",
-        { className: "links" },
-        make("li", {}, link(words.FINDINGS, `${REPO}/blob/main/FINDINGS.md`)),
-        make("li", {}, link(words.CODE, REPO)),
-      ),
+      make("ul", { className: "links" }, make("li", {}, link(words.CODE, REPO))),
       make("h3", {}, words.SOURCES),
       make(
         "ul",

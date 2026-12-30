@@ -130,7 +130,6 @@ export const SOURCE_MTA = {
 export const SOURCE_OSM = "© OpenStreetMap contributors";
 export const SOURCE_PLUTO = "New York City: MapPLUTO tax lot data";
 export const CODE = "Code on GitHub";
-export const FINDINGS = "What we found in the Draft EIS";
 
 export const EXPORT_CREDIT =
   "Unofficial. Data: MTA IBX DEIS and PEL study, © OpenStreetMap contributors, NYC MapPLUTO";
