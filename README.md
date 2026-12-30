@@ -14,9 +14,6 @@ The DEIS's maps are images spread across dozens of separate PDF pages, which mak
 This repo joins those pages into one map
 and turns it into a single SVG (a scalable vector image) with real text, separate layers, and text that appears when you hover.
 
-[`FINDINGS.md`](FINDINGS.md) sets out what we found in the DEIS, with quotes and page links,
-along with questions to ask the MTA.
-
 ## What the map shows
 
 - Streets and buildings.
@@ -29,6 +26,48 @@ along with questions to ask the MTA.
 - The Temporal Separation Alternative, a variation in which freight and IBX trains share part of the corridor by time of day.
 - Estimated curve radii.
 - The East New York and Metropolitan Avenue tunnels.
+
+## Findings
+
+[`FINDINGS.md`](FINDINGS.md) sets out what we found in the DEIS, with quotes and page links,
+along with questions to ask the MTA.
+It is written for the public
+and for members of the Effective Transit Alliance (ETA) who are preparing comments on the DEIS.
+These are some of the main findings:
+
+- [The Metropolitan Avenue tunnel](FINDINGS.md#1-the-metropolitan-avenue-tunnel):
+  ETA's 2024 report argued for a tunnel under All Faiths Cemetery instead of running trains on Metropolitan Avenue.
+  The MTA later chose the tunnel, which ETA counts as a major win.
+- [Service and headways](FINDINGS.md#2-service-and-headways):
+  The DEIS plans a train every 5 minutes at peak, every 10 minutes during the day off-peak, and every 15 minutes overnight.
+  That falls short of ETA's request for the ability to run trains every 90 seconds, and every 3 to 4 minutes off-peak.
+- [Platform height](FINDINGS.md#4-platform-height):
+  One chapter of the DEIS says the stations would have high-level platforms, and another says low-level ones.
+  This decides whether the high-floor trains that ETA has asked for could use the stations.
+- [Transfers](FINDINGS.md#8-transfers):
+  The DEIS does not describe how any transfer would work,
+  yet it forecasts that some stairs at transfer stations will be badly crowded or failing in 2035.
+- [Brooklyn Army Terminal, the yard, and the loop](FINDINGS.md#10-brooklyn-army-terminal-the-yard-and-the-loop):
+  The DEIS does not explain how trains would turn around at the Brooklyn Army Terminal station,
+  or say whether the loop of track north of it belongs to the train yard or the main line.
+- [Curves and speeds](FINDINGS.md#11-curves-and-speeds):
+  The DEIS gives no curve radius (how tight a curve is) for the main line or the yard.
+  We estimate from its noise maps that the curve at 2nd Avenue and 65th Street has a radius of 170 to 180 feet,
+  far tighter than the 465 feet in the MTA's 2022 planning study.
+  The real curve could be somewhat gentler than our estimate.
+- [Freight and CSX](FINDINGS.md#13-freight-csx-and-the-temporal-separation-alternative):
+  CSX, a freight railroad, owns the three miles of line in Queens, and we found no decision on an agreement with it.
+  Our reading is that this part of the IBX depends on CSX's consent.
+- [Noise](FINDINGS.md#16-noise):
+  As far as we could find, the noise model does not count switches, crossovers,
+  or the screech of wheels on tight curves as sources of noise.
+
+The document ends with [questions for ETA to ask the MTA](FINDINGS.md#what-eta-should-ask-the-mta), such as:
+
+- Are the platforms high-level or low-level?
+- Will the signaling, yard, terminals, and power be sized now for trains every 90 seconds?
+- At each station, how would riders transfer, and how long is the walk?
+- What is the status of an agreement between the MTA and CSX, and what happens to the schedule without a deal?
 
 ## How it works
 
