@@ -2,7 +2,9 @@
 #
 # `from` and `to` are the ends of each curve, in pixels of the sheet's image.
 # They were found by looking for stretches where a track's curvature stays high.
-# The radii in the labels are from circles fitted to the track between them.
+# In `text`, each {} becomes the radius of a circle fitted to the track between them, one per line,
+# with a ~ and rounded to what its uncertainty supports.
+# The DEIS states none of these radii. The 2022 study states radii, but for its own older design.
 # `track` says what is followed:
 #   "track": one track's line.
 #   "middle": halfway between the two tracks, which carries on over breaks in the lines at streets.
@@ -13,7 +15,7 @@
 [[curve]]
 appendix = "11C"
 page = 5
-text = "Loop: 125 ft"
+text = "Loop: {}"
 size = 40
 offset = [0, -150]
 lines = [
@@ -24,7 +26,7 @@ lines = [
 [[curve]]
 appendix = "11E"
 page = 5
-text = "600 ft"
+text = "{}"
 size = 40
 offset = [330, 60]
 lines = [
@@ -35,7 +37,7 @@ lines = [
 [[curve]]
 appendix = "11E"
 page = 5
-text = "270-300 ft"
+text = "{}"
 size = 40
 offset = [-420, -20]
 lines = [
@@ -46,7 +48,7 @@ lines = [
 [[curve]]
 appendix = "11E"
 page = 5
-text = "150-160 ft"
+text = "{}"
 size = 40
 offset = [-400, 90]
 lines = [
@@ -57,7 +59,7 @@ lines = [
 [[curve]]
 appendix = "11E"
 page = 5
-text = "170 ft inner, 180 ft outer"
+text = "{} inner, {} outer"
 size = 40
 offset = [480, 130]
 lines = [
@@ -69,7 +71,7 @@ lines = [
 [[curve]]
 appendix = "11C"
 page = 6
-text = "1,860 ft"
+text = "{}"
 size = 60
 offset = [220, -230]
 longest_break = 420  # feet: the station hides more of the line than a street does
@@ -81,7 +83,7 @@ lines = [
 [[curve]]
 appendix = "11C"
 page = 12
-text = "1,460 ft"
+text = "{}"
 size = 60
 offset = [330, 150]
 lines = [
@@ -92,7 +94,7 @@ lines = [
 [[curve]]
 appendix = "11C"
 page = 13
-text = "1,890 ft"
+text = "{}"
 size = 60
 offset = [330, -60]
 lines = [
@@ -103,7 +105,7 @@ lines = [
 [[curve]]
 appendix = "11E"
 page = 38
-text = "1,830 ft (weak fit)"
+text = "{} (weak fit)"
 size = 60
 offset = [480, 100]
 lines = [
@@ -114,7 +116,7 @@ lines = [
 [[curve]]
 appendix = "11C"
 page = 22
-text = "260 ft (probably a switch)"
+text = "{} (probably a switch)"
 size = 60
 offset = [-560, 60]
 lines = [

@@ -1,17 +1,17 @@
 """The curves whose radii are labeled, traced from the red tracks on the DEIS noise maps."""
 
 import json
-import re
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
 import cv2
 import numpy as np
-from scipy.ndimage import median_filter
+from scipy.ndimage import map_coordinates, median_filter, uniform_filter1d
 from skimage.morphology import skeletonize
 
 from ibx_deis.drawings import pictures
-from ibx_deis.drawings.circle import arc, fit_circle
+from ibx_deis.drawings.circle import arc, fit_circle, rounded, uncertainty
 from ibx_deis.files import load_json, load_toml
 from ibx_deis.geometry import Bools, Floats, from_sheet, load_registration, path_data, spot
 from ibx_deis.mapdata import Curve, Point
@@ -22,7 +22,9 @@ type Pixel = tuple[int, int]  # row and column
 type Followed = Literal["track", "middle", "right"]
 
 STEP = 4.0  # feet between points of a curve
-ROUGH = 1.06  # how far off its label a radius can be, as a factor
+SCALE_ERROR = 0.005  # of the maps' scale: the city's tax lots agree with it within 0.2%
+SIDE = 4.5  # pixels to each side of a traced line to look for its ink
+INK = 60  # how much redder than gray counts as a track's ink
 BREAK = 160.0  # feet: the longest break in the tracks to carry on over
 # The two appendices' pictures are at different resolutions.
 # How far down each picture the map goes, the width of impact symbols, and pixels to App. 11C's one.
@@ -36,7 +38,7 @@ Line = TypedDict("Line", {"track": Followed, "from": Point, "to": Point})
 class Listed(TypedDict):
     appendix: str
     page: int
-    text: str
+    text: str  # with {} where each line's radius goes
     size: float
     offset: Point
     lines: list[Line]
@@ -45,7 +47,8 @@ class Listed(TypedDict):
 
 class Arc(TypedDict):
     points: list[Point]
-    radius: float  # feet
+    radius: float  # pixels of the sheet's picture
+    error: float  # its standard error, in pixels
 
 
 class Catalog(TypedDict):
@@ -239,11 +242,26 @@ def between(paths: list[Floats], a: Floats, b: Floats, scale: float) -> Floats:
     return line[min(ends) : max(ends) + 1] / scale
 
 
+def centered(line: Floats, image: Bytes) -> Floats:
+    """A traced line moved to the middle of its ink, to less than a pixel."""
+    blue, green, red = (image[:, :, i].astype(np.float64) for i in range(3))
+    # Which way the line goes, evened out over a few points.
+    way = uniform_filter1d(np.gradient(line, axis=0), 5, axis=0, mode="nearest")
+    way /= np.linalg.norm(way, axis=1)[:, None]
+    side = np.column_stack((-way[:, 1], way[:, 0]))
+    at = np.arange(-SIDE, SIDE + 0.1, 0.25)
+    x, y = np.moveaxis(line[:, None] + at[None, :, None] * side[:, None], 2, 0)
+    ink = map_coordinates(red - (blue + green) / 2, [y, x], order=1)
+    ink = np.where(ink > INK, ink, 0)
+    return line + (ink @ at / np.maximum(ink.sum(axis=1), 1e-9))[:, None] * side
+
+
 def run_sheet(inputs: Inputs, out: Path) -> None:
     """The curves on one sheet, in pixels of its picture."""
     settings = load_json(inputs["settings"], Settings)
     appendix, scale = settings["appendix"], settings["feet_per_pixel"]
-    mask = red_mask(pictures.load(inputs["pictures"], settings["page"]), appendix)
+    image = pictures.load(inputs["pictures"], settings["page"])
+    mask = red_mask(image, appendix)
     wanted = {line["track"] for line in settings["lines"]}
     paths: dict[str, list[Floats]] = {}
     if "track" in wanted:
@@ -254,25 +272,28 @@ def run_sheet(inputs: Inputs, out: Path) -> None:
     for line in settings["lines"]:
         ends = np.array(line["from"]), np.array(line["to"])
         along = between(paths[line["track"]], *ends, scale)
+        if line["track"] == "track":
+            along = centered(along, image)
         circle = fit_circle(along)
         points = arc(circle, along).round(3).tolist()
-        found.append({"points": points, "radius": round(circle.radius * scale, 1)})
+        error = uncertainty(along, circle)
+        found.append(
+            {"points": points, "radius": round(circle.radius, 2), "error": round(error, 2)}
+        )
     (out / "arcs.json").write_text(json.dumps(found))
 
 
-def radii_in(text: str) -> list[tuple[int, int]]:
-    """The least and most feet of each radius that a label gives."""
-    numbers = re.findall(r"([\d,]+)(?:-([\d,]+))? ft", text)
-    return [
-        (int(least.replace(",", "")), int((most or least).replace(",", "")))
-        for least, most in numbers
-    ]
-
-
-def check(text: str, radius: float) -> None:
-    """Refuse a label that doesn't give a curve's measured radius."""
-    if not any(least / ROUGH < radius < most * ROUGH for least, most in radii_in(text)):
-        raise ValueError(f'the curve labeled "{text}" measures {radius:.0f} ft')
+def label(text: str, arcs: Sequence[Arc], feet_per_pixel: float) -> str:
+    """A curve's text with its measured radii filled in, as exact as each can be known."""
+    if text.count("{}") != len(arcs):
+        raise ValueError(f'"{text}" needs a {{}} for each of its {len(arcs)} lines')
+    radii: list[str] = []
+    for each in arcs:
+        radius = each["radius"] * feet_per_pixel
+        error = float(np.hypot(each["error"] * feet_per_pixel, radius * SCALE_ERROR))
+        radii.append(f"~{rounded(radius, error):,} ft")
+        print(f"  {radii[-1]}: {radius:.1f} ft, give or take {error:.1f}")
+    return text.format(*radii)
 
 
 def sheet_name(curve: Listed) -> str:
@@ -289,8 +310,13 @@ def run_layers(inputs: Inputs, out: Path) -> None:
     curves: list[Curve] = []
     for curve in listed:
         found = [next(arcs[sheet_name(curve)]) for _ in curve["lines"]]
-        for each in found:
-            check(curve["text"], each["radius"])
+        # The registration's scale is a little larger than `sheets.toml`'s scale bars give,
+        # since those lengths include the bar's end mark.
+        [feet_per_pixel] = (
+            sheet["ft_per_px"]
+            for sheet in registration["sheets"]
+            if (sheet["appendix"], sheet["page"]) == (curve["appendix"], curve["page"])
+        )
         lines = [
             from_sheet(registration, curve["appendix"], curve["page"], each["points"])
             for each in found
@@ -300,7 +326,7 @@ def run_layers(inputs: Inputs, out: Path) -> None:
             {
                 "lines": [path_data(line) for line in lines],
                 "middle": spot(middle),
-                "text": curve["text"],
+                "text": label(curve["text"], found, feet_per_pixel),
                 "offset": curve["offset"],
                 "size": curve["size"],
             }
