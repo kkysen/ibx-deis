@@ -14,14 +14,14 @@ import {
 
 const STATIONS: Station[] = [
   { name: "Middle", at: [100, 500], optional: false },
-  { name: "Queens Boulevard", at: [200, 100], optional: true },
-  { name: "8th Avenue", at: [0, 900], optional: false },
+  { name: "Queens Blvd", at: [200, 100], optional: true },
+  { name: "8 Av", at: [0, 900], optional: false },
 ];
 
 test("an address brings back the same view", () => {
   const state: State = {
     view: { at: [100, 200], span: 3000 },
-    station: "8th-avenue",
+    station: "8-av",
     sheet: true,
     hidden: new Set(["streets", "severe"] as const),
   };
@@ -37,7 +37,7 @@ test("an address with nonsense in it still opens", () => {
 
 test("stations go from south to north", () => {
   const names = alongLine(STATIONS).map((station) => station.name);
-  expect(names).toEqual(["8th Avenue", "Middle", "Queens Boulevard"]);
+  expect(names).toEqual(["8 Av", "Middle", "Queens Blvd"]);
 });
 
 test("a station's map is the one it's nearest to the middle of", () => {

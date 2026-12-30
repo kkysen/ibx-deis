@@ -27,7 +27,7 @@ from ibx_deis.trace.tracks import with_true_ends
 from ibx_deis.trace.windows import trace_window, without_lettering
 
 DATA = Path(__file__).parent.parent / "data"
-STATIONS: list[Proposed] = [{"name": "Queens Boulevard", "at": (5000, 0), "optional": True}]
+STATIONS: list[Proposed] = [{"name": "Queens Blvd", "at": (5000, 0), "optional": True}]
 CORRIDOR = np.array([[x, 0.0] for x in range(0, 6000, 10)])
 
 
@@ -127,7 +127,7 @@ def test_black_shapes() -> None:
     layers = ("freight-tracks", "study-area", "no-impact", "ibx-stations-edge")
     assert [out.paths(layer) for layer in layers] == [[data] for data in black["black"]]
     [marker] = out.shapes["ibx-stations-edge"]
-    assert marker.get("title") == "Queens Boulevard (optional station): IBX station"
+    assert marker.get("title") == "Queens Blvd (optional station): IBX station"
     dropped = sorted_from(black, [(1990, 2990, 2050, 3010)])
     assert dropped.paths("study-area") == []
 
@@ -135,7 +135,7 @@ def test_black_shapes() -> None:
 def test_stations() -> None:
     stations = load_stations(DATA / "stations.toml")
     assert len(stations) == 19
-    assert [each["name"] for each in stations if each.get("optional")] == ["Queens Boulevard"]
+    assert [each["name"] for each in stations if each.get("optional")] == ["Queens Blvd"]
 
 
 def test_a_bitten_platform_is_a_straight_strip() -> None:

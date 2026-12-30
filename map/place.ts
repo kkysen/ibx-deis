@@ -100,16 +100,19 @@ export interface PlacedStop {
 
 const OWN_NAME_REACH = 250;
 const SHORT: ReadonlyMap<string, string> = new Map([
-  ["ave", "avenue"],
-  ["blvd", "boulevard"],
-  ["st", "street"],
+  ["ave", "av"],
+  ["avenue", "av"],
+  ["avs", "av"],
+  ["boulevard", "blvd"],
+  ["east", "e"],
+  ["street", "st"],
 ]);
 
 const words = (text: string): string =>
   text
     .toLowerCase()
     .split(/[\s-]+/)
-    .map((word) => SHORT.get(word) ?? word)
+    .map((word) => SHORT.get(word) ?? word.replace(/^(\d+)(st|nd|rd|th)$/, "$1"))
     .join(" ");
 
 /**

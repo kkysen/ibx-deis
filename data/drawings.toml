@@ -184,8 +184,8 @@ platform_length = 313  # as long as the other platforms on the DEIS maps
 bus_lot = "3015750001"  # the platform goes under this tax lot, a bus parking lot
 
 [temporal_separation]
-starts = "New Utrecht Avenue"
-ends = "East 16th Street"
+starts = "New Utrecht Av"
+ends = "E 16 St"
 west = 985119
 east = 995014
 south_of = 170000  # leaves out the freight line's northern half

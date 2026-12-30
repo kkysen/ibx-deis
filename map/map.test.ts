@@ -198,7 +198,7 @@ describe("render()", () => {
 });
 
 describe("IBX station names", () => {
-  const station: Station = { name: "Wilson Avenue", at: [1000, 1000], optional: false };
+  const station: Station = { name: "Wilson Av", at: [1000, 1000], optional: false };
   const small = (words: string, bold: boolean, x = 950): Label => ({
     text: words,
     at: [x, 1000],
@@ -214,6 +214,17 @@ describe("IBX station names", () => {
     }
   });
 
+  test("finds them however either one is abbreviated", () => {
+    for (const [name, words] of [
+      ["4 Av", "4th Ave"],
+      ["E 16 St", "East 16th"],
+      ["Linden Blvd", "Linden Boulevard"],
+      ["Flatbush-Nostrand Avs", "Nostrand Ave"],
+    ] as const) {
+      expect(isStationName(small(words, true), [{ ...station, name }])).toBe(true);
+    }
+  });
+
   test("keeps street names, other words, and names far away", () => {
     expect(isStationName(small("Wilson Avenue", false), [station])).toBe(false);
     expect(isStationName(small("Moffat Street", true), [station])).toBe(false);
@@ -224,7 +235,8 @@ describe("IBX station names", () => {
     const labels = [small("Wilson Ave", true), small("Wilson Avenue", false, 3000)];
     const drawing = render({ ...MAP, stations: [station], labels }, { legends: false });
     expect(drawing).not.toContain(">Wilson Ave<");
-    expect(drawing.match(/>Wilson Avenue</g)?.length).toBe(2);
+    expect(drawing).toContain(">Wilson Avenue<");
+    expect(drawing).toContain(">Wilson Av<");
     expect(drawing).toMatch(/id="ibx-station-names"[\s\S]*fill="#f04e98"[\s\S]*>X</);
   });
 
