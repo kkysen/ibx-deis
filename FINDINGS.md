@@ -38,7 +38,8 @@ How to read it:
 15. [Property and overbuild](#15-property-and-overbuild)
 16. [Noise](#16-noise)
 17. [Construction](#17-construction)
-18. [What ETA should ask the MTA](#what-eta-should-ask-the-mta)
+18. [Alternatives](#18-alternatives)
+19. [What ETA should ask the MTA](#what-eta-should-ask-the-mta)
 
 ## 1. The Metropolitan Avenue tunnel
 
@@ -905,6 +906,42 @@ This inconsistency is worth raising.
 Construction at New Utrecht Avenue, McDonald Avenue, and Avenue H would be less disruptive with temporal separation
 ([Ch. 17, p. 22](https://www.mta.info/document/229816#page=22)).
 
+## 18. Alternatives
+
+**How the choice of light rail was narrowed.**
+A 2021 feasibility study started with 12 options and narrowed them,
+dropping heavy rail, diesel multiple units, and automated guideway transit
+([Ch. 2, pp. 6-7](https://www.mta.info/document/229706#page=6)).
+Heavy rail was dropped for "very high construction costs, complexity, and risk"
+and for not effectively using the right-of-way
+([Ch. 2, p. 7](https://www.mta.info/document/229706#page=7)).
+The 2022 PEL study then compared bus rapid transit, conventional rail, and light rail
+([Ch. 2, pp. 7-9](https://www.mta.info/document/229706#page=7)).
+
+**The cost comparison was made before light rail had a tunnel.**
+The DEIS gives this as one difference between the two:
+
+> However, CR is the only alternative that would require a new deep tunnel under All Faiths Cemetery.
+
+[Ch. 2, p. 8](https://www.mta.info/document/229706#page=8)
+
+("CR" is conventional rail.)
+The DEIS says four tracks would not fit in the existing tunnel there,
+so conventional rail's capital costs would be "significantly higher" than light rail's.
+It also says that conventional rail needs trains built to federal railroad (FRA) standards,
+which few manufacturers could supply.
+The light rail project in the DEIS now includes a tunnel there too,
+which is a win for ETA, since ETA argued for it in "515 Feet From Greatness" (section 1).
+But the comparison was made before light rail had the tunnel,
+so at least some of that cost difference may be gone.
+
+**When heavy rail was eliminated.**
+The DEIS may be inconsistent with the Final Scoping Document on this.
+Chapter 2 says heavy rail was eliminated in the feasibility study, before the PEL study.
+Response 3-17 of the Final Scoping Document says heavy rail
+"was then evaluated in the ... PEL phase"
+([Final Scoping Document, p. 72](https://www.mta.info/document/229686#page=72)).
+
 ## What ETA should ask the MTA
 
 The tunnel under All Faiths Cemetery is a win that ETA asked for,
@@ -1037,3 +1074,6 @@ so these questions are about delivering it well, not about reopening the case fo
     When we first tried to download the documents,
     30 of the 64 returned "not found" errors, including the transit chapter,
     so the time available for review was shorter than the full comment period.
+34. Does the comparison with conventional rail and heavy rail still hold
+    now that light rail includes the tunnel under All Faiths Cemetery,
+    and has the MTA updated it (section 18)?
