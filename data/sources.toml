@@ -1,0 +1,55 @@
+# Everything the build downloads, pinned by checksum, so every build starts from the same files.
+# Each `urls` list is tried in order.
+# Some of the MTA's DEIS links returned "not found" at first, so a document's second link is the Internet Archive's
+# newest copy (`id_` asks for the original bytes).
+
+[[document]]
+id = "114891"
+title = "IBX Planning and Environmental Linkages Study"
+sha256 = "6d0ae17e061fa15185d038c62aae99f8d71c315063ad200d8160c6bfc1cf3230"
+
+[[document]]
+id = "229756"
+title = "DEIS Chapter 6: Socioeconomics"
+sha256 = "88cad9e6a26473be4d7617de8e0cbfe1c002978d2b76b4ed34ed42aaf67a728f"
+
+[[document]]
+id = "229816"
+title = "DEIS Chapter 17: Construction Methods and Activities"
+sha256 = "ec0c3529ba6c07c1b236caed6f41cf138ace04154db0a58295a6432e066743e8"
+
+[[document]]
+id = "229841"
+title = "DEIS Appendix 2A: Metropolitan Avenue Alternatives Memorandum"
+sha256 = "1f26729f3df1e52bc51d8f53b15b7fee0aef5577f91da00f4cc30a9e3816f219"
+
+[[document]]
+id = "229991"
+title = "DEIS Appendix 11C: Operational Noise and Vibration Illustrative Impacts"
+sha256 = "5c4ddc7fe99beea21efcdb9b9f4f3e07ace8aaa4b88ab05e6d3b3006f6e94965"
+
+[[document]]
+id = "230061"
+title = "DEIS Appendix 11E: Noise Abatement Figures"
+sha256 = "da31aa0cf9ee4ac755e967c4004a6ee8d53cc9fdfdf84d8db69ae8483e9427ef"
+
+# Geofabrik's New York extract of November 1, 2026.
+# Geofabrik keeps each extract for only a few months, so the first link is a copy in a release.
+[osm]
+name = "new-york.osm.pbf"
+urls = [
+    "https://github.com/kkysen/mta-od-data/releases/download/osm-extract/new-york-261101.osm.pbf",
+    "https://download.geofabrik.de/north-america/us/new-york/new-york-261101.osm.pbf",
+]
+sha256 = "08e1f52bbb7c2c349bbfc8c5afad0e45092139be71ba6103473ce30d7127582c"
+
+# The MTA's station and entrance datasets, as checked into `mta-od-data`.
+[stations]
+name = "stations.csv"
+urls = ["https://raw.githubusercontent.com/kkysen/mta-od-data/fbc46fc980e095e7a33dea2b4b9dd06db35a73c5/data/stations.csv"]
+sha256 = "f450ace944fb383ead5f18f25a27eca001d1bd2a2434c07e081b8ea0642edfc6"
+
+[entrances]
+name = "entrances.csv"
+urls = ["https://raw.githubusercontent.com/kkysen/mta-od-data/fbc46fc980e095e7a33dea2b4b9dd06db35a73c5/data/entrances.csv"]
+sha256 = "298b606dcb1c10573519f918c086e785f7bd0a06eee81b750d8c35d41552da50"
