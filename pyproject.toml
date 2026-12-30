@@ -38,8 +38,6 @@ module-root = ""
 
 [tool.ruff]
 line-length = 100
-# The scripts being replaced, one stage at a time.
-extend-exclude = ["tools"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
