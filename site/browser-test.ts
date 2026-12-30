@@ -255,6 +255,23 @@ const checks: [string, () => Promise<void>][] = [
     },
   ],
   [
+    "hover outlines what it names",
+    async () => {
+      const [staging] = map.marks.staging ?? [];
+      assert.ok(staging);
+      const page = await open(1300, 850, `#view=${staging.at.map(Math.round).join(",")},600`);
+      await differs(page, true);
+      const { x, y } = await middle(page);
+      await page.mouse.move(x, y);
+      await page.waitForSelector("#tooltip:not([hidden])");
+      assert.ok(await differs(page), "there's no outline");
+      await page.mouse.move(5, 5);
+      await page.waitForSelector("#tooltip", { state: "hidden" });
+      assert.ok(!(await differs(page)), "the outline stays");
+      await page.close();
+    },
+  ],
+  [
     "saved files work on their own",
     async () => {
       const page = await open(1300, 850, `#station=${station("Wilson").id}&sheet=1&hide=buildings`);

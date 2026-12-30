@@ -6,6 +6,7 @@
 
 import type { Box } from "../map/boxes.ts";
 import type { Point } from "../map/mapdata.ts";
+import { type Outlined, outline } from "./painter.ts";
 import { type Tiles, WHOLE } from "./tiles.ts";
 import type { View } from "./view.ts";
 
@@ -39,6 +40,8 @@ export class Viewer {
   #animation = 0;
   #pointers = new Map<number, Point>();
   #pressed: { at: Point; moved: boolean } | undefined;
+
+  #outlined: readonly Outlined[] = [];
 
   readonly #canvas: CanvasRenderingContext2D;
 
@@ -198,6 +201,7 @@ export class Viewer {
     const { left, top, scale } = this.#camera;
     const device = scale * devicePixelRatio;
     const sharp = this.tiles.draw(this.#canvas, { left, top, scale: device });
+    outline(this.#canvas, this.#outlined, { left, top, scale: device }, devicePixelRatio);
     const busy = String(!sharp);
     if (this.box.ariaBusy !== busy) this.box.ariaBusy = busy;
     if (device === this.#sharp) return;
@@ -224,6 +228,13 @@ export class Viewer {
       { area: this.#around(), scale: 2 ** Math.round(Math.log2(scale) - 1) },
       { area: this.#around(-0.25), scale: 2 ** Math.round(Math.log2(scale) + 1) },
     ]);
+  }
+
+  /** Outlines some shapes, in place of any others. */
+  outline(shapes: readonly Outlined[]): void {
+    if (!shapes.length && !this.#outlined.length) return;
+    this.#outlined = shapes;
+    this.redraw();
   }
 
   /** Shows the map again after its layers changed. */

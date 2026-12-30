@@ -8,7 +8,7 @@
 import { type Box, touches } from "../map/boxes.ts";
 import type { Header } from "../map/ink.ts";
 import type { Point } from "../map/mapdata.ts";
-import type { Shown } from "./painter.ts";
+import type { Found, Shown } from "./painter.ts";
 import type { HoverJob, Reply, Start, TileJob } from "./worker.ts";
 
 const TILE = 512; // screen pixels
@@ -92,7 +92,7 @@ export class Tiles {
   #version = 0;
   #queue: Wanted[] = [];
   readonly #painting = new Map<number, { wanted: Wanted; version: number }>();
-  readonly #asking = new Map<number, (found: string | undefined) => void>();
+  readonly #asking = new Map<number, (found: Found | undefined) => void>();
   readonly #failed = new Set<string>();
   #job = 0;
   #frame = 0;
@@ -238,7 +238,7 @@ export class Tiles {
   }
 
   /** What's at the first of some points on the map to have any hover text. */
-  hover(points: Point[]): Promise<string | undefined> {
+  hover(points: Point[]): Promise<Found | undefined> {
     const id = this.#job++;
     const { hidden, within } = this.#shown;
     const job: HoverJob = { kind: "hover", id, points, hidden: [...hidden], within };

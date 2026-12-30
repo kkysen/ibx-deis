@@ -75,16 +75,18 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
     const ask = ++asked;
     const found = await tiles.hover(near(at, reach).map((each) => viewer.toMap(each)));
     if (ask !== asked) return;
-    const title = found ?? otherwise;
+    const title = found?.title ?? otherwise;
     if (!title) {
       hideTooltip();
       return;
     }
+    viewer.outline(found?.shapes ?? []);
     tooltip.show(title, at);
   };
   const hideTooltip = () => {
     asked++;
     tooltip.hide();
+    viewer.outline([]);
   };
 
   const viewer = new Viewer(box, canvas, tiles, [map.width, map.height], {

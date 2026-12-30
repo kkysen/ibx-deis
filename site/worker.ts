@@ -4,7 +4,7 @@ import { type Box, touches } from "../map/boxes.ts";
 import type { Header, Ink } from "../map/ink.ts";
 import type { LayerId } from "../map/layers.ts";
 import type { Point } from "../map/mapdata.ts";
-import { Painter, type Shown } from "./painter.ts";
+import { type Found, Painter, type Shown } from "./painter.ts";
 
 export interface Start {
   kind: "start";
@@ -30,7 +30,7 @@ export interface HoverJob extends Job {
 export type Request = Start | TileJob | HoverJob;
 export type Reply =
   | { kind: "tile"; id: number; image: ImageBitmap }
-  | { kind: "hover"; id: number; found: string | undefined }
+  | { kind: "hover"; id: number; found: Found | undefined }
   | { kind: "failed"; id: number; error: string };
 
 /** What a worker's own scope has that the page's types leave out. */
@@ -87,7 +87,7 @@ class Map2D {
     return canvas.transferToImageBitmap();
   }
 
-  async hover({ points, hidden, within }: HoverJob): Promise<string | undefined> {
+  async hover({ points, hidden, within }: HoverJob): Promise<Found | undefined> {
     const context = new OffscreenCanvas(1, 1).getContext("2d");
     const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
     const area: Box = [
