@@ -19,6 +19,10 @@ export interface Actions {
 const GROUPS = Object.keys(words.GROUPS) as GroupId[];
 const LONG_SIDES = [2000, 4000, 8000];
 const REPO = "https://github.com/kkysen/ibx-deis";
+const DEIS = "https://ibx.mta.info/deis/";
+const PEL = "https://www.mta.info/document/114891";
+const MAPPLUTO =
+  "https://www.nyc.gov/content/planning/pages/resources/datasets/mappluto-pluto-change";
 
 const heading = (text: string) => make("h2", {}, text);
 const link = (text: string, href: string) => make("a", { href }, text);
@@ -228,9 +232,16 @@ export class Panel {
       make(
         "ul",
         { className: "links" },
-        make("li", {}, words.SOURCE_MTA),
+        make(
+          "li",
+          {},
+          words.SOURCE_MTA.before,
+          link(words.SOURCE_MTA.deis, DEIS),
+          words.SOURCE_MTA.between,
+          link(words.SOURCE_MTA.pel, PEL),
+        ),
         make("li", {}, link(words.SOURCE_OSM, "https://www.openstreetmap.org/copyright")),
-        make("li", {}, words.SOURCE_PLUTO),
+        make("li", {}, link(words.SOURCE_PLUTO, MAPPLUTO)),
       ),
     );
   }

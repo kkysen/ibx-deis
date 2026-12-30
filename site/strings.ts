@@ -120,8 +120,13 @@ export const FULL_PNG = "Full map (PNG)";
 export const ABOUT = "About";
 export const UNOFFICIAL = "This map is unofficial. The MTA did not make or endorse it.";
 export const SOURCES = "Sources";
-export const SOURCE_MTA =
-  "MTA: IBX Draft Environmental Impact Statement, and Planning and Environmental Linkages (PEL) study";
+/** One line, with a link to each of the two documents. */
+export const SOURCE_MTA = {
+  before: "MTA: ",
+  deis: "IBX Draft Environmental Impact Statement (DEIS)",
+  between: " and ",
+  pel: "Planning and Environmental Linkages (PEL) study",
+};
 export const SOURCE_OSM = "© OpenStreetMap contributors";
 export const SOURCE_PLUTO = "New York City: MapPLUTO tax lot data";
 export const CODE = "Code on GitHub";
