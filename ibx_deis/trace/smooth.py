@@ -38,6 +38,7 @@ from ibx_deis.trace.forms import Form, form
 from ibx_deis.trace.hatching import hatched
 from ibx_deis.trace.platforms import platforms_of
 from ibx_deis.trace.signs import diamonds, frames, rectangles, triangles, whole_dots
+from ibx_deis.trace.station_names import without_station_names
 from ibx_deis.trace.straighten import (
     completed,
     evened,
@@ -535,7 +536,11 @@ def run(inputs: Inputs, out: Path) -> None:
         "freight-tracks-under": [{"d": path_data(line)} for line in dark.under],
         "study-area": [{"d": dash_of(form(shape["d"]))} for shape in shapes["study-area"]],
         "no-impact": [{"d": boxed(corner, side)} for corner, side in boxes],
-        "other-lines": leftover([shape["d"] for shape in rest], freights, unread),
+        "other-lines": without_station_names(
+            leftover([shape["d"] for shape in rest], freights, unread),
+            sheet_map["stations"],
+            sheet_map["labels"],
+        ),
         "buildings": [
             shape
             for shape, block in zip(buildings, blocks, strict=True)
