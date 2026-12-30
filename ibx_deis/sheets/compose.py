@@ -4,9 +4,10 @@ The map is put together at 1.3 feet a pixel and shrunk as it goes,
 so neither the full-size map nor a second copy of the shrunk one is ever on disk.
 """
 
+import math
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 
@@ -30,18 +31,35 @@ from ibx_deis.sheets.registration import Placement, Registration
 from ibx_deis.step import Inputs
 
 type Flags = NDArray[np.bool_]
-type Picture = tuple[Bytes, Flags]  # pixels, and which of them to draw
 
 BAND = 500  # rows of the shrunk map made at a time
-WORKERS = 4  # each sheet needs about 200 MB while it is placed
+PARTS = 16  # of the map's width, at the most, to shrink one by one
+WORKERS = 2  # each sheet needs about 100 MB while it is placed
+
+
+@dataclass(frozen=True)
+class Picture:
+    pixels: Bytes
+    mask: Flags  # which of the pixels to draw
+    left: int
+    top: int
+    over: bool = False  # whether it goes over every picture that doesn't
+
+    def below(self, row: int) -> "Picture":
+        """The part from a row down, in memory of its own so that the rest can be let go."""
+        gone = row - self.top
+        if gone < len(self.mask) // 4:
+            return self  # not worth copying it for
+        pixels, mask = self.pixels[gone:].copy(), self.mask[gone:].copy()
+        return replace(self, pixels=pixels, mask=mask, top=row)
 
 
 @dataclass(frozen=True)
 class Patch:
-    """Something to draw on the map, made only once its rows are reached."""
+    """What to draw on the map in one place, made only once its rows are reached."""
 
     box: Box
-    make: Callable[[], Picture]
+    make: Callable[[], list[Picture]]
 
 
 @dataclass(frozen=True)
@@ -105,11 +123,10 @@ def ownership(sheet: Placed, layer: Sequence[Placed]) -> Flags:
     return own
 
 
-def scaled(folder: Path, sheet: Placed, feet_per_pixel: float) -> Bytes:
+def scaled(image: Bytes, sheet: Placed, feet_per_pixel: float) -> Bytes:
     """A sheet at the joined map's scale."""
     enlarge = sheet.record["ft_per_px"] > feet_per_pixel
     how = cv2.INTER_CUBIC if enlarge else cv2.INTER_AREA
-    image = read_color(folder, sheet.record["frame_px"])
     return cv2.resize(image, sheet.size, interpolation=how).astype(np.uint8, copy=False)
 
 
@@ -141,25 +158,41 @@ def hatched(sheet: Bytes) -> Flags:
     return cv2.dilate(out.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(np.bool_)
 
 
-def draw_sheet(folder: Path, sheet: Placed, layer: Sequence[Placed], feet: float) -> Picture:
-    return scaled(folder, sheet, feet), ownership(sheet, layer)
+def cropped(pixels: Bytes, mask: Flags, box: Box, *, over: bool = False) -> list[Picture]:
+    """A picture of only the part that's drawn, or nothing if none of it is."""
+    x, y, width, height = cv2.boundingRect(mask.view(np.uint8))
+    if not width:
+        return []
+    part = np.s_[y : y + height, x : x + width]
+    return [Picture(pixels[part].copy(), mask[part].copy(), box[0] + x, box[1] + y, over)]
 
 
-def draw_hatching(folder: Path, sheet: Placed, feet: float) -> Picture:
-    mask = hatched(read_color(folder, sheet.record["frame_px"])).astype(np.uint8)
-    if not mask.any():
-        return np.zeros((0, 0, 3), np.uint8), np.zeros((0, 0), np.bool_)
-    big = cv2.resize(mask, sheet.size, interpolation=cv2.INTER_NEAREST)
-    return scaled(folder, sheet, feet), big.astype(np.bool_)
+def draw_sheet(
+    folder: Path, sheet: Placed, layer: Sequence[Placed], above: Sequence[Placed], feet: float
+) -> list[Picture]:
+    image = read_color(folder, sheet.record["frame_px"])
+    pixels = scaled(image, sheet, feet)
+    own = ownership(sheet, layer)
+    left, top, _, _ = sheet.box
+    for other in above:  # which hides all that's under it
+        x0, y0, x1, y1 = other.box
+        own[max(0, y0 - top) : max(0, y1 - top), max(0, x0 - left) : max(0, x1 - left)] = False
+    out = cropped(pixels, own, sheet.box)
+    # 11E leaves out the hatching of ground-borne impacts: it goes back on top, from 11C.
+    if sheet.record["appendix"] == "11C" and (mask := hatched(image)).any():
+        big = cv2.resize(mask.astype(np.uint8), sheet.size, interpolation=cv2.INTER_NEAREST)
+        out += cropped(pixels, big > 0, sheet.box, over=True)
+    return out
 
 
-def draw_part(folder: Path, sheet: Placed, box: Box, feet: float) -> Picture:
+def draw_part(folder: Path, sheet: Placed, box: Box, feet: float) -> list[Picture]:
     left, top, _, _ = sheet.box
     x0, y0, x1, y1 = box
-    part = scaled(folder, sheet, feet)[y0 - top : y1 - top, x0 - left : x1 - left].copy()
+    whole = scaled(read_color(folder, sheet.record["frame_px"]), sheet, feet)
+    part = whole[y0 - top : y1 - top, x0 - left : x1 - left].copy()
     if part.shape[:2] != (y1 - y0, x1 - x0):
         raise ValueError(f"page {sheet.record['page']} doesn't cover {box}")
-    return part, np.ones(part.shape[:2], np.bool_)
+    return [Picture(part, np.ones(part.shape[:2], np.bool_), x0, y0, over=True)]
 
 
 def patches(inputs: Inputs, catalog: Catalog, record: Registration) -> list[Patch]:
@@ -181,29 +214,24 @@ def patches(inputs: Inputs, catalog: Catalog, record: Registration) -> list[Patc
 
     return [
         *(
-            Patch(sheet.box, partial(draw_sheet, folder(sheet), sheet, layer, feet))
-            for layer in layers.values()
+            Patch(sheet.box, partial(draw_sheet, folder(sheet), sheet, layer, above, feet))
+            for layer, above in ((layers["11C"], layers["11E"]), (layers["11E"], []))
             for sheet in layer
-        ),
-        # 11E leaves out the hatching of ground-borne impacts: put it back on top, from 11C.
-        *(
-            Patch(sheet.box, partial(draw_hatching, folder(sheet), sheet, feet))
-            for sheet in layers["11C"]
         ),
         *(label(each) for each in catalog["label_box"]),
     ]
 
 
-def paint(rows: Bytes, top: int, box: Box, picture: Picture) -> None:
-    """Draw the part of a picture that falls in these rows, which start at `top`."""
-    pixels, mask = picture
-    if not mask.size:
+def paint(rows: Bytes, start: int, picture: Picture) -> None:
+    """Draw the part of a picture that falls in these rows, the first of which is `start`."""
+    height, width = picture.mask.shape
+    left, top = picture.left, picture.top
+    y0, y1 = max(top, start), min(top + height, start + len(rows))
+    if y0 >= y1:
         return
-    left, first, right, last = box
-    y0, y1 = max(first, top), min(last, top + len(rows))
-    part = np.s_[y0 - first : y1 - first]
-    target = rows[y0 - top : y1 - top, left:right]
-    np.copyto(target, pixels[part], where=mask[part][..., None])
+    part = np.s_[y0 - top : y1 - top]
+    target = rows[y0 - start : y1 - start, left : left + width]
+    np.copyto(target, picture.pixels[part], where=picture.mask[part][..., None])
 
 
 def bands(
@@ -211,22 +239,43 @@ def bands(
 ) -> Iterator[Bytes]:
     """The shrunk map from top to bottom, keeping only the pictures that a band still needs."""
     (width, height), (out_width, out_height) = size, out_size
-    made: dict[int, Picture] = {}
+    # Columns that line up exactly at both scales, so that parts of a band can be shrunk alone.
+    parts = math.gcd(width, out_width)
+    parts = max(1, math.gcd(parts, PARTS))
+    wide, out_wide = width // parts, out_width // parts
+    made: dict[int, list[Picture]] = {}
     with ThreadPoolExecutor(WORKERS) as pool:
         for start in range(0, out_height, BAND):
             count = min(BAND, out_height - start)
             top = round(start * height / out_height)
             bottom = round((start + count) * height / out_height)
             here = [k for k, p in enumerate(todo) if p.box[1] < bottom and p.box[3] > top]
-            made = {k: picture for k, picture in made.items() if k in here}
+            made = {k: [each.below(top) for each in made[k]] for k in made if k in here}
             new = [k for k in here if k not in made]
             working = [pool.submit(todo[k].make) for k in new]
             made |= {k: work.result() for k, work in zip(new, working, strict=True)}
             rows = np.full((bottom - top, width, 3), 255, np.uint8)
-            for k in here:
-                paint(rows, top, todo[k].box, made[k])
-            shrunk = cv2.resize(rows, (out_width, count), interpolation=cv2.INTER_AREA)
-            yield shrunk.astype(np.uint8, copy=False)
+            pictures = [picture for k in here for picture in made[k]]
+            for picture in sorted(pictures, key=lambda picture: picture.over):
+                paint(rows, top, picture)
+            shrunk = np.full((count, out_width, 3), 255, np.uint8)
+
+            def shrink(part: int, rows: Bytes = rows, shrunk: Bytes = shrunk) -> None:
+                there = shrunk[:, part * out_wide : (part + 1) * out_wide]
+                size = there.shape[1], there.shape[0]
+                from_ = rows[:, part * wide : (part + 1) * wide]
+                cv2.resize(from_, size, dst=there, interpolation=cv2.INTER_AREA)
+
+            # Most of the map is blank, as the line crosses it at a slant.
+            drawn = {
+                part
+                for picture in pictures
+                for part in range(
+                    picture.left // wide, (picture.left + picture.mask.shape[1] - 1) // wide + 1
+                )
+            }
+            list(pool.map(shrink, sorted(drawn)))
+            yield shrunk
 
 
 def run(inputs: Inputs, out: Path) -> None:

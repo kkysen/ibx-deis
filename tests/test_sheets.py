@@ -81,15 +81,19 @@ def test_every_pixel_is_drawn_once() -> None:
 def test_bands_draw_in_order_and_let_go() -> None:
     made: list[str] = []
 
-    def patch(name: str, box: Box, color: int) -> Patch:
-        def make() -> Picture:
+    def patch(name: str, box: Box, color: int, *, over: bool = False) -> Patch:
+        def make() -> list[Picture]:
             made.append(name)
             size = (box[3] - box[1], box[2] - box[0])
-            return np.full((*size, 3), color, np.uint8), np.ones(size, np.bool_)
+            pixels = np.full((*size, 3), color, np.uint8)
+            return [Picture(pixels, np.ones(size, np.bool_), box[0], box[1], over)]
 
         return Patch(box, make)
 
-    todo = [patch("under", (0, 100, 30, 1100), 10), patch("over", (10, 900, 20, 1000), 20)]
+    todo = [
+        patch("over", (10, 900, 20, 1000), 20, over=True),
+        patch("under", (0, 100, 30, 1100), 10),
+    ]
     whole = np.concatenate(list(bands(todo, (40, 1200), (40, 1200))))
     expected = np.full((1200, 40, 3), 255, np.uint8)
     expected[100:1100, :30] = 10
