@@ -21,7 +21,7 @@ from ibx_deis.sources import zones
 from ibx_deis.step import Inputs
 
 NEAR = 5280  # feet from the freight line
-TITLE = "{name} Industrial Business Zone (IBZ), designated by New York City"
+TITLE = "{name} Industrial Business Zone (IBZ), designated by NYC"
 
 
 def near(

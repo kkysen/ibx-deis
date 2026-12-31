@@ -150,9 +150,8 @@ export const SOURCE_MTA = {
   pel: "Planning and Environmental Linkages (PEL) study",
 };
 export const SOURCE_OSM = "© OpenStreetMap contributors";
-export const SOURCE_PLUTO = "New York City: MapPLUTO tax lot data";
-export const SOURCE_EDC =
-  "New York City Economic Development Corporation: Industrial Business Zones";
+export const SOURCE_PLUTO = "NYC: MapPLUTO tax lot data";
+export const SOURCE_EDC = "NYC Economic Development Corporation: Industrial Business Zones";
 export const CODE = "Code on GitHub";
 
 export const EXPORT_CREDIT =

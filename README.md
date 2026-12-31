@@ -25,7 +25,7 @@ and turns it into a single SVG (a scalable vector image) with real text, separat
 - Possible construction staging areas.
 - Points of interest within a mile of the line, from OpenStreetMap.
 - Freight customers and sidings as of 2020, from the MTA's 2022 study, at approximate spots.
-- New York City's Industrial Business Zones.
+- NYC's Industrial Business Zones.
 - The Temporal Separation Alternative, a variation in which freight and IBX trains share part of the corridor by time of day.
 - Estimated curve radii.
 - The East New York and Metropolitan Avenue tunnels.
@@ -87,7 +87,7 @@ The build runs through these steps in order.
 
 - The MTA's IBX DEIS and its 2022 Planning and Environmental Linkages (PEL) study.
 - OpenStreetMap, © OpenStreetMap contributors, available under the Open Database License (ODbL) (https://www.openstreetmap.org/copyright).
-- New York City's MapPLUTO tax lot data.
+- NYC's MapPLUTO tax lot data.
 - Industrial Business Zone boundaries from NYCEDC, which says they are for reference only.
 - Station data from https://github.com/kkysen/mta-od-data.
 - Station outlines processed from the map in the MTA app.
