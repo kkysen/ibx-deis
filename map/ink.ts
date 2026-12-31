@@ -54,6 +54,7 @@ export interface Ink {
   title?: string;
   hover?: "none" | "stroke" | "words"; // what of it the pointer can hit, if not all that's painted
   kind?: Kind;
+  routes?: readonly string[]; // the subway lines that stop at it
   group?: number; // things with the same one are parts of one, such as a station and its name
 }
 
@@ -163,10 +164,11 @@ class Inks {
     const attributes = { ...inherited, ...layer.style };
     const ids = [...outer, layer.id];
     const layers = this.layers.push(ids) - 1;
-    for (const { element, box, of } of items) {
+    for (const { element, box, of, routes } of items) {
       const first = this.all.length;
       const named = of !== undefined && layer.id !== "curve-radii"; // whose labels have a frame
       this.#element(element, attributes, box(), layer, layers, layer.hover, [0, 0], named);
+      if (routes?.length) for (const each of this.all.slice(first)) each.routes = routes;
       if (element.tag !== "g" && of === undefined) continue;
       const group = (of !== undefined && this.#tied.get(of)) || ++this.#groups;
       if (of !== undefined) this.#tied.set(of, group);

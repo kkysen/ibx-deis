@@ -3,7 +3,7 @@
 import { around, away, type Box, bounds, inside, overlap, touches } from "./boxes.ts";
 import { rings } from "./cut.ts";
 import { PLACE_NAME } from "./layers.ts";
-import type { Label, MapData, Mark, Point, ShapeLayer, Station } from "./mapdata.ts";
+import type { Label, MapData, Mark, Point, ShapeLayer, Station, Stop } from "./mapdata.ts";
 import type { Measure } from "./text.ts";
 
 export interface Placed {
@@ -170,6 +170,7 @@ export function edges(paths: readonly string[]): Point[][] {
 }
 
 /** How far from a station's place on the map its platforms can be. */
+const STATION_REACH = 1000; // since some stations far apart have the same name
 const PLATFORM_REACH = { ibx: 160, subway: 100, lirr: 100 };
 
 /** The station marker can be alongside the platform or near either end. */
@@ -181,6 +182,25 @@ export function platformStation(path: string, stations: readonly Station[]): Sta
   const outline = edges([path]).flat();
   const matches = stations.filter(({ at }) => serves(outline, at, "ibx"));
   return matches.length === 1 ? matches[0] : undefined;
+}
+
+/** Whether hover text is of something in a station with this name. */
+export const isIn = (title: string, name: string): boolean =>
+  title === name || [":", " -", "/"].some((next) => title.startsWith(name + next));
+
+/** The subway station that has an outline or a platform with some hover text. */
+export function stationOf(
+  title: string,
+  outline: readonly Point[],
+  stops: readonly Stop[],
+): Stop | undefined {
+  const far = ({ at: [x, y] }: Stop) =>
+    Math.min(...outline.map(([a, b]) => Math.hypot(x - a, y - b)));
+  return stops
+    .filter(({ system, name }) => system === "subway" && isIn(title, name))
+    .map((stop) => ({ stop, away: far(stop) }))
+    .filter(({ away }) => away < STATION_REACH)
+    .sort((a, b) => a.away - b.away)[0]?.stop;
 }
 
 /** About how long and wide a platform is, along its middle and across it, from its outline. */

@@ -119,6 +119,7 @@ export interface Mark {
   at: Point;
   title?: string;
   label?: string;
+  routes?: string[];
   radius?: number;
   approximate?: boolean;
 }

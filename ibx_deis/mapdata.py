@@ -62,6 +62,7 @@ class Mark(TypedDict):
     at: Point
     title: NotRequired[str]
     label: NotRequired[str]  # words or a number to draw
+    routes: NotRequired[list[str]]  # the subway lines that an entrance is for
     radius: NotRequired[float]
     approximate: NotRequired[bool]
 

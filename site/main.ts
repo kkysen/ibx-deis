@@ -1,6 +1,6 @@
 import { type Box, shared, touches } from "../map/boxes.ts";
 import type { Header } from "../map/ink.ts";
-import { BUS, type LayerId, type SwitchId } from "../map/layers.ts";
+import { BUS, type SwitchId } from "../map/layers.ts";
 import type { Forecasts, MapData, Point } from "../map/mapdata.ts";
 import { render } from "../map/render.ts";
 import { FONT } from "../map/text.ts";
@@ -18,7 +18,7 @@ import { button, iconButton, make } from "./dom.ts";
 import { file, newerFiles, switchTo } from "./files.ts";
 import { busesOf, type Street, type Subject, subjectOf } from "./forecasts.ts";
 import { Overview } from "./overview.ts";
-import type { Outlined } from "./painter.ts";
+import type { Found, Outlined } from "./painter.ts";
 import { type Format, Panel } from "./panel.ts";
 import { download, FONTS, fontCss, svgBlob, toPng } from "./save.ts";
 import * as words from "./strings.ts";
@@ -187,7 +187,7 @@ function start(
 
   let asked = 0;
   /** What was clicked, and where on the map. It stays until something else is, or it's dismissed. */
-  let selected: { title: string; layers: readonly LayerId[]; spot: Point } | undefined;
+  let selected: (Pick<Found, "title" | "layers" | "routes"> & { spot: Point }) | undefined;
   let selecting = false; // while what was clicked isn't known yet
   /** Shows what's at a point of the window, unless the pointer has moved on by the time that's known. */
   const point = async (at: Point) => {
@@ -199,7 +199,7 @@ function start(
       return;
     }
     outline(found.shapes);
-    tooltip.show(found.title, at);
+    tooltip.show(found.title, at, found.routes);
   };
   /** Selects what's at a spot of the map, and gives its title. */
   const select = async (spot: Selected, otherwise?: string) => {
@@ -212,8 +212,8 @@ function start(
       if (otherwise) tooltip.show(otherwise, viewer.toScreen(spot.at));
       return undefined;
     }
-    const { title, layers } = found;
-    selected = { title, layers, spot: spot.at };
+    const { title, layers, routes } = found;
+    selected = { title, layers, routes, spot: spot.at };
     state = { ...state, selected: spot };
     write();
     outline(found.shapes);
@@ -239,7 +239,7 @@ function start(
     if (!selected) return;
     const [x, y] = viewer.toScreen(selected.spot);
     if (x < 0 || y < 0 || x > box.clientWidth || y > box.clientHeight) tooltip.hide();
-    else tooltip.show(selected.title, [x, y]);
+    else tooltip.show(selected.title, [x, y], selected.routes);
   };
   const hideTooltip = () => {
     asked++;

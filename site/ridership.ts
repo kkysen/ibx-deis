@@ -2,7 +2,7 @@
 
 import type { Forecasts, Load, Peak, Studied, Way, Year } from "../map/mapdata.ts";
 import { PEAKS, YEARS } from "../map/mapdata.ts";
-import { letterColor, routeColor } from "../map/render.ts";
+import { bullets } from "./bullets.ts";
 import { button, make } from "./dom.ts";
 import {
   beside,
@@ -61,17 +61,6 @@ function sources(pages: readonly number[]): HTMLElement {
 /** A name, with something smaller under it. */
 const named = (name: Cell, more = "") =>
   make("span", {}, name, ...(more ? [make("small", {}, more)] : []));
-
-/** The subway's own symbols for some routes. */
-function bullets(routes: readonly string[]): HTMLElement {
-  const each = routes.map((route) => {
-    const bullet = make("span", {}, route);
-    bullet.style.background = routeColor(route);
-    bullet.style.color = letterColor(route);
-    return bullet;
-  });
-  return make("span", { className: "routes" }, ...each);
-}
 
 function transfers(changes: readonly Change[], { year, peak }: When, names: boolean) {
   const rows = changes.map(

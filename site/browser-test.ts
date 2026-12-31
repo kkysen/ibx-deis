@@ -632,6 +632,7 @@ const checks: [string, () => Promise<void>][] = [
         await own(again).waitFor();
         assert.match((await again.locator("#tooltip").textContent()) ?? "", /^Wilson Av: /);
         assert.ok(await again.locator("#tooltip").isVisible());
+        assert.equal(await again.locator("#tooltip .routes").textContent(), "L");
         assert.match(hash(again), /selected=/);
         await shot(again, `entrance-${wide}`);
         await again.close();

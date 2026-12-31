@@ -77,7 +77,7 @@ def run_entrances(inputs: Inputs, out: Path) -> None:
             title = f"{door['stop_name']}: {door['entrance_type']}{corner}"
             lift = door["entrance_type"] == "Elevator"
             marks["existing-elevators" if lift else "existing-entrances"].append(
-                {"at": at, "title": title}
+                {"at": at, "title": title, "routes": door["daytime_routes"].split()}
             )
     layers: Layers = {"shapes": {}, "marks": marks}
     (out / "layers.json").write_text(json.dumps(layers))

@@ -611,6 +611,10 @@ td .over {
   font-size: 0.875rem;
   pointer-events: none;
 }
+#tooltip .routes {
+  flex-wrap: wrap;
+  margin-left: 0.35rem;
+}
 .controls {
   position: absolute;
   right: max(0.5rem, env(safe-area-inset-right));

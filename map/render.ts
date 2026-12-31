@@ -25,11 +25,13 @@ import {
   type PlaceKind,
   type Point,
   SHAPE_LAYERS,
+  type ShapeLayer,
   type Stretch,
 } from "./mapdata.ts";
 import {
   BULLET,
   BULLET_STEP,
+  edges,
   isStationName,
   PLACE_REACH,
   type PlacedName,
@@ -41,6 +43,7 @@ import {
   STOP_LINE,
   STOP_SIZE,
   spread,
+  stationOf,
 } from "./place.ts";
 import { type Attributes, attributes, type Element, serialize } from "./svg.ts";
 import { ends, outline } from "./temporal.ts";
@@ -75,6 +78,7 @@ export interface Item {
   element: Element;
   box: () => Box;
   label?: true; // which is no use cut in half
+  routes?: readonly string[]; // the subway lines that stop at it
   of?: string; // the same for a label and what it names, to highlight them together
 }
 
@@ -158,7 +162,8 @@ function bridge({ at, label = "", title, approximate }: Mark): Item {
 }
 
 /** A way into a station: a square with a picture of it. */
-const door = ({ at, title }: Mark, picture: Attributes): Item => ({
+const door = ({ at, title, routes = [] }: Mark, picture: Attributes): Item => ({
+  routes,
   element: {
     tag: "g",
     attributes: { transform: `translate(${at.join(" ")})` },
@@ -175,7 +180,7 @@ const door = ({ at, title }: Mark, picture: Attributes): Item => ({
 const entrance = (mark: Mark): Item =>
   /: (Stair|Escalator)/.test(mark.title ?? "")
     ? door(mark, { d: STAIRS, fill: "none", "stroke-width": 2.6 })
-    : dot(mark);
+    : { ...dot(mark), routes: mark.routes ?? [] };
 
 /** About where a freight customer is, when its track isn't mapped. */
 const spotOf = ({ at: [cx, cy], title }: Mark): Item => ({
@@ -521,6 +526,11 @@ export function drawn(map: MapData, options: Options = {}): Drawn[] {
     return touches(grown, area) && touches(grown, reach);
   };
 
+  const linesAt = (from: ShapeLayer, d: string, title = ""): Pick<Item, "routes"> => {
+    if (from !== "existing-boxes" && from !== "existing-platforms") return {};
+    const stop = stationOf(title, edges([d]).flat(), map.stops);
+    return stop ? { routes: stop.routes } : {};
+  };
   const contents = ({ id, hover: layerHover, parts }: KnownLayer): Item[] => {
     const [first = [], ...rest] = (parts ?? shapesOf(id)).map(
       ({ from, style = {}, hover: partHover }) => {
@@ -541,7 +551,7 @@ export function drawn(map: MapData, options: Options = {}): Drawn[] {
         }
         const shapes = options.joined ? tiled(all) : all;
         return shapes.map(({ d, title = partHover, of }) =>
-          tied(shape(d, style, title, layerHover), of),
+          tied({ ...shape(d, style, title, layerHover), ...linesAt(from, d, title) }, of),
         );
       },
     );

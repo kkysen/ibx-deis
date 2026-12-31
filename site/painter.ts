@@ -31,6 +31,7 @@ export interface Outlined {
 export interface Found {
   title: string;
   layers: LayerId[]; // that it's in, from the outermost
+  routes: readonly string[]; // the subway lines that stop at it
   shapes: Outlined[];
 }
 
@@ -269,7 +270,8 @@ export class Painter {
     );
     const labels = [...frames].map((path): Outlined => ({ path, at: [0, 0] }));
     const layers = this.header.layers[hit.layers] ?? [];
-    return { title: hit.title, layers, shapes: [...shapes, ...labels] };
+    const routes = parts.find((ink) => ink.routes)?.routes ?? [];
+    return { title: hit.title, layers, routes, shapes: [...shapes, ...labels] };
   }
 
   /** What to outline of a thing. Many that look the same can be in one path, so it's only a part. */

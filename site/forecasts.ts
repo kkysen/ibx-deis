@@ -14,6 +14,7 @@ import type {
   Way,
   Year,
 } from "../map/mapdata.ts";
+import { isIn } from "../map/place.ts";
 
 /** What the tables are about: an IBX station, a subway station, only one entrance of it, or the buses on a street. */
 export type Subject =
@@ -49,10 +50,6 @@ const nearest = <Thing>(things: readonly Thing[], distance: (thing: Thing) => nu
     (a, b) => (a !== undefined && distance(a) <= distance(b) ? a : b),
     undefined,
   );
-
-/** Whether hover text is of something in a station with this name. */
-const isIn = (title: string, name: string): boolean =>
-  title === name || [":", " -", "/"].some((next) => title.startsWith(name + next));
 
 /** A street that buses run on, or several with the same ones. */
 export interface Street {

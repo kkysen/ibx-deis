@@ -1,13 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { away, type Box, bounds, pathBox, touches } from "./boxes.ts";
 import { ink } from "./ink.ts";
-import { LAYERS, type Layer, LIFT, STAIRS, SWITCHES, switched } from "./layers.ts";
+import { LAYERS, type Layer, type LayerId, LIFT, STAIRS, SWITCHES, switched } from "./layers.ts";
 import { LEGEND_BOXES } from "./legends.ts";
 import {
   type Label,
   MARK_LAYERS,
   type MapData,
   type Mark,
+  type Point,
   SHAPE_LAYERS,
   type Station,
   type Stop,
@@ -498,4 +499,25 @@ test("tracks past the edge of the page are listed apart from the rest", () => {
   expect(found).toHaveLength(2);
   expect(found).toContainEqual(["existing-subway", crossing]);
   expect(found).toContainEqual(["existing-lirr", outside]);
+});
+
+test("entrances, platforms, and outlines have the lines that stop there", () => {
+  const stop = (at: Point, routes: string[]) =>
+    ({ name: "23 St", at, system: "subway", routes }) as const;
+  const { header, cells } = ink({
+    ...MAP,
+    stops: [stop([500, 500], ["F", "M"]), stop([1500, 500], ["6"])],
+    shapes: {
+      "existing-boxes": [{ d: "M1400 400L1600 400L1600 600L1400 600z", title: "23 St" }],
+      "existing-platforms": [{ d: "M480 400L520 400L520 600z", title: "23 St - Uptown Platform" }],
+      "existing-subway": [{ d: "M100 100L200 100", title: "Track BMT-A-3" }],
+    },
+    marks: { "existing-entrances": [{ at: [900, 500], title: "23 St: Stair", routes: ["F"] }] },
+  });
+  const routesOf = (id: LayerId) =>
+    cells.flat().find((each) => header.layers[each.layers]?.at(-1) === id)?.routes;
+  expect(routesOf("existing-boxes")).toEqual(["6"]);
+  expect(routesOf("existing-platforms")).toEqual(["F", "M"]);
+  expect(routesOf("existing-entrances")).toEqual(["F"]);
+  expect(routesOf("existing-subway")).toBeUndefined(); // which has the MTA's code for a line
 });
