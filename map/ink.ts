@@ -71,8 +71,11 @@ export interface Header {
 
 /** These have no hover text, and would hide that of what's under them. */
 const UNDER_THE_POINTER: ReadonlySet<LayerId> = new Set<LayerId>([
+  "land",
   "ground",
   "streets",
+  "water",
+  "other-streets",
   "buildings",
   "existing-subway-names",
   "existing-lirr-names",

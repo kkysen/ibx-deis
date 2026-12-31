@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
-from ibx_deis import assemble, context, preview, render, svg
+from ibx_deis import assemble, backdrop, preview, render, svg
 from ibx_deis.cache import Build, at_once
 from ibx_deis.drawings.steps import drawings
 from ibx_deis.existing.steps import corridor, existing, forecasts
@@ -52,27 +52,39 @@ def outputs(root: Path) -> Outputs:
         "corridor": freight_line,
         "forecasts": forecasts(data, fetched, today.stops, traced, affine),
     }
+    behind = Step(
+        "backdrop",
+        backdrop.run,
+        {
+            "osm": fetched.osm,
+            "shore": data / "shore.json",
+            "sheet_map": traced,
+            "registration": placed,
+            "affine": affine,
+        },
+    )
     whole = assemble.step(
-        data / "sheets.toml", traced, affine, parts, {**today.layers, **drawn.layers}
+        data / "sheets.toml",
+        traced,
+        affine,
+        parts,
+        {"backdrop": behind, **today.layers, **drawn.layers},
     )
     picture = Step("svg", svg.run, {"map": whole, "drawer": root / "map"})
     inputs = {"svg": picture, **fonts(data)}
     icon = root / "site" / "icon.svg"
-    backdrop = Step(
-        "context", context.run, {"osm": fetched.osm, "registration": placed, "affine": affine}
-    )
     return Outputs(
         map=whole,
         svg=picture,
         png=Step("png", render.run, inputs),
         small=Step("small-pictures", render.run_small, {**inputs, "icon": icon}),
-        context=backdrop,
+        context=behind,
         preview=Step(
             "preview",
             preview.run,
             {
                 "map": whole,
-                "context": backdrop,
+                "context": behind,
                 "land": data / "land.json",
                 "affine": affine,
                 "icon": icon,

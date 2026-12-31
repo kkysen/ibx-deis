@@ -11,6 +11,8 @@ type Point = tuple[float, float]
 
 # Layers drawn as shapes, in no particular order.
 type ShapeLayer = Literal[
+    # What's around the DEIS maps.
+    "land", "other-streets", "water",
     # The DEIS maps' own base map.
     "ground", "streets", "parks", "yard", "buildings", "platforms", "platforms-estimated",
     # The DEIS maps' own symbols. An `-under` layer is where something else covers the tracks.

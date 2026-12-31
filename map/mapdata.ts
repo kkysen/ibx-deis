@@ -10,6 +10,9 @@
 export type Point = [number, number];
 
 export const SHAPE_LAYERS = [
+  "land",
+  "other-streets",
+  "water",
   "ground",
   "streets",
   "parks",

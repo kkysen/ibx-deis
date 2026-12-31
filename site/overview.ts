@@ -16,10 +16,9 @@ import { alongLine } from "./view.ts";
 const FAR = 0.05;
 /** And below which its own station names are too small to read. */
 const NAMES_FAR = 0.08;
-/** Canvas pixels per map pixel between which the streets fade out, as they'd be a blur. */
-const FADE = [0.08, 0.2] as const;
-/** What `ibx_deis/context.py` draws. */
-const CONTEXT = { margin: 5000, paper: "#e9eef3" };
+/** Around the map's page, on every side of the picture that `ibx_deis/backdrop.py` draws. */
+const MARGIN = 5000;
+const LAND = "#e9eef3"; // as in `map/layers.ts`, for what's past the picture too
 const ROUTE = { width: 5, edge: 2 }; // page pixels
 const DOT = { radius: 5, edge: 2.5 };
 const NAME = { size: 12, gap: 5, edge: 3.5 };
@@ -55,28 +54,24 @@ export class Overview {
     return this.#simple && scale < NAMES_FAR && !within && !hidden.has("ibx-tracks");
   }
 
-  /** The streets, wherever what's drawn is lighter than they are. */
+  /** The streets past the edges of the page, which has its own. */
   streets(canvas: CanvasRenderingContext2D, { left, top, scale }: Camera): void {
     const image = this.#context;
-    const [full, gone] = FADE;
-    const opacity = Math.min(1, (gone - scale) / (gone - full));
-    if (!image || opacity <= 0 || this.#shown.within) return;
-    const { margin, paper } = CONTEXT;
-    const { width, height } = canvas.canvas;
-    const x = Math.round((-margin - left) * scale); // or its edge would show
-    const y = Math.round((-margin - top) * scale);
-    const wide = Math.round((this.#page[0] + 2 * margin) * scale);
-    const tall = Math.round((this.#page[1] + 2 * margin) * scale);
+    if (!image || this.#shown.within || this.#shown.hidden.has("other-streets")) return;
+    // As the tiles round them, so that there's no seam.
+    const x = Math.round(-left * scale);
+    const y = Math.round(-top * scale);
+    const [wide, tall] = [this.#page[0] * scale, this.#page[1] * scale];
+    const past = MARGIN * scale;
     canvas.save();
-    canvas.globalAlpha = opacity;
-    canvas.globalCompositeOperation = "darken";
-    canvas.imageSmoothingQuality = "high";
-    canvas.drawImage(image, x, y, wide, tall);
     canvas.beginPath();
-    canvas.rect(0, 0, width, height);
-    canvas.rect(x, y, wide, tall);
-    canvas.fillStyle = paper;
-    canvas.fill("evenodd");
+    canvas.rect(0, 0, canvas.canvas.width, canvas.canvas.height);
+    canvas.rect(x, y, Math.round(wide), Math.round(tall));
+    canvas.clip("evenodd");
+    canvas.fillStyle = LAND;
+    canvas.fillRect(0, 0, canvas.canvas.width, canvas.canvas.height);
+    canvas.imageSmoothingQuality = "high";
+    canvas.drawImage(image, x - past, y - past, wide + 2 * past, tall + 2 * past);
     canvas.restore();
   }
 

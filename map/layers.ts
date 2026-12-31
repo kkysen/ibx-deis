@@ -169,7 +169,19 @@ const MYRTLE_HOVER =
 const STUDY_HOVER =
   "The Draft EIS maps leave out IBX tracks here, so these come from the MTA's 2022 planning study. That study is older, so the Draft EIS design may differ. Position was lined up using property lines.";
 
+/** What's around the DEIS's maps. `ibx_deis/backdrop.py` has the colors and the width too. */
+const LAND = "#e9eef3";
+const WATER = "#c3d7e8";
+const OTHER_STREET = 25;
+
 const TABLE = [
+  {
+    id: "land",
+    name: "land",
+    group: "base",
+    style: solid(LAND),
+    with: "streets",
+  },
   {
     id: "ground",
     name: "ground",
@@ -183,6 +195,26 @@ const TABLE = [
     group: "base",
     style: solid("#e1e1e1"),
     symbol: `<path d="M-95-44h190v88h-190z" fill="#ccc"/>${swatch("#e1e1e1", "", 30)}`,
+  },
+  {
+    id: "water", // over the DEIS's maps too, as they don't show it
+    name: "water",
+    group: "base",
+    style: { fill: WATER, stroke: "#8fa9c2", "stroke-width": 5 },
+    with: "streets",
+  },
+  {
+    id: "other-streets",
+    name: "streets around the DEIS's maps",
+    group: "base",
+    style: {
+      fill: "none",
+      stroke: "#fff",
+      "stroke-width": OTHER_STREET,
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+    },
+    with: "streets",
   },
   {
     id: "parks",

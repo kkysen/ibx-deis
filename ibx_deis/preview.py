@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image, ImageFont
 from pyproj import Transformer
 
-from ibx_deis.context import MARGIN, PAPER
+from ibx_deis.backdrop import MARGIN, PAPER
 from ibx_deis.files import load_json
 from ibx_deis.geometry import Affine, Floats, dense, load_affine, rings
 from ibx_deis.mapdata import MapData, Point, ShapeLayer
@@ -102,11 +102,11 @@ def ground(land: Land, affine: Affine) -> str:
 
 
 def streets_only(backdrop: Image.Image) -> Image.Image:
-    """The white streets of `context.webp`, without the paper that they're drawn on."""
+    """The white streets of `context.webp`, without the land and water that they're drawn on."""
     red = np.asarray(backdrop.convert("RGB"), float)[..., 0]
     paper = int(PAPER[1:3], 16)
     out = np.full((*red.shape, 4), 255, dtype=np.uint8)
-    out[..., 3] = np.rint((red - paper) / (255 - paper) * 255)
+    out[..., 3] = np.rint(np.clip((red - paper) / (255 - paper), 0, 1) * 255)
     return Image.fromarray(out)
 
 
