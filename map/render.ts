@@ -11,7 +11,14 @@ import {
   type Part,
 } from "./layers.ts";
 import { LEGEND_BOXES, legends } from "./legends.ts";
-import { type MapData, type Mark, type MarkLayer, type Point, SHAPE_LAYERS } from "./mapdata.ts";
+import {
+  type MapData,
+  type Mark,
+  type MarkLayer,
+  type Point,
+  SHAPE_LAYERS,
+  type Stretch,
+} from "./mapdata.ts";
 import {
   BULLET,
   BULLET_STEP,
@@ -268,15 +275,17 @@ function temporal({ temporal_separation: stretch }: MapData, measure: Measure): 
       items.push(label(text(words, at, HALO), box));
     }
   }
-  const middle = stretch.line[Math.floor(stretch.line.length / 2)];
-  if (middle) {
-    const words = "Temporal Separation Alternative: two tracks";
-    const at: Point = [middle[0], middle[1] - 260];
-    const half = measure(words, 64) / 2;
-    const box: Box = [at[0] - half, at[1] - 64, at[0] + half, at[1] + 20];
-    items.push(label(text(words, at, HALO), box));
-  }
+  const { words, at, box } = stretchName(stretch, measure);
+  items.push(label(text(words, at, HALO), box));
   return items;
+}
+
+/** The name of the stretch, above its middle. */
+function stretchName({ line }: Stretch, measure: Measure): { words: string; at: Point; box: Box } {
+  const [x, y] = line[Math.floor(line.length / 2)] ?? [0, 0];
+  const words = "Temporal Separation Alternative: two tracks";
+  const half = measure(words, 64) / 2;
+  return { words, at: [x, y - 260], box: [x - half, y - 324, x + half, y - 240] };
 }
 
 /** What a layer has besides shapes. */
@@ -287,6 +296,7 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
     ...(withLegends ? LEGEND_BOXES : []),
     ...curved.map((curve) => curve.box),
     ...ends(map.temporal_separation, measure).flatMap((end) => end.taken),
+    stretchName(map.temporal_separation, measure).box,
   ];
   // The DEIS legend covers a few stations, whose names would point at nothing.
   const covered = (at: Point) =>

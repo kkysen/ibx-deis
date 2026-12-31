@@ -49,6 +49,7 @@ const FAR = 150; // the cost of a pixel away from the station, where covering a 
 export interface Surroundings {
   page: Box;
   taken: readonly Box[];
+  important?: readonly Box[]; // what a name has to stay off, if there is any other place for it
   dots: readonly Point[]; // small things a name shouldn't cover
   others: readonly Point[]; // the other stations
   platform?: readonly Point[]; // points along the edges of its platforms
@@ -58,14 +59,15 @@ export interface Surroundings {
 export function place(
   at: Point,
   [w, h]: Point,
-  { page, taken, dots, others, platform = [] }: Surroundings,
+  { page, taken, dots, others, important = [], platform = [] }: Surroundings,
 ): Box {
   const [x0, y0] = at;
   const reach = Math.max(...GAPS) + Math.max(w, h);
   const near = dots.filter(([x, y]) => Math.abs(x - x0) < reach && Math.abs(y - y0) < reach);
   const covers = taken.filter((other) => touches(other, around(at, reach)));
+  const keepOff = important.filter((other) => touches(other, around(at, reach)));
   if (platform.length > 0) {
-    return beside(at, [w, h], { page, taken, dots, others, platform });
+    return beside(at, [w, h], { page, taken, dots, others, important, platform });
   }
   // Farther away than this, a station can't be the nearest to any spot tried here.
   const rivals = others.filter((other) => Math.hypot(other[0] - x0, other[1] - y0) < 3 * reach);
@@ -82,12 +84,20 @@ export function place(
       for (const [x, y] of corners) {
         const box: Box = [x, y, x + w, y + h];
         const covered = covers.reduce((sum, other) => sum + overlap(box, other), 0);
+        const hides = keepOff.filter((other) => touches(box, other)).length;
         const offPage = w * h - overlap(box, page);
         const inside = near.filter(([a, b]) => a > x && a < x + w && b > y && b < y + h).length;
         const nearest = rivals.reduce((low, other) => Math.min(low, away(other, box)), Infinity);
         const rival = Math.max(0, away(at, box) + 25 - nearest);
         const leftOf = x < x0 - w * 0.9 ? 300 : 0;
-        const cost = covered * 3 + offPage * 5 + inside * 2500 + gap * FAR + rival * 250 + leftOf;
+        const cost =
+          covered * 3 +
+          hides * HIDES +
+          offPage * 5 +
+          inside * 2500 +
+          gap * FAR +
+          rival * 250 +
+          leftOf;
         if (cost < least) [least, best] = [cost, box];
       }
     }
@@ -95,6 +105,7 @@ export function place(
   return best;
 }
 
+const HIDES = 8000; // the cost of touching each important thing, or each bit of a long one
 const CLEAR = 16; // between a platform and its name
 const REACH = 160; // the farthest a name can be from its platform
 const STEP = 8;
@@ -104,11 +115,12 @@ const ALONG = 25; // the cost of a pixel away from the middle of the station
 function beside(
   at: Point,
   [w, h]: Point,
-  { page, taken, dots, others, platform = [] }: Surroundings,
+  { page, taken, dots, others, important = [], platform = [] }: Surroundings,
 ): Box {
   const [left, top, right, bottom] = bounds(platform);
   const area: Box = [left - w - REACH, top - h - REACH, right + w + REACH, bottom + h + REACH];
   const covers = taken.filter((other) => touches(other, area));
+  const keepOff = important.filter((other) => touches(other, area));
   const near = dots.filter(([x, y]) => inside([x, y, x, y], area));
   const rivals = others.filter((other) => away(other, area) < REACH);
   let best: Box = [right, top, right + w, top + h];
@@ -129,6 +141,8 @@ function beside(
     let cost = along + (gap - CLEAR) * FAR;
     if (cost >= least) continue;
     cost += (w * h - overlap(box, page)) * 5;
+    cost += keepOff.filter((other) => touches(box, other)).length * HIDES;
+    if (cost >= least) continue;
     cost += covers.reduce((sum, other) => sum + overlap(box, other), 0) * 3;
     cost += near.filter(([x, y]) => inside([x, y, x, y], box)).length * 2500;
     const nearest = rivals.reduce((low, other) => Math.min(low, away(other, box)), Infinity);
@@ -217,11 +231,13 @@ export function placeStops(map: MapData, reserved: readonly Box[], measure: Meas
   const proposed = outlines("platforms", "eny-platform", "platforms-estimated");
   const existing = outlines("existing-platforms");
   const platforms = [...proposed, ...existing];
-  const taken = [
-    ...reserved,
+  const important = [
     ...marked,
     ...platforms.flat().map((point) => around(point, PLATFORM_STEP / 2)),
+    ...outlines("substations", "ventilation").map(bounds),
   ];
+  const lots = outlines("property-full", "property-partial", "property-easement");
+  const taken = [...reserved, ...lots.flat().map((point) => around(point, PLATFORM_STEP / 2))];
   for (const {
     bold,
     length,
@@ -263,7 +279,7 @@ export function placeStops(map: MapData, reserved: readonly Box[], measure: Meas
         outline.some(([x, y]) => Math.hypot(x - at[0], y - at[1]) < PLATFORM_REACH[system]),
       )
       .flat();
-    const box = place(at, size, { page, taken, dots, others, platform });
+    const box = place(at, size, { page, taken, dots, others, important, platform });
     taken.push(box);
     return { lines, system, routes, box };
   });

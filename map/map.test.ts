@@ -289,6 +289,22 @@ describe("IBX station names", () => {
     expect(start.taken.some((box) => touches([990, 1060, 1010, 1140], box))).toBe(true);
   });
 
+  test("stay off platforms and substations", () => {
+    const platform = "M900 990L1100 990L1100 1010L900 1010z";
+    const other = "M900 1040L1100 1040L1100 1060L900 1060z";
+    const substation = "M960 900L1040 900L1040 970L960 970z";
+    const shapes = {
+      ...MAP.shapes,
+      platforms: [{ d: platform }, { d: other }],
+      substations: [{ d: substation }],
+    };
+    const [placed] = placeStops({ ...MAP, shapes, stations: [station], stops: [] }, [], boldWidth);
+    if (!placed) throw new Error("the station has no name");
+    for (const d of [platform, other, substation]) {
+      expect(touches(placed.box, pathBox(d))).toBe(false);
+    }
+  });
+
   test("are placed before the other names, without overlapping them", () => {
     const stops: Stop[] = [
       { name: "Wilson Av", at: [1000, 1000], system: "subway", routes: ["L"] },
