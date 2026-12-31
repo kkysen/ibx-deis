@@ -11,6 +11,7 @@ from ibx_deis.drawings import (
     curves,
     fit,
     lots,
+    pel,
     pictures,
     property,
     staging,
@@ -19,6 +20,7 @@ from ibx_deis.drawings import (
     tunnels,
 )
 from ibx_deis.files import load_toml
+from ibx_deis.mapdata import Point
 from ibx_deis.sheets.catalog import dotted_boxes, load_catalog, sheet_name
 from ibx_deis.step import Setting, Step
 
@@ -55,6 +57,24 @@ class Abatement(TypedDict):
     names: Mapping[str, Setting]
 
 
+PlanSheet = TypedDict(
+    "PlanSheet",
+    {"page": int, "from": Point, "to": Point, "platforms": NotRequired[bool]},
+)
+
+
+class Plans(TypedDict):
+    """The 2022 study's track plans."""
+
+    document: str
+    feet_per_point: float
+    plan_rows: list[float]
+    sheets: list[PlanSheet]
+    yards_west_of: float
+    streets_between: Point
+    stations: Mapping[str, Setting]
+
+
 class Facts(TypedDict):
     """`data/drawings.toml`. What only one step uses is checked by that step."""
 
@@ -64,6 +84,7 @@ class Facts(TypedDict):
     temporal_separation: Mapping[str, Setting]
     staging: Staging
     abatement: Abatement
+    pel: Plans
 
 
 @dataclass(frozen=True)
@@ -88,6 +109,40 @@ def fitted(sheet: Sheet, documents: dict[str, Step]) -> Step:
         settings["line_rows"] = sheet["line_rows"]
     inputs = {"document": documents[sheet["document"]], "lots": around}
     return Step(f"fitted-{name}", fit.run, inputs, settings)
+
+
+PLAN_ENDS = (200, 440), (2200, 440)  # the points on each page that `from` and `to` are
+PLAN_LAYERS: Mapping[str, Mapping[str, Setting]] = {
+    "lot": {"layer": "Pluto_Property"},
+    "north": {"layer": "P-TRACK-CL-NB", "least_width": 2},
+    "south": {"layer": "P-TRACK-CL-SB", "least_width": 2},
+}
+
+
+def plan(plans: Plans, sheet: PlanSheet) -> Sheet:
+    """One of the 2022 study's track plans, with the area that it could cover."""
+    (x0, y0), (x1, y1) = start, end = sheet["from"], sheet["to"]
+    reach = 700  # feet from the line between the two points to the plan's corners, and some more
+    lines = dict(PLAN_LAYERS)
+    if sheet.get("platforms"):
+        lines["platform"] = {"layer": "P-PLATFORM", "quads": True}
+    return {
+        "name": f"pel-{sheet['page']}",
+        "document": plans["document"],
+        "page": sheet["page"],
+        "feet_per_point": plans["feet_per_point"],
+        "starts": [
+            {"page": page, "feet": feet} for page, feet in zip(PLAN_ENDS, (start, end), strict=True)
+        ],
+        "plan_rows": plans["plan_rows"],
+        "lots": [
+            min(x0, x1) - reach,
+            min(y0, y1) - reach,
+            max(x0, x1) + reach,
+            max(y0, y1) + reach,
+        ],
+        "lines": lines,
+    }
 
 
 def pictures_of(documents: dict[str, Step], document: str, pages: list[int]) -> Step:
@@ -174,6 +229,11 @@ def drawings(
     pages = [page for figure in figures["figure"] if isinstance(page := figure["page"], int)]
     staged = {"pictures": pictures_of(documents, figures["document"], pages)}
     study_sheets = {name: sheet for name, sheet in sheets.items() if name.startswith("study-")}
+    plans = facts["pel"]
+    plan_sheets = {
+        each["name"]: fitted(each, documents)
+        for each in (plan(plans, sheet) for sheet in plans["sheets"])
+    }
     metropolitan = {"fitted": sheets["metropolitan-avenue"], **on_map}
     return Drawings(
         curves=curve_steps(data, documents, registration),
@@ -196,6 +256,21 @@ def drawings(
                 study.run,
                 {"redrawn": redrawn, **study_sheets, **on_map},
                 {"dotted": dotted_boxes(data)},
+            ),
+            "pel": Step(
+                "pel",
+                pel.run,
+                {
+                    "redrawn": redrawn,
+                    "stations": data / "stations.toml",
+                    **plan_sheets,
+                    **on_map,
+                },
+                {
+                    "stations": plans["stations"],
+                    "yards_west_of": plans["yards_west_of"],
+                    "streets_between": plans["streets_between"],
+                },
             ),
             "bridges": Step(
                 "bridges",

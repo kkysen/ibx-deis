@@ -102,6 +102,7 @@ export const SWITCHES: Record<SwitchId, string> = {
   "study-tracks": "IBX tracks from the 2022 study (approximate)",
   "eny-tracks": "Tracks in the East New York Tunnel (approximate)",
   "estimated-platforms": "Atlantic Av and Myrtle Av platforms (approximate)",
+  pel: "2022 study's tracks and platforms",
   "speed-limit": "50 mph speed limit",
   "option-1": "Option 1",
   "option-2": "Option 2",

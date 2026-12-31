@@ -9,6 +9,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { chromium, type Download, type Page } from "playwright-core";
+import { pathBox } from "../map/boxes.ts";
 import { rings } from "../map/cut.ts";
 import type { Ink } from "../map/ink.ts";
 import { BUS, LIRR, SWITCHES } from "../map/layers.ts";
@@ -398,6 +399,25 @@ const checks: [string, () => Promise<void>][] = [
       await page.getByRole("button", { name: "Stations" }).tap();
       await close.waitFor({ state: "hidden" });
       await page.close();
+    },
+  ],
+  [
+    "the 2022 study's platforms show only when asked for",
+    async () => {
+      const sutter = map.shapes["pel-platforms"]?.find(({ title }) => title?.includes("Sutter Av"));
+      assert.ok(sutter);
+      const [left, top, right, bottom] = pathBox(sutter.d);
+      const spot = [(left + right) / 2, (top + bottom) / 2].map(Math.round).join(",");
+      for (const show of ["", "&show=pel"]) {
+        const page = await open(1300, 850, `#view=${spot},500${show}`);
+        const { x, y } = await middle(page);
+        await page.mouse.move(x, y, { steps: 3 });
+        await settle(page);
+        const text = (await page.locator("#tooltip").textContent()) ?? "";
+        assert.equal(text.includes("had a station here at Sutter Av"), show !== "", text);
+        await shot(page, `pel${show ? "" : "-hidden"}`);
+        await page.close();
+      }
     },
   ],
   [

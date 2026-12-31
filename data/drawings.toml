@@ -234,3 +234,68 @@ partly_absorptive = { pages = [51, 52], south_of = 203368 }
 [abatement.names]
 "6MN" = "NW9"
 LNW70 = "NW70"
+
+# All of the 2022 study's track plans, to compare its tracks and platforms with the DEIS's.
+# `from` and `to` are about where the points [200, 440] and [2200, 440] of each page are.
+# Page 1015 is left out, as it has the same tracks as 1014, only with another profile.
+[pel]
+document = "114891"
+feet_per_point = 1.38875
+plan_rows = [145, 745]
+sheets = [
+    { page = 992, from = [975656, 174128], to = [977591, 172136] },
+    { page = 993, from = [977779, 174047], to = [976053, 171870] },
+    { page = 994, from = [977636, 171914], to = [980158, 170750], platforms = true },
+    { page = 995, from = [980493, 170966], to = [982874, 169536], platforms = true },
+    { page = 996, from = [982943, 169244], to = [985130, 167532], platforms = true },
+    { page = 997, from = [985252, 167198], to = [988027, 167070] },
+    { page = 998, from = [988240, 167306], to = [990966, 167838], platforms = true },
+    { page = 999, from = [991174, 167935], to = [993916, 168377] },
+    { page = 1000, from = [994140, 168385], to = [996893, 168751], platforms = true },
+    { page = 1001, from = [997114, 168774], to = [999864, 169168], platforms = true },
+    { page = 1002, from = [1000146, 169001], to = [1002688, 170120] },
+    { page = 1003, from = [1002778, 170416], to = [1005052, 172012], platforms = true },
+    { page = 1004, from = [1005221, 172153], to = [1007164, 174138] },
+    { page = 1005, from = [1007303, 174314], to = [1009399, 176136], platforms = true },
+    { page = 1006, from = [1009600, 176243], to = [1011674, 178091], platforms = true },
+    { page = 1007, from = [1012065, 178201], to = [1012103, 180978], platforms = true },
+    { page = 1008, from = [1011791, 181172], to = [1011236, 183893], platforms = true },
+    { page = 1009, from = [1011178, 184108], to = [1010639, 186832], platforms = true },
+    { page = 1010, from = [1010355, 187027], to = [1010320, 189805], platforms = true },
+    { page = 1011, from = [1010703, 189924], to = [1012121, 192312], platforms = true },
+    { page = 1012, from = [1012070, 192592], to = [1013644, 194880], platforms = true },
+    { page = 1013, from = [1013908, 194963], to = [1014809, 197591] },
+    { page = 1014, from = [1014952, 197757], to = [1015833, 200392], platforms = true },
+    { page = 1016, from = [1015898, 200621], to = [1016297, 203370], platforms = true },
+    { page = 1017, from = [1016186, 203610], to = [1015586, 206322], platforms = true },
+    { page = 1018, from = [1015484, 206527], to = [1014499, 209124] },
+    { page = 1019, from = [1014403, 209325], to = [1013231, 211843], platforms = true },
+]
+
+# Tracks with a story of their own.
+# West of 2nd Avenue, they lead to the two sites that a yard could have gone to.
+# Between the two ends of the detour along Metropolitan Avenue and 69th Street, they are on the street.
+yards_west_of = 976993
+streets_between = [198725, 200566]  # south, north
+
+# Where the middle of each station's platforms is, by the names on the sheets.
+# The study has no drawing of a platform at Brooklyn Army Terminal, only two places it could go.
+[pel.stations]
+"4 Av" = [978805, 171405]
+"8 Av" = [981338, 170496]
+"New Utrecht Av" = [984904, 167753]
+"McDonald Av" = [990710, 167828]
+"E 16 St" = [995093, 168517]
+"Flatbush-Nostrand Avs" = [998648, 169019]
+"Utica Av" = [1003943, 171281]
+"Remsen Av" = [1008118, 175057]
+"Linden Blvd" = [1011736, 178237]
+"Livonia Av" = [1011766, 181176]
+"Sutter Av" = [1011481, 182625]
+"Atlantic Av" = [1010969, 185139]
+"Wilson Av" = [1010647, 190067]
+"Myrtle Av" = [1013634, 194772]
+"Metropolitan Av" = [1014951, 198575]
+"Eliot Av" = [1016132, 202392]
+"Grand Av" = [1015719, 205548]
+"Roosevelt Av" = [1013551, 211083]

@@ -51,6 +51,8 @@ const IBX = "#e60000";
 /** The IBX's color on the route map at https://ibx.mta.info. */
 export const IBX_PINK = "#f04e98";
 const PURPLE = "#a03cc8";
+/** What the 2022 study planned. */
+const EARLIER = "#6a00d4";
 const AMBER = "#ffaa00";
 /** How the streets that buses run on are drawn, and highlighted. */
 export const BUS = { color: "#0092c8", width: 3 };
@@ -684,6 +686,18 @@ const TABLE = [
     symbol:
       '<path d="M-95-24h190v48h-190z" fill="#fff" stroke="#000" stroke-width="8" stroke-dasharray="24 10"/>',
     legend: project(15, "Atlantic Av and Myrtle Av platforms (approximate)"),
+  },
+  {
+    id: "pel",
+    name: "2022 study's tracks and platforms (hidden at first)",
+    group: "line",
+    style: { stroke: EARLIER },
+    parts: [
+      { from: "pel-tracks", style: { ...line(EARLIER, 4, "14 6") } },
+      { from: "pel-platforms", style: { fill: EARLIER, "fill-opacity": 0.45, "stroke-width": 2 } },
+    ],
+    off: true,
+    symbol: swatch(EARLIER, "40 14"),
   },
   {
     id: "speed-limit",

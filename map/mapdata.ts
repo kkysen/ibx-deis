@@ -44,6 +44,8 @@ export const SHAPE_LAYERS = [
   "tunnel-tracks",
   "study-tracks",
   "study-freight",
+  "pel-tracks",
+  "pel-platforms",
   "eny-tunnel",
   "eny-tunnel-walls",
   "eny-tracks",

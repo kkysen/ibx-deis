@@ -35,6 +35,7 @@ class Ink(TypedDict):
     least_width: NotRequired[float]
     color: NotRequired[tuple[float, float, float]]
     width: NotRequired[float]
+    quads: NotRequired[bool]  # whether to take the edges of whole quads too
 
 
 class Start(TypedDict):
@@ -89,6 +90,10 @@ def runs_of(page: pymupdf.Page, inks: dict[str, Ink]) -> dict[str, list[Run]]:
                     (item[1] * turn, item[-1] * turn) for item in drawn["items"] if item[0] in "lc"
                 ]
                 found[name] += chained((complex(a.x, -a.y), complex(b.x, -b.y)) for a, b in ends)
+                quads = [item[1] for item in drawn["items"] if item[0] == "qu"]
+                for quad in quads if ink.get("quads") else []:
+                    corners = [p * turn for p in (quad.ul, quad.ur, quad.lr, quad.ll, quad.ul)]
+                    found[name].append([complex(p.x, -p.y) for p in corners])
     return found
 
 

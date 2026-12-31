@@ -23,6 +23,7 @@ type ShapeLayer = Literal[
     # From the DEIS's tables and drawings.
     "property-full", "property-partial", "property-easement", "property-air",
     "tunnel-works", "tunnel-buildings", "tunnel-tracks", "study-tracks", "study-freight",
+    "pel-tracks", "pel-platforms",
     "eny-tunnel", "eny-tunnel-walls", "eny-tracks", "eny-freight", "eny-platform",
     "speed-limit", "curve-radii",
     "option-1-deck", "option-1-reflective", "option-1-absorptive", "option-1-cantilever",

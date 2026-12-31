@@ -43,9 +43,11 @@ test("an address with nonsense in it still opens", () => {
 });
 
 test("only one noise abatement option shows at a time", () => {
-  expect(fromHash("#show=option-2", STATIONS).hidden).toEqual(new Set(["option-1"] as const));
+  const others = [...HIDDEN_AT_FIRST].filter((id) => id !== "option-2");
+  const { hidden } = fromHash("#show=option-2", STATIONS);
+  expect(hidden).toEqual(new Set([...others, "option-1"] as const));
   expect(fromHash("#hide=option-1", STATIONS).hidden).toEqual(
-    new Set(["option-1", "option-2"] as const),
+    new Set([...HIDDEN_AT_FIRST, "option-1"] as const),
   );
 });
 

@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from shapely import LineString, box
 
-from ibx_deis.drawings import abatement, bridges, curves, fit, property, study, tunnels
+from ibx_deis.drawings import abatement, bridges, curves, fit, pel, property, study, tunnels
 from ibx_deis.drawings.abatement import Named, Settings, Traced
 from ibx_deis.drawings.fit import Drawing, Run
 from ibx_deis.drawings.steps import Facts
@@ -297,3 +297,28 @@ def test_study_tracks_bend_gently_into_the_deis_tracks() -> None:
         ways = np.diff(LineString(line).segmentize(3).simplify(0.05).segmentize(8).coords, axis=0)
         angles = np.unwrap(np.arctan2(ways[:, 1], ways[:, 0]))
         assert np.abs(np.diff(angles)).max() < np.radians(15)
+
+
+def test_a_study_platform_on_two_sheets_is_one() -> None:
+    def box(left: float, right: float, bottom: float) -> Floats:
+        top = bottom + 8
+        corners = [(left, bottom), (right, bottom), (right, top), (left, top), (left, bottom)]
+        return np.array(corners, float)
+
+    cut = box(200, 340, 0)[[1, 0, 3, 2]]  # which the edge of the sheet leaves open
+    found = pel.platforms([box(0, 260, 0), cut, box(0, 300, 28)])
+    assert sorted(round(pel.outline(each)[:, 0].max()) for each in found) == [300, 340]
+
+
+def test_a_study_track_is_drawn_once_where_sheets_overlap() -> None:
+    first = pel.joined([np.array([(x, 0.0), (x + 9, 0.0)]) for x in range(0, 300, 12)])
+    assert len(first) == 1
+    [rest] = pel.beyond(np.array([(200.0, 1.0), (500.0, 1.0)]), first)
+    assert rest[0][0] == pytest.approx(309, abs=12)
+    assert pel.beyond(np.array([(50.0, 1.0), (250.0, 1.0)]), first) == []
+
+
+def test_the_way_that_platforms_moved() -> None:
+    assert pel.way(np.array([0.0, 5.0])) == "north"
+    assert pel.way(np.array([-3.0, -3.0])) == "southwest"
+    assert pel.way(np.array([9.0, -1.0])) == "east"
