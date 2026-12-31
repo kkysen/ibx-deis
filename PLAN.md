@@ -45,7 +45,6 @@ Everything asked for in this project that isn't finished yet.
 - [ ] Add the MTA app download scripts to the repo,
   taking the app's key from an environment variable so that it stays out of git.
   They are still in `tools/`, which isn't in git.
-- [ ] Add the checker for the quotes in `FINDINGS.md` (`tools/check_quotes.py`) to the repo.
 - [ ] Add the code for the other images to the repo:
   the DEIS tables, the sharpest curves,
   and the PEL comparison at Brooklyn Army Terminal.

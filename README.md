@@ -173,3 +173,7 @@ with where each value came from.
 
 To set up the checks as git hooks, run `pre-commit install`.
 To run every check, run `pre-commit run --all-files`.
+
+Running `uv run python -m ibx_deis.quotes` checks that every quote in `FINDINGS.md`
+appears on the page of the MTA document it links to.
+The first run downloads those 22 documents into `.cache/documents/`.
