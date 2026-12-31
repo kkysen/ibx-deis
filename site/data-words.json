@@ -77,8 +77,8 @@
     },
     "study-2022.geojson": {
       "title": "Tracks and platforms in 2022",
-      "description": "The IBX tracks and platforms as the MTA's 2022 study planned them, before the Draft EIS.",
-      "processing": "These were taken from the study's track plans and lined up with tax lots."
+      "description": "The IBX tracks and platforms as the MTA's 2022 study planned them, before the Draft EIS. It includes 10 curves, each with the study's stated radii for the inner and outer tracks.",
+      "processing": "The tracks and platforms were taken from the study's track plans and lined up with tax lots. The curve radii were copied from the tables on those same plans."
     },
     "base-map.geojson": {
       "title": "Background of the noise maps",

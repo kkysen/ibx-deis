@@ -116,6 +116,7 @@ const COLORS: Readonly<Record<string, string>> = {
 };
 const SPOT = 40; // map pixels around a freight customer whose track isn't mapped
 const LOOP = "Loop: "; // how the label of one of the curves starts
+const STUDY_RADIUS = "Curve radius from the MTA's 2022 study";
 export const routeColor = (route: string): string =>
   Object.keys(COLORS).find((color) => COLORS[color]?.includes(route)) ?? "#808183";
 
@@ -346,8 +347,9 @@ interface PlacedCurve {
   box: Box;
 }
 
-function curves(map: MapData, measure: Measure): PlacedCurve[] {
-  return map.curves.map(({ lines, middle: [mx, my], text: words, offset, size }, i) => {
+function curves(map: MapData, source: "deis" | "study", measure: Measure): PlacedCurve[] {
+  const listed = source === "deis" ? map.curves : map.study_curves;
+  return listed.map(({ lines, middle: [mx, my], text: words, offset, size }, i) => {
     const [x, y] = [mx + offset[0], my + offset[1]];
     const [w, h] = [measure(words, size) + size * 0.7, size * 1.45];
     const box: Box = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
@@ -357,9 +359,10 @@ function curves(map: MapData, measure: Measure): PlacedCurve[] {
       Math.min(Math.max(my, box[1]), box[3]),
     ];
     const style: Attributes = { fill: "none", "stroke-width": 12, "stroke-opacity": 0.85 };
+    const kind = source === "deis" ? "Curve radius" : STUDY_RADIUS;
     const radius = words.startsWith(LOOP)
       ? `Loop radius: ${words.slice(LOOP.length)}`
-      : `Curve radius: ${words}`;
+      : `${kind}: ${words}`;
     const tracks = lines.map((d) => shape(d, style, radius));
     const leader = `M${near.map((n) => fixed(n)).join(" ")}L${fixed(mx)} ${fixed(my)}`;
     const callout: Element[] = [
@@ -379,7 +382,7 @@ function curves(map: MapData, measure: Measure): PlacedCurve[] {
       items: [
         ...tracks,
         label({ tag: "g", attributes: { "font-size": size }, children: callout }, labelBox),
-      ].map((item) => tied(item, `curve ${i}`)),
+      ].map((item) => tied(item, `${source} curve ${i}`)),
       box,
     };
   });
@@ -432,10 +435,11 @@ function stretchName({ line }: Stretch, measure: Measure): { words: string; at: 
 /** What a layer has besides shapes. */
 function extras(map: MapData, withLegends: boolean, measure: Measure) {
   const marks = (layer: MarkLayer): Mark[] => map.marks[layer] ?? [];
-  const curved = curves(map, measure);
+  const curved = curves(map, "deis", measure);
+  const studied = curves(map, "study", measure);
   const reserved: Box[] = [
     ...(withLegends ? LEGEND_BOXES : []),
-    ...curved.map((curve) => curve.box),
+    ...[...curved, ...studied].map((curve) => curve.box),
     ...ends(map.temporal_separation, measure).flatMap((end) => end.taken),
     stretchName(map.temporal_separation, measure).box,
   ];
@@ -538,6 +542,7 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
     "option-2-names": wallNames(map, "option-2-names", ties, measure),
     "temporal-separation": temporal(map, measure),
     "curve-radii": curved.flatMap((curve) => curve.items),
+    pel: studied.flatMap((curve) => curve.items),
     "freight-customers": customers.flatMap((mark, i): Item[] => {
       const name = customerNames[i];
       const items = [

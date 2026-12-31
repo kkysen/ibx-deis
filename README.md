@@ -32,6 +32,9 @@ and turns it into a single SVG (a scalable vector image) with real text, separat
   for IBX stations, the subway stations and entrances near them, and bus routes.
   They cover transfers, how crowded stairs and turnstiles would be, and how many riders are on trains and buses.
 - The tracks and platforms in the MTA's 2022 study, to compare with the DEIS's.
+  The map also labels 10 of the study's curves,
+  by Brooklyn Army Terminal and where the study ran trains on streets,
+  with the study's own radii for the inner and outer tracks.
 - NYC's Industrial Business Zones.
 - The Temporal Separation Alternative, a variation in which freight and IBX trains share part of the corridor by time of day.
 - Estimated curve radii.
@@ -106,7 +109,10 @@ The build runs through these steps in order.
 
 This is an unofficial map, and the MTA did not make or endorse it.
 Some things on it are estimates or approximations, and their hover text says so.
-The curve radii are measured from the drawings.
+The curve radii for the DEIS's design are our estimates, measured from its drawings,
+since the DEIS does not state them.
+The radii for the 2022 study's curves are not estimates,
+but are copied from the tables on the study's track plans.
 The DEIS does not say which tubes of the East New York Tunnel the IBX uses.
 The DEIS maps leave out the tracks in a few places, so the map takes those from the older 2022 study.
 The longest is under the decking between 2nd Avenue and 4th Avenue in Brooklyn,
@@ -200,7 +206,7 @@ This repository's MIT license is for the code.
 
 **From the MTA's 2022 study**
 
-- [`study-2022.geojson`](https://kkysen.github.io/ibx-deis/data/study-2022.geojson): earlier plans for tracks and platforms
+- [`study-2022.geojson`](https://kkysen.github.io/ibx-deis/data/study-2022.geojson): earlier plans for tracks and platforms, with some curve radii
 
 **From the MTA app's map**
 

@@ -431,7 +431,7 @@ const checks: [string, () => Promise<void>][] = [
       await tooltip.filter({ hasText: "Operations facility" }).waitFor();
       assert.equal(await tooltip.textContent(), "Operations facility and storage yard");
       // Beside the yard, on the same tax lot.
-      await page.mouse.click(x - 135, y - 135);
+      await page.mouse.click(x - 135, y - 105);
       await tooltip.filter({ hasText: "6224 2nd Avenue" }).waitFor();
       await page.close();
     },

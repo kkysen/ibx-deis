@@ -46,6 +46,7 @@ export const SHAPE_LAYERS = [
   "study-freight",
   "pel-tracks",
   "pel-platforms",
+  "pel-curve-radii",
   "eny-tunnel",
   "eny-tunnel-walls",
   "eny-tracks",
@@ -253,6 +254,7 @@ export interface MapData {
   sheets: [number, number, number, number][];
   stops: Stop[];
   curves: Curve[];
+  study_curves: Curve[];
   temporal_separation: Stretch;
   corridor: Point[];
   forecasts: Forecasts;

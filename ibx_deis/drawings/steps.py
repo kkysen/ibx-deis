@@ -12,6 +12,7 @@ from ibx_deis.drawings import (
     fit,
     lots,
     pel,
+    pel_curves,
     pictures,
     property,
     staging,
@@ -73,6 +74,7 @@ class Plans(TypedDict):
     yards_west_of: float
     streets_between: Point
     stations: Mapping[str, Setting]
+    curves: list[Mapping[str, Setting]]
 
 
 class Facts(TypedDict):
@@ -90,6 +92,7 @@ class Facts(TypedDict):
 @dataclass(frozen=True)
 class Drawings:
     curves: Step  # `curves.json`
+    study_curves: Step  # `curves.json`
     temporal_separation: Step  # `temporal-separation.json`
     layers: dict[str, Step]  # each a `layers.json`
 
@@ -234,9 +237,20 @@ def drawings(
         each["name"]: fitted(each, documents)
         for each in (plan(plans, sheet) for sheet in plans["sheets"])
     }
+    curved = sorted({page for curve in plans["curves"] if isinstance(page := curve["page"], int)})
     metropolitan = {"fitted": sheets["metropolitan-avenue"], **on_map}
     return Drawings(
         curves=curve_steps(data, documents, registration),
+        study_curves=Step(
+            "pel-curves",
+            pel_curves.run,
+            {
+                "document": documents[plans["document"]],
+                **{f"pel-{page}": plan_sheets[f"pel-{page}"] for page in curved},
+                **on_map,
+            },
+            {"curves": plans["curves"]},
+        ),
         temporal_separation=Step(
             "temporal-separation", temporal.run, on_ground, facts["temporal_separation"]
         ),

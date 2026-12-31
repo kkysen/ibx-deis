@@ -23,7 +23,7 @@ type ShapeLayer = Literal[
     # From the DEIS's tables and drawings.
     "property-full", "property-partial", "property-easement", "property-air",
     "tunnel-works", "tunnel-buildings", "tunnel-tracks", "study-tracks", "study-freight",
-    "pel-tracks", "pel-platforms",
+    "pel-tracks", "pel-platforms", "pel-curve-radii",
     "eny-tunnel", "eny-tunnel-walls", "eny-tracks", "eny-freight", "eny-platform",
     "speed-limit", "curve-radii",
     "option-1-deck", "option-1-reflective", "option-1-absorptive", "option-1-cantilever",
@@ -98,7 +98,7 @@ class Stop(TypedDict):
 
 
 class Curve(TypedDict):
-    lines: list[str]  # path data of each measured track
+    lines: list[str]  # path data of each track
     middle: Point
     text: str
     offset: Point  # from the middle of the curve to the middle of its label
@@ -198,7 +198,8 @@ class MapData(TypedDict):
     stations: list[Station]
     sheets: list[tuple[float, float, float, float]]  # each App. 11C map: left, top, right, bottom
     stops: list[Stop]
-    curves: list[Curve]
+    curves: list[Curve]  # with radii measured from the DEIS's maps
+    study_curves: list[Curve]  # with radii stated by the 2022 study
     temporal_separation: Stretch
     corridor: list[Point]  # points along the freight line, for names to keep off
     forecasts: Forecasts

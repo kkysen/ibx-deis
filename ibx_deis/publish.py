@@ -26,6 +26,7 @@ from ibx_deis.existing import app
 from ibx_deis.files import load_json
 from ibx_deis.geometry import Affine, Floats, load_affine, rings
 from ibx_deis.mapdata import (
+    Curve,
     Forecasts,
     Load,
     MapData,
@@ -144,7 +145,7 @@ MARKS: dict[str, tuple[MarkLayer, ...]] = {
 # or that the map only draws from other parts of its data.
 APART: tuple[ShapeLayer, ...] = (
     "existing-boxes", "existing-platforms", "existing-subway", "existing-subway-under",
-    "existing-lirr", "existing-lirr-under", "bus-routes", "curve-radii",
+    "existing-lirr", "existing-lirr-under", "bus-routes", "curve-radii", "pel-curve-radii",
 )  # fmt: skip
 # Layers that aren't data: the map's background, a pattern on the platforms, and where words go.
 DRAWING: tuple[ShapeLayer | MarkLayer, ...] = ("land", "platform-dots")
@@ -181,7 +182,7 @@ PARSED: dict[ShapeLayer | MarkLayer, re.Pattern[str]] = {
     **dict.fromkeys(MARKS["subway-entrances"], ENTRANCE),
     "industrial-zones": ZONE,
 }
-RADIUS = re.compile(r"~([\d,]+) ft")
+RADIUS = re.compile(r"([\d,]+) ft")
 
 
 def unplaced() -> set[str]:
@@ -327,18 +328,20 @@ def mark_features(layer: MarkLayer, marks: list[Mark], ground: Ground) -> list[F
     return out
 
 
-def curve_features(data: MapData, ground: Ground) -> list[Feature]:
+def curve_features(
+    layer: ShapeLayer, curves: list[Curve], ground: Ground, *, approximate: bool
+) -> list[Feature]:
     out: list[Feature] = []
-    for curve in data["curves"]:
+    for curve in curves:
         radii = [int(each.replace(",", "")) for each in RADIUS.findall(curve["text"])]
         for radius, line in zip(radii, curve["lines"], strict=True):
             geometry = lines_at([ground.pixels(edge) for edge in rings(line)])
             properties: Properties = {
                 "radius_ft": radius,
                 "label": curve["text"],
-                "approximate": True,
+                "approximate": approximate,
             }
-            out.append(feature(geometry, "curve-radii", properties))
+            out.append(feature(geometry, layer, properties))
     return out
 
 
@@ -443,7 +446,9 @@ def features(data: MapData, inputs: Inputs, ground: Ground) -> dict[str, list[Fe
         if stop["system"] == "subway":
             named: Properties = {"name": stop["name"], "routes": stop["routes"]}
             add("subway-stations", [feature(ground.spot(stop["at"]), "subway-stations", named)])
-    add("curves", curve_features(data, ground))
+    add("curves", curve_features("curve-radii", data["curves"], ground, approximate=True))
+    stated = curve_features("pel-curve-radii", data["study_curves"], ground, approximate=False)
+    add("study-2022", stated)
     stretch = data["temporal_separation"]
     ends: Properties = {"starts": stretch["starts"], "ends": stretch["ends"]}
     along = lines_at([ground.pixels(stretch["line"])])

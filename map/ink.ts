@@ -168,7 +168,8 @@ class Inks {
     for (const { element, box, of, routes, lines } of items) {
       const first = this.all.length;
       // The labels of radii have a frame, and what's of a whole line can be hit to highlight it.
-      const named = (of !== undefined && layer.id !== "curve-radii") || lines !== undefined;
+      const framed = layer.id === "curve-radii" || layer.id === "pel";
+      const named = (of !== undefined && !framed) || lines !== undefined;
       this.#element(element, attributes, box(), layer, layers, layer.hover, [0, 0], named);
       if (routes?.length) for (const each of this.all.slice(first)) each.routes = routes;
       if (lines?.length) for (const each of this.all.slice(first)) each.lines = lines;

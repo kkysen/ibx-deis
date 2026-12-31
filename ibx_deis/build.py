@@ -49,6 +49,7 @@ def outputs(root: Path) -> Outputs:
         "registration": placed,
         "stops": today.stops,
         "curves": drawn.curves,
+        "study_curves": drawn.study_curves,
         "temporal_separation": drawn.temporal_separation,
         "corridor": freight_line,
         "forecasts": forecasts(data, fetched, today.stops, traced, affine),

@@ -52,6 +52,7 @@ const MAP: MapData = {
   sheets: [],
   stops: [{ name: "36 St", at: [600, 600], system: "subway", routes: ["D", "N"] }],
   curves: [],
+  study_curves: [],
   temporal_separation: {
     line: [
       [7000, 7000],

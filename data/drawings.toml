@@ -299,3 +299,98 @@ streets_between = [198725, 200566]  # south, north
 "Eliot Av" = [1016132, 202392]
 "Grand Av" = [1015719, 205548]
 "Roosevelt Av" = [1013551, 211083]
+
+# The curves by Brooklyn Army Terminal and on the streets, whose radii are labeled.
+# The study states these radii: they're read from the table on each sheet, by the names there.
+# `from` and `to` are where each curve starts and ends, between its two tracks, in points on the page.
+# `offset` goes from the middle of the curve to the middle of its label, in map pixels.
+
+# Toward the western yard site.
+[[pel.curves]]
+page = 992
+names = ["IBX1 LRT-11", "IBX2 LRT-11"]
+from = [817.9, 352.0]
+to = [1101.9, 386.1]
+offset = [-235, 127]
+size = 40
+
+# From the western yard site, under 2nd Avenue.
+[[pel.curves]]
+page = 992
+names = ["IBX1 LRT-19", "IBX2 LRT-19"]
+from = [1397, 499.3]
+to = [1682.3, 532]
+offset = [-347, 0]
+size = 40
+
+# In the northern yard site.
+[[pel.curves]]
+page = 993
+names = ["IBX1 LRT-12", "IBX2 LRT-12"]
+from = [794.3, 436.5]
+to = [868.2, 441]
+offset = [-284, -215]
+size = 40
+
+# From the northern yard site, under 2nd Avenue.
+[[pel.curves]]
+page = 992
+names = ["IBX1 LRT-18", "IBX2 LRT-18"]
+from = [1395.4, 213.3]
+to = [1752.4, 523.5]
+offset = [-390, -25]
+size = 40
+
+# From the freight line onto Metropolitan Avenue.
+[[pel.curves]]
+page = 1014
+names = ["IBX1 LRT-641", "IBX2 LRT-641"]
+from = [872, 252.5]
+to = [946.5, 306.5]
+offset = [323, 164]
+size = 40
+
+# From Metropolitan Avenue onto 69th Street.
+[[pel.curves]]
+page = 1014
+names = ["IBX1 LRT-647", "IBX2 LRT-647"]
+from = [1051, 657.5]
+to = [1170, 698.5]
+offset = [300, 100]
+size = 40
+
+# Along 69th Street.
+[[pel.curves]]
+page = 1014
+names = ["IBX1 LRT-653", "IBX2 LRT-652"]
+from = [1339.5, 578.5]
+to = [1461, 501]
+offset = [360, 100]
+size = 40
+
+# From 69th Street onto 69th Place.
+[[pel.curves]]
+page = 1014
+names = ["IBX1 LRT-656", "IBX2 LRT-656"]
+from = [1582.5, 430]
+to = [1633, 421]
+offset = [360, 100]
+size = 40
+
+# From 69th Place onto Juniper Boulevard South.
+[[pel.curves]]
+page = 1014
+names = ["IBX1 LRT-661", "IBX2 LRT-661"]
+from = [1949, 472]
+to = [2020, 445.5]
+offset = [340, 40]
+size = 40
+
+# From Juniper Boulevard South back to the freight line.
+[[pel.curves]]
+page = 1014
+names = ["IBX1 LRT-664", "IBX2 LRT-664"]
+from = [2034.5, 428.5]
+to = [2321.5, 300]
+offset = [330, 100]
+size = 40

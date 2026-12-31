@@ -691,10 +691,11 @@ const TABLE = [
     id: "pel",
     name: "2022 study's tracks and platforms",
     group: "line",
-    style: { stroke: EARLIER },
+    style: { ...LABEL, stroke: EARLIER, "stroke-linejoin": "round" },
     parts: [
       { from: "pel-tracks", style: { ...line(EARLIER, 4, "14 6") } },
       { from: "pel-platforms", style: { fill: EARLIER, "fill-opacity": 0.45, "stroke-width": 2 } },
+      { from: "pel-curve-radii" }, // whose labels are drawn from other parts of the data
     ],
     symbol: swatch(EARLIER, "40 14"),
     legend: project(34, "2022 study's tracks and platforms"),

@@ -8,7 +8,17 @@ import numpy as np
 import pytest
 from shapely import LineString, box
 
-from ibx_deis.drawings import abatement, bridges, curves, fit, pel, property, study, tunnels
+from ibx_deis.drawings import (
+    abatement,
+    bridges,
+    curves,
+    fit,
+    pel,
+    pel_curves,
+    property,
+    study,
+    tunnels,
+)
 from ibx_deis.drawings.abatement import Named, Settings, Traced
 from ibx_deis.drawings.fit import Drawing, Run
 from ibx_deis.drawings.steps import Facts
@@ -262,6 +272,23 @@ def test_between_refuses_a_track_that_is_far_from_the_curve() -> None:
     assert part[-1].tolist() == [80, 0]
     with pytest.raises(ValueError, match="nearest track"):
         curves.between([path], np.array([80.0, 60]), np.array([20.0, 1]), 1.0)
+
+
+def test_stated_radii_come_from_their_own_rows() -> None:
+    words: list[pel_curves.Word] = [
+        {"text": "RADIUS (FT)", "at": (2015, 690)},
+        {"text": "V (MPH)", "at": (2100, 690)},
+        {"text": "IBX1 LRT-653", "at": (1890, 712)},
+        {"text": "2,264.00", "at": (2030, 710)},
+        {"text": "35", "at": (2100, 712)},
+        {"text": "IBX1 LRT-656", "at": (1890, 731)},
+        {"text": "114.00", "at": (2035, 731)},
+    ]
+    assert pel_curves.stated(words, "IBX1 LRT-653") == 2264
+    assert pel_curves.stated(words, "IBX1 LRT-656") == 114
+    with pytest.raises(ValueError, match="unpack"):
+        pel_curves.stated(words, "IBX1 LRT-65")
+    assert pel_curves.text_of([2264, 114]) == "114 ft inner, 2,264 ft outer"
 
 
 def test_data_files() -> None:

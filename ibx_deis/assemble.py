@@ -32,7 +32,7 @@ from ibx_deis.step import Inputs, Step
 from ibx_deis.trace.smooth import REDRAWN
 
 # Drawn from other parts of the map's data, not from shapes.
-OTHERWISE: set[ShapeLayer] = {"curve-radii"}
+OTHERWISE: set[ShapeLayer] = {"curve-radii", "pel-curve-radii"}
 WHOLE_LINE = "11C"  # the appendix whose maps cover all of it
 LAYERS = "layers-"  # how the names of inputs that hold layers start
 
@@ -97,6 +97,7 @@ def run(inputs: Inputs, out: Path) -> None:
         ),
         "stops": load_json(inputs["stops"] / "stops.json", list[Stop]),
         "curves": load_json(inputs["curves"] / "curves.json", list[Curve]),
+        "study_curves": load_json(inputs["study_curves"] / "curves.json", list[Curve]),
         "temporal_separation": load_json(stretch, Stretch),
         "forecasts": load_json(inputs["forecasts"] / "forecasts.json", Forecasts),
         "corridor": load_json(inputs["corridor"] / "corridor.json", list[Point]),
