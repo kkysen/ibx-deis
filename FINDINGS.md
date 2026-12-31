@@ -533,6 +533,19 @@ the tracks are 32 to 38 feet apart,
 while beside side platforms they are 10 to 14 feet apart.
 Inference: this is a center platform,
 so our map shows one there, marked as a guess.
+[Ch. 6, Figure 6-8, p. 44](https://www.mta.info/document/229756#page=44) also draws the tracks 32 to 34 feet apart at the station.
+
+**The DEIS draws the tracks at Wilson Ave in two ways.**
+The noise maps draw the two tracks about 36 feet apart at the station,
+with a center platform between them,
+which is also what the scoping table lists.
+[Ch. 6, Figure 6-7, p. 43](https://www.mta.info/document/229756#page=43) draws them about 15 feet apart at the same place.
+On the noise maps, tracks are 32 to 38 feet apart beside center platforms,
+and 10 to 14 feet apart beside side platforms.
+Inference: the two drawings come from different versions of the design,
+and the one in Figure 6-7 would need side platforms.
+The DEIS doesn't say which version is current.
+Our map follows the noise maps.
 
 We did not find any explanation of these changes in the DEIS.
 
@@ -756,6 +769,15 @@ show where both portals (tunnel entrances) and the tubes are.
 Just outside both portals, the DEIS map draws each track in line with a different tube:
 freight with the westernmost, one IBX track with the second, and the other IBX track with the easternmost.
 Inference: from west to east, the tubes would hold freight, an IBX track, an island platform, and the other IBX track.
+[Ch. 6, Figure 6-6, p. 42](https://www.mta.info/document/229756#page=42) draws both IBX tracks through about two thirds of the tunnel,
+all but its north end, about 34 feet apart.
+That matches two tubes with another tube between them,
+since the tubes are about 16 feet apart.
+When the figure is lined up with two tax lots,
+its tracks are about 5 feet from the tubes we chose,
+and about 11 feet from the other possible pair, which is one tube to the west.
+Inference: this supports the arrangement described above, but it doesn't prove it,
+and the DEIS still never names the tubes.
 The platform's length of about 320 feet and its exact place under the bus lot are our estimates.
 We found no cross-section showing the IBX tracks, platform, freight track, and pipelines together.
 The tunnel is about 3,500 feet long
@@ -868,6 +890,22 @@ with commercial space that would be displaced
 The DEIS's list of bridges includes a new road over the IBX at BAT, "Proposed BAT - Overbuild Access"
 ([Ch. 17, p. 13](https://www.mta.info/document/229816#page=13)),
 without saying which overbuild it serves.
+
+**The DEIS contradicts itself on 22 De Sales Place.**
+[Ch. 6, Table 6-21, p. 47](https://www.mta.info/document/229756#page=47) lists this property (Brooklyn block 3470, lot 19) as a partial fee acquisition,
+while [Ch. 6, Figure 6-6, p. 42](https://www.mta.info/document/229756#page=42) draws it as a full acquisition.
+Our map follows the table.
+
+**A third track is drawn under the deck east of 2nd Avenue.**
+[Ch. 6, Figure 6-1, p. 37](https://www.mta.info/document/229756#page=37) draws three lines of "IBX Proposed Alignment" there.
+Two of them are the IBX tracks.
+The third is to the south of them.
+It starts just east of 2nd Avenue and ends before 4th Avenue,
+and it isn't connected to anything.
+It is where we draw the freight track.
+Inference: it may simply be the freight track, drawn as if it belonged to the IBX.
+We found no mention of a third IBX track there,
+and our map doesn't add one.
 
 ## 16. Noise
 
@@ -990,6 +1028,8 @@ so these questions are about delivering it well, not about reopening the case fo
 9. Why have East 16th Street and Metropolitan Avenue changed from side to center platforms,
    and why has Grand Avenue moved north, since the scoping table?
    The DEIS does not explain these changes (section 9).
+   Will Wilson Avenue have a center platform, as the noise maps draw it,
+   or side platforms, as the track spacing in Figure 6-7 suggests (section 9)?
 10. Is there an entrance to the Atlantic Avenue station at Herkimer Street,
     and if not, why is 1508 Herkimer Street being acquired?
     The pedestrian forecast suggests riders arrive there (section 9).
