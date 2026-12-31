@@ -5,8 +5,7 @@ import type { Load, Peak, Way } from "../map/mapdata.ts";
 
 export const TITLE = "IBX DEIS Map";
 export const AUTHOR = { before: "by ", name: "Khyber Sen", group: "ETA" };
-export const DESCRIPTION =
-  "See the whole proposed Interborough Express on one map, built from the maps in the MTA's Draft Environmental Impact Statement.";
+export const DESCRIPTION = "A combined map visualizing the IBX DEIS.";
 /** For the picture that shows beside a link to the page. */
 export const PREVIEW =
   "Map of the proposed Interborough Express as a thick pink line with station names, from Brooklyn Army Terminal to Roosevelt Avenue";
