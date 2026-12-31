@@ -180,6 +180,7 @@ export class Painter {
    * What to name at a point: what's right under it, or else something close by.
    * The IBX can be a little farther away than the rest,
    * and shading only counts where there is nothing else, since it's under so much.
+   * Areas can be on top of each other, so the smallest is the one that's named.
    */
   named(
     canvas: Canvas,
@@ -233,13 +234,29 @@ export class Painter {
         fill && ink.hover !== "stroke" && canvas.isPointInPath(path, x - dx, y - dy, rule),
       );
     };
-    const hit = inks.findLast(
-      (ink) =>
-        ink.hover !== "none" &&
-        shows[ink.layers] &&
-        touches(at, ink.box) &&
-        (ink.hover === "words" ? near === 0 && onWords(ink, [x, y]) : touched(ink)),
-    );
+    const isHit = (ink: Ink): boolean =>
+      ink.hover !== "none" &&
+      shows[ink.layers] === true &&
+      touches(at, ink.box) &&
+      (ink.hover === "words" ? near === 0 && onWords(ink, [x, y]) : touched(ink));
+    // One path can have many areas, of which only those at the point count.
+    const sizeAt = (ink: Ink): number =>
+      Math.min(
+        ...(ink.path ?? "")
+          .split(/(?=M)/)
+          .filter((part) => part && touched(ink, new Path2D(part)))
+          .map((part) => size(bounds(rings(part).flat()))),
+      );
+    const hit =
+      inks[0]?.kind === "area"
+        ? inks
+            .filter(isHit)
+            .map((ink) => ({ ink, size: sizeAt(ink) }))
+            .reduceRight<{ ink: Ink; size: number } | undefined>(
+              (a, b) => (a && a.size <= b.size ? a : b),
+              undefined,
+            )?.ink
+        : inks.findLast(isHit);
     if (!hit?.title) return undefined;
     const parts =
       hit.group === undefined

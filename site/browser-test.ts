@@ -317,6 +317,21 @@ const checks: [string, () => Promise<void>][] = [
     },
   ],
   [
+    "the smallest of the areas on top of each other is the one that's clicked",
+    async () => {
+      const page = await open(1300, 850, "#view=1545,25015,1500");
+      const { x, y } = await middle(page);
+      const tooltip = page.locator("#tooltip");
+      await page.mouse.click(x, y);
+      await tooltip.filter({ hasText: "Operations facility" }).waitFor();
+      assert.equal(await tooltip.textContent(), "Operations facility and storage yard");
+      // Beside the yard, on the same tax lot.
+      await page.mouse.click(x - 135, y - 135);
+      await tooltip.filter({ hasText: "6224 2nd Avenue" }).waitFor();
+      await page.close();
+    },
+  ],
+  [
     "the IBX's tracks can be tapped without hitting them exactly",
     async () => {
       const page = await open(390, 844, "#view=2084,24690,1500");
