@@ -1070,10 +1070,6 @@ so these questions are about delivering it well, not about reopening the case fo
 
 32. Will the MTA publish a schedule for the whole project?
     Appendix 17C covers only three areas (section 5).
-33. Will the MTA extend the comment period?
-    When we first tried to download the documents,
-    30 of the 64 returned "not found" errors, including the transit chapter,
-    so the time available for review was shorter than the full comment period.
-34. Does the comparison with conventional rail and heavy rail still hold
+33. Does the comparison with conventional rail and heavy rail still hold
     now that light rail includes the tunnel under All Faiths Cemetery,
     and has the MTA updated it (section 18)?

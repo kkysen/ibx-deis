@@ -59,16 +59,3 @@ Everything asked for in this project that isn't finished yet.
   `archives.json` has 20 of 66 saved.
   The rest were refused for too many requests or had no snapshot yet;
   running `tools/archive_sources.py` again on a later day skips the saved ones.
-
-## Needs your decision
-
-- [ ] Question 33 in `FINDINGS.md` asks the MTA to extend the comment period
-  because 30 of 64 documents returned "not found" on the first try.
-  Should it stay as written?
-
-## Not sure
-
-- [ ] The request for the MTA app's station drawings "with exits labeled":
-  entrances now give their street corner in hover text,
-  but no exit labels are drawn on the station boxes.
-  Is hover text enough?
