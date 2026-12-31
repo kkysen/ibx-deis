@@ -152,6 +152,20 @@ This means that a later build runs only the steps that something has changed for
 Adding `--prune` to the build command deletes the cached results that the build didn't use,
 along with any bigger than 200 MB.
 
+The build runs steps at the same time when they fit in memory.
+By default, it plans to use about 1,000 MB.
+You can change that with `--memory`, which takes a value in MB,
+for example `uv run python -m ibx_deis --memory 4000`.
+With more memory, more steps can run at once,
+so the build finishes sooner.
+A step that needs more than the limit runs by itself.
+
+The OpenStreetMap extract covers all of New York State.
+The build reads that file directly, one small block at a time,
+and keeps only what is near the line.
+This means it needs no OpenStreetMap tools or libraries,
+and it uses little memory.
+
 Python (`ibx_deis/`) turns the documents into map data.
 TypeScript (`map/`) draws the map from that data, both for the SVG file and on the website (`site/`).
 The `data/` folder has the small tables that were entered or checked by hand,
