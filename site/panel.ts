@@ -3,6 +3,7 @@
 import { DECK_PATTERN, type GroupId, SWITCHES, type SwitchId, symbolSize } from "../map/layers.ts";
 import type { Station } from "../map/mapdata.ts";
 import { button, iconButton, make, options } from "./dom.ts";
+import { Navigation } from "./navigation.ts";
 import * as words from "./strings.ts";
 import { HIDDEN_AT_FIRST, type State, slug } from "./view.ts";
 
@@ -13,7 +14,6 @@ export interface Actions {
   sheet: (only: boolean) => void;
   hidden: (hidden: ReadonlySet<SwitchId>) => void;
   save: (format: Format, longSide: number) => Promise<string>;
-  close: () => void;
 }
 
 const GROUPS = Object.keys(words.GROUPS) as GroupId[];
@@ -36,8 +36,7 @@ function legendSymbol(symbol: string, [width, height]: readonly [number, number]
 }
 
 export class Panel {
-  readonly element: HTMLElement;
-  readonly #close: HTMLButtonElement;
+  readonly navigation: Navigation;
   readonly #station = make("select", { id: "station" });
   readonly #only = make("input", { type: "checkbox", id: "only" });
   readonly #size = make("select", { id: "png-size" });
@@ -50,30 +49,12 @@ export class Panel {
     private readonly stations: readonly Station[],
     private readonly actions: Actions,
   ) {
-    this.#close = button(words.CLOSE_PANEL, actions.close, "close");
-    this.element = make(
-      "aside",
-      { id: "panel", aria: { label: words.OPEN_PANEL } },
-      make(
-        "header",
-        {},
-        make(
-          "div",
-          {},
-          make("h1", {}, words.TITLE),
-          make("p", { className: "author" }, words.AUTHOR),
-        ),
-        this.#close,
-      ),
-      this.#stationPart(),
-      this.#layerPart(),
-      this.#savePart(),
-      this.#aboutPart(),
-    );
-  }
-
-  focus(): void {
-    this.#close.focus();
+    this.navigation = new Navigation({
+      stations: this.#stationPart(),
+      layers: this.#layerPart(),
+      save: this.#savePart(),
+      about: this.#aboutPart(),
+    });
   }
 
   update({ station, sheet, hidden }: State): void {
@@ -135,9 +116,9 @@ export class Panel {
       make(
         "div",
         { className: "row" },
-        iconButton("←", words.PREVIOUS_STATION, () => step(-1)),
+        iconButton("left", words.PREVIOUS_STATION, () => step(-1)),
         this.#station,
-        iconButton("→", words.NEXT_STATION, () => step(1)),
+        iconButton("right", words.NEXT_STATION, () => step(1)),
       ),
       make("label", { className: "check" }, this.#only, words.ONLY_STATION),
     );

@@ -15,8 +15,13 @@ export const MAP_KEYS =
   "Use the arrow keys to move the map, plus and minus to zoom, and zero to see the whole line. Press Enter to describe what's in the middle.";
 export const NOTHING_HERE = "Nothing is labeled here.";
 
-export const OPEN_PANEL = "Stations and layers";
 export const CLOSE_PANEL = "Close";
+export const SECTIONS = "Panel sections";
+export const STATIONS = "Stations";
+export const SHOW_PANEL = "Show panel";
+export const HIDE_PANEL = "Hide panel";
+export const EXPAND_PANEL = "Expand panel";
+export const MINIMIZE_PANEL = "Minimize panel";
 export const ZOOM_IN = "Zoom in";
 export const ZOOM_OUT = "Zoom out";
 export const WHOLE_LINE = "Show the whole line";

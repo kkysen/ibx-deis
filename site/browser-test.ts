@@ -76,16 +76,11 @@ const view = (page: Page): [number, number, number] => {
     .map(Number);
   return [x, y, span];
 };
-/** Where the middle of the view is in the window: the panel covers the rest. */
+/** The same point of the map stays centered as the panel opens and closes. */
 const middle = (page: Page) =>
-  page.evaluate(() => {
-    const panel = document.getElementById("panel")?.getBoundingClientRect();
-    const shows = panel !== undefined && panel.width > 0;
-    const beside = shows && panel.width < innerWidth;
-    return {
-      x: ((beside ? panel.right : 0) + innerWidth) / 2,
-      y: (shows && !beside ? panel.top : innerHeight) / 2,
-    };
+  page.locator("#map").evaluate((map) => {
+    const { left, top, width, height } = map.getBoundingClientRect();
+    return { x: left + width / 2, y: top + height / 2 };
   });
 
 /** Whether the map looks different than when this was last called with `keep`. */
@@ -123,6 +118,7 @@ const checks: [string, () => Promise<void>][] = [
     "each layer's switch works both ways",
     async () => {
       const page = await open(1300, 850, `#station=${station("Eliot").id}`);
+      await page.getByRole("button", { name: words.LAYERS, exact: true }).click();
       // Layers that are drawn at this station, and one that's hidden at first.
       const here = new Set(["buildings", "streets", "ibx-tracks", "platforms", "option-2"]);
       for (const { id } of SWITCHES) {
@@ -205,6 +201,7 @@ const checks: [string, () => Promise<void>][] = [
     "an address opens the same view again",
     async () => {
       const page = await open(1300, 850, `#station=${station("Remsen").id}`);
+      await page.getByRole("button", { name: words.LAYERS, exact: true }).click();
       await page.locator('#panel input[value="severe"]').click();
       await page.locator('#panel input[value="option-2"]').click();
       await page.mouse.move(800, 400);
@@ -319,6 +316,7 @@ const checks: [string, () => Promise<void>][] = [
     "saved files work on their own",
     async () => {
       const page = await open(1300, 850, `#station=${station("Wilson").id}&sheet=1&hide=buildings`);
+      await page.getByRole("button", { name: words.SAVE, exact: true }).click();
       const svg = await saved(page, words.SAVE_SVG);
       assert.equal(svg.suggestedFilename(), `ibx-map-${station("Wilson").id}.svg`);
       const file = join(await mkdtemp(join(tmpdir(), "ibx-")), "saved.svg");
@@ -356,7 +354,7 @@ const checks: [string, () => Promise<void>][] = [
       assert.deepEqual(await wide(), [390, 390, 390]);
       assert.equal(await page.locator("#panel").isVisible(), false);
       await shot(page, "phone");
-      await page.getByRole("button", { name: words.OPEN_PANEL }).tap();
+      await page.getByRole("button", { name: words.STATIONS, exact: true }).tap();
       assert.deepEqual(await wide(), [390, 390, 390]);
       const inner = await page.evaluate(() => {
         const panel = document.getElementById("panel");
@@ -369,9 +367,12 @@ const checks: [string, () => Promise<void>][] = [
       const [x, y] = view(page);
       const { at } = station("Eliot");
       assert.ok(Math.hypot(x - at[0], y - at[1]) < 5, "the sheet covers the station");
-      const spot = await middle(page);
       await page.getByRole("button", { name: words.CLOSE_PANEL }).tap();
       assert.equal(await page.locator("#panel").isVisible(), false);
+      await settle(page);
+      const spot = await middle(page);
+      const [afterX, afterY] = view(page);
+      assert.ok(Math.hypot(afterX - x, afterY - y) < 5, "the center moved on close");
       await page.touchscreen.tap(spot.x + 5, spot.y);
       await page.waitForSelector("#tooltip:not([hidden])");
       assert.match((await page.locator("#tooltip").textContent()) ?? "", /\w/);

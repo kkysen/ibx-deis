@@ -28,13 +28,13 @@ export interface Events {
   tap: (at: Point, touch: boolean) => void;
   hover: (at: Point | undefined) => void;
   enter: () => void;
+  whole: () => void;
 }
 
 export class Viewer {
   #camera: Camera = { left: 0, top: 0, scale: 1 };
   #sharp = 0; // the scale that there are tiles just for
   #size: Point = [1, 1];
-  #cover = { left: 0, bottom: 0 }; // how much of the window the panel covers
   #settle = 0;
   #frame = 0;
   #animation = 0;
@@ -59,24 +59,17 @@ export class Viewer {
     this.#listen();
   }
 
-  /** The part of the window that the panel doesn't cover, in screen pixels. */
-  get #clear(): Box {
-    return [this.#cover.left, 0, this.#size[0], this.#size[1] - this.#cover.bottom];
-  }
-
   get middle(): Point {
-    const [left, top, right, bottom] = this.#clear;
-    return [(left + right) / 2, (top + bottom) / 2];
+    return [this.#size[0] / 2, this.#size[1] / 2];
   }
 
   get clearSize(): Point {
-    const [left, top, right, bottom] = this.#clear;
-    return [right - left, bottom - top];
+    return this.#size;
   }
 
-  /** The part of the map to save. A sheet over the bottom is only there for now, so it doesn't count. */
+  /** The visible map, including only the part above the phone's bottom sheet. */
   get area(): Box {
-    return [...this.#toMap([this.#cover.left, 0]), ...this.#toMap(this.#size)];
+    return this.#around();
   }
 
   get scale(): number {
@@ -91,11 +84,6 @@ export class Viewer {
     const [wide, tall] = this.clearSize;
     const scale = Math.min(wide / this.page[0], tall / this.page[1]);
     return { at: [this.page[0] / 2, this.page[1] / 2], span: Math.min(wide, tall) / scale };
-  }
-
-  cover(left: number, bottom: number): void {
-    this.#cover = { left, bottom };
-    this.events.settled();
   }
 
   show(view: View, smooth = true): void {
@@ -333,7 +321,7 @@ export class Viewer {
         "+": () => this.zoom(1.5, false),
         "=": () => this.zoom(1.5, false),
         "-": () => this.zoom(1 / 1.5, false),
-        "0": () => this.show(this.whole),
+        "0": this.events.whole,
         Enter: () => this.events.enter(),
       };
       const action = actions[event.key];
@@ -341,11 +329,19 @@ export class Viewer {
       event.preventDefault();
       action();
     });
-    new ResizeObserver(() => {
-      const { view } = this;
-      this.#measure();
-      this.#camera = this.#cameraFor(view);
-      this.#stop();
-    }).observe(box);
+    new ResizeObserver(() => this.resize()).observe(box);
+  }
+
+  /** Keep the same place in view when a panel opens or the phone turns. */
+  resize(): void {
+    const { view, whole } = this;
+    const [width, height] = this.#size;
+    this.#measure();
+    if (width === this.#size[0] && height === this.#size[1]) return;
+    cancelAnimationFrame(this.#animation);
+    const fitted =
+      Math.abs(view.span - whole.span) < 1 &&
+      Math.hypot(view.at[0] - whole.at[0], view.at[1] - whole.at[1]) < 1;
+    this.show(fitted ? this.whole : view, false);
   }
 }

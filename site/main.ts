@@ -26,7 +26,6 @@ import {
 import { Viewer } from "./viewer.ts";
 
 const STATION_FEET = 1600; // across the shorter side, when a station is chosen
-const WIDE = matchMedia("(min-width: 48rem)");
 
 /** The map itself, which only saving a picture needs. */
 async function wholeMap(): Promise<MapData> {
@@ -108,6 +107,7 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
       else hideTooltip();
     },
     enter: () => point(viewer.middle, 16, words.NOTHING_HERE),
+    whole: () => wholeLine(),
   });
 
   let showing = "";
@@ -160,12 +160,16 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
     return width < wide ? words.SAVED_SMALLER(file, width, height) : words.SAVED(file);
   };
 
-  const open = make("button", { type: "button", id: "open" }, words.OPEN_PANEL);
-  open.onclick = () => toggle(true);
+  const wholeLine = () => {
+    change({}, ["station", "sheet"]);
+    viewer.resize();
+    viewer.show(viewer.whole);
+  };
   const panel = new Panel(stations, {
     station: (station) => {
-      if (station) change({ station });
-      else change({}, ["station", "sheet"]);
+      if (!station) return wholeLine();
+      change({ station });
+      viewer.resize();
       goToStation();
     },
     sheet: (only) => {
@@ -175,28 +179,14 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
     },
     hidden: (hidden: ReadonlySet<SwitchId>) => change({ hidden }),
     save,
-    close: () => toggle(false),
   });
-  const cover = () => {
-    const { width, height } = panel.element.getBoundingClientRect(); // 0 when it's hidden
-    viewer.cover(WIDE.matches ? width : 0, WIDE.matches ? 0 : height);
-  };
-  const toggle = (show: boolean, focus = true) => {
-    panel.element.hidden = !show;
-    open.hidden = show;
-    main.classList.toggle("with-panel", show);
-    cover();
-    if (!focus) return;
-    if (show) panel.focus();
-    else open.focus();
-  };
 
   const controls = make(
     "div",
     { className: "controls" },
-    iconButton("+", words.ZOOM_IN, () => viewer.zoom(2)),
-    iconButton("−", words.ZOOM_OUT, () => viewer.zoom(0.5)),
-    iconButton("⤢", words.WHOLE_LINE, () => viewer.show(viewer.whole)),
+    iconButton("plus", words.ZOOM_IN, () => viewer.zoom(2)),
+    iconButton("minus", words.ZOOM_OUT, () => viewer.zoom(0.5)),
+    iconButton("fit", words.WHOLE_LINE, wholeLine),
   );
   const credit = make(
     "a",
@@ -204,14 +194,15 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
     words.SOURCE_OSM,
   );
   box.append(tooltip.element);
-  main.append(status, open, panel.element, bar, credit, controls);
-  toggle(WIDE.matches, false);
-  WIDE.addEventListener("change", () => cover());
+  main.append(...panel.navigation.parts);
+  box.after(status, bar, credit, controls);
+  viewer.resize();
 
   const follow = (smooth: boolean) => {
     state = fromHash(location.hash, stations);
     const { view } = state; // which `change` replaces with the one on screen
     change({});
+    viewer.resize();
     if (view) viewer.show(view, smooth);
     else if (state.station) goToStation(smooth);
     else viewer.show(viewer.whole, smooth);
@@ -222,7 +213,7 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
   window.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     if (!tooltip.element.hidden) hideTooltip();
-    else if (!panel.element.hidden) toggle(false);
+    else if (!panel.navigation.element.hidden) panel.navigation.close();
   });
   follow(false);
 }
@@ -243,7 +234,7 @@ const box = make("div", {
   role: "application",
   aria: { label: words.MAP_LABEL, description: words.MAP_KEYS },
 });
-page.append(box);
+page.append(make("div", { className: "workspace" }, box));
 document.body.append(page);
 const commitTime = document.querySelector<HTMLTimeElement>(".version time");
 if (commitTime) {

@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="color-scheme" content="light dark" />
     <title>{{TITLE}}</title>
     <meta name="description" content="{{DESCRIPTION}}" />
@@ -14,8 +14,10 @@
   <body>
     <details class="version">
       <summary>{{VERSION}}</summary>
-      <div>Commit <a href="https://github.com/kkysen/ibx-deis/commit/{{COMMIT}}" target="_blank" rel="noreferrer">{{SHORT_COMMIT}}</a></div>
-      <time datetime="{{COMMIT_DATE}}">{{COMMIT_DATE}}</time>
+      <div class="build">
+        <div>Commit <a href="https://github.com/kkysen/ibx-deis/commit/{{COMMIT}}" target="_blank" rel="noreferrer">{{SHORT_COMMIT}}</a></div>
+        <time datetime="{{COMMIT_DATE}}">{{COMMIT_DATE}}</time>
+      </div>
     </details>
     <script type="application/json" id="header">"{{HEADER}}"</script>
     <noscript><a href="ibx-map.svg">{{NO_SCRIPT}}</a></noscript>
