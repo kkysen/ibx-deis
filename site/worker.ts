@@ -80,7 +80,9 @@ class Map2D {
   async tile({ area, scale, size, hidden, within }: TileJob): Promise<ImageBitmap> {
     const [inks] = await Promise.all([this.#inks(area), this.#fonts]);
     const canvas = new OffscreenCanvas(...size);
-    const context = canvas.getContext("2d", { alpha: false });
+    // This keeps it off the GPU, which takes longer to paint so many shapes,
+    // and can't show the page's own frames until it's done.
+    const context = canvas.getContext("2d", { alpha: false, willReadFrequently: true });
     if (!context) throw new Error("no canvas");
     this.#painter.paint(context, inks, area, scale, { hidden: new Set(hidden), within });
     return canvas.transferToImageBitmap();
