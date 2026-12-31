@@ -683,7 +683,7 @@ const checks: [string, () => Promise<void>][] = [
       await page.mouse.click(x, y);
       const tables = page.locator("#ridership");
       const own = (each: Page) =>
-        each.getByRole("table", { name: words.THIS_ENTRANCE }).locator("tbody tr").first();
+        each.getByRole("figure", { name: words.THIS_ENTRANCE }).locator(".rated");
       await own(page).waitFor(); // which switches from the layers to the stations
       const full = (year: Year, peak: Peak) => {
         const use = stair.built[year]?.[peak];
@@ -697,9 +697,24 @@ const checks: [string, () => Promise<void>][] = [
       assert.deepEqual(await titles.allTextContents(), [words.THIS_ENTRANCE]);
       const color = await bullet.evaluate((each) => getComputedStyle(each).backgroundColor);
       assert.equal(color, "rgb(167, 169, 172)"); // the L's own gray
-      await tables.getByRole("button", { name: "2050" }).click();
-      await tables.getByRole("button", { name: words.PEAKS.pm }).click();
-      assert.ok((await own(page).textContent())?.includes(full("2050", "pm")));
+      const press = (name: string) => tables.getByRole("button", { name }).click();
+      await press("2050");
+      const text = await own(page).textContent();
+      assert.ok(
+        text?.includes(full("2035", "am")) && text.includes(full("2050", "am")),
+        text ?? "",
+      );
+      await press("2035");
+      await press("2050"); // which stays on, as the last one
+      await press(words.PEAKS.pm);
+      await press(words.PEAKS.am);
+      const last = await own(page).textContent();
+      assert.ok(last?.includes(full("2050", "pm")));
+      assert.ok(!last?.includes(words.TODAY.repeat(2)) && !last?.includes("2035"));
+      const table = tables.getByRole("table", { name: words.THIS_ENTRANCE });
+      assert.equal(await table.count(), 0);
+      await tables.getByText(words.SHOW_NUMBERS).click();
+      assert.ok((await table.textContent())?.includes(full("2050", "pm")));
       await settle(page);
       await shot(page, "entrance");
       const link = hash(page);
@@ -817,7 +832,7 @@ const checks: [string, () => Promise<void>][] = [
       const whole = await open(1300, 850, `#view=${name.map(Math.round).join(",")},600`);
       const spot = await middle(whole);
       await whole.mouse.click(spot.x, spot.y);
-      await whole.getByRole("table", { name: words.TRAINS }).waitFor();
+      await whole.getByRole("figure", { name: words.TRAINS }).waitFor();
       const found = await whole.locator("#ridership h3").allTextContents();
       assert.deepEqual(found, [words.TRANSFERS, words.CROWDING, words.TRAINS]);
       await whole.close();
@@ -850,10 +865,10 @@ const checks: [string, () => Promise<void>][] = [
       const again = await open(1300, 850, link);
       await again.mouse.click(x, y);
       await again.locator("#tooltip").filter({ hasText: name.title }).waitFor();
-      const rows = again.getByRole("table", { name: words.STREET_BUSES }).locator("tbody tr");
+      const rows = again.getByRole("figure", { name: words.STREET_BUSES }).locator(".rated");
       await rows.first().waitFor();
-      const first = routesIn(name.title)[0] ?? "";
-      assert.ok((await rows.first().textContent())?.startsWith(first));
+      const names = await rows.locator("h4").allTextContents();
+      assert.deepEqual(names.sort(), [...routesIn(name.title)].sort());
       await shot(again, "bus");
       await page.close();
       await again.close();
@@ -907,7 +922,7 @@ const checks: [string, () => Promise<void>][] = [
     async () => {
       for (const hide of ["&hide=bus-routes", ""]) {
         const page = await open(1300, 850, `#station=${station("Flatbush").id}${hide}`);
-        await page.getByRole("table", { name: words.BUSES }).waitFor();
+        await page.getByRole("figure", { name: words.BUSES }).waitFor();
         await settle(page);
         const asked = await page.evaluate(() =>
           performance.getEntriesByType("resource").some(({ name }) => name.includes("buses.json")),
@@ -922,14 +937,14 @@ const checks: [string, () => Promise<void>][] = [
     "a chosen IBX station shows its transfers and buses",
     async () => {
       const page = await open(1300, 850, `#station=${station("Flatbush").id}`);
-      const rows = (name: string) => page.getByRole("table", { name }).locator("tbody tr");
+      const rows = (name: string) => page.getByRole("figure", { name }).locator(".rated");
       await rows(words.BUSES).first().waitFor();
       assert.equal(await rows(words.TRANSFERS).count(), 1);
-      assert.ok((await rows(words.BUSES).count()) > 8);
+      assert.ok((await rows(words.BUSES).count()) > 4);
       const inner = await page
         .locator("#section-stations")
         .evaluate((section) => section.scrollWidth - section.clientWidth);
-      assert.equal(inner, 0, "the tables are too wide");
+      assert.equal(inner, 0, "the charts are too wide");
       await shot(page, "ibx-station");
       await page.locator("#station").selectOption(station("Eliot").id);
       await page.getByText(words.NO_FORECASTS).waitFor();

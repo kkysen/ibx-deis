@@ -3,7 +3,7 @@
 import { DECK_PATTERN, type GroupId, SWITCHES, type SwitchId, symbolSize } from "../map/layers.ts";
 import type { Station } from "../map/mapdata.ts";
 import { button, iconButton, link, make, options } from "./dom.ts";
-import type { When } from "./forecasts.ts";
+import type { Chosen } from "./forecasts.ts";
 import { Navigation, type Section } from "./navigation.ts";
 import { Ridership } from "./ridership.ts";
 import * as words from "./strings.ts";
@@ -19,7 +19,7 @@ export interface Actions {
   save: (format: Format, longSide: number) => Promise<string>;
   opened: (section: Section) => void;
   changed: () => void; // another section shows, or none does
-  when: (when: When) => void;
+  when: (chosen: Chosen) => void;
 }
 
 const GROUPS = Object.keys(words.GROUPS) as GroupId[];

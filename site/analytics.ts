@@ -48,7 +48,7 @@ export interface Events {
   section_opened: { section: string };
   /** The tables of a station or an entrance, by what they're about, and which numbers they show. */
   ridership_shown: { about: string; entrance: boolean };
-  ridership_changed: { year: string; peak: string };
+  ridership_changed: { years: readonly string[]; peaks: readonly string[] };
   picture_saved: { format: string; long_side: number | undefined; ok: boolean; ms: number };
   link_clicked: { href: string };
   time_spent: Spent & Partial<Loads>;

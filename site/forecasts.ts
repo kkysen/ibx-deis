@@ -149,11 +149,50 @@ export const fullness = ({ ratio, grade }: Use): string => `${Math.round(ratio *
 /** The pages of the PDF that some rows are from. */
 export const pagesOf = (
   rows: readonly { pages: Partial<Record<Year, number>> }[],
-  year: Year,
-): number[] => [...new Set(rows.flatMap(({ pages }) => pages[year] ?? []))].sort((a, b) => a - b);
+  years: readonly Year[],
+): number[] =>
+  [...new Set(rows.flatMap(({ pages }) => years.flatMap((year) => pages[year] ?? [])))].sort(
+    (a, b) => a - b,
+  );
 
-/** Which of the numbers show. */
+/** A year and a rush hour that there are numbers for. */
 export interface When {
   year: Year;
   peak: Peak;
 }
+
+/** Which of the numbers show: at least one year, and one rush hour. */
+export interface Chosen {
+  years: readonly Year[];
+  peaks: readonly Peak[];
+}
+
+/** Each year and rush hour that's chosen, in order. */
+export const whensOf = ({ years, peaks }: Chosen): When[] =>
+  years.flatMap((year) => peaks.map((peak) => ({ year, peak })));
+
+/** Every value in order, with one of them turned on or off, though the last one stays on. */
+export function toggled<Value>(
+  all: readonly Value[],
+  on: readonly Value[],
+  value: Value,
+): readonly Value[] {
+  const next = all.filter((each) => on.includes(each) !== (each === value));
+  return next.length ? next : on;
+}
+
+/** Both directions of each route together, in the order that the routes first come in. */
+export function byRoute(loads: readonly Load[]): Load[][] {
+  const routes = new Map<string, Load[]>();
+  for (const load of loads) routes.set(load.route, [...(routes.get(load.route) ?? []), load]);
+  return [...routes.values()];
+}
+
+/** The most riders of any of these, in any year, whichever ones show. */
+export const mostRiders = (loads: readonly Load[]): number =>
+  Math.max(
+    0,
+    ...loads.flatMap(({ riders }) =>
+      Object.values(riders).flatMap((year) => Object.values(year).flat()),
+    ),
+  );

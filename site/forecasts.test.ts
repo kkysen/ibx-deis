@@ -9,6 +9,8 @@ import {
   loadsOf,
   pagesOf,
   subjectOf,
+  toggled,
+  whensOf,
 } from "./forecasts.ts";
 import { LEADS, WAY } from "./strings.ts";
 
@@ -112,9 +114,20 @@ test("a line's two directions are one row", () => {
 
 test("numbers and codes are written for people", () => {
   expect(fullness({ ins: 1, outs: 2, ratio: 1.56, grade: "E" })).toBe("156% E");
-  expect(pagesOf([way("S1"), way("S2")], "2035")).toEqual([18]);
+  expect(pagesOf([way("S1"), way("S2")], ["2035"])).toEqual([18]);
   expect(LEADS("SB-Man")).toBe("Southbound (Manhattan)");
   expect(LEADS("down to exit")).toBe("Down to exit");
   expect(WAY("stairs", "S1/M1")).toBe("Stairs S1/M1");
   expect(WAY("stairs", "New A/C Platform Stair")).toBe("New A/C Platform Stair");
+});
+
+test("a year or rush hour can be turned on beside another, but the last one stays on", () => {
+  const years = ["2035", "2050"] as const;
+  expect(toggled(years, ["2050"], "2035")).toEqual(["2035", "2050"]);
+  expect(toggled(years, years, "2035")).toEqual(["2050"]);
+  expect(toggled(years, ["2050"], "2050")).toEqual(["2050"]);
+  expect(whensOf({ years, peaks: ["am"] })).toEqual([
+    { year: "2035", peak: "am" },
+    { year: "2050", peak: "am" },
+  ]);
 });

@@ -177,7 +177,7 @@ export const TRANSFERS_NOTE =
 export const CROWDING = "Crowding in the station";
 export const THIS_ENTRANCE = "Crowding at this entrance";
 export const CROWDING_NOTE =
-  "Percentages compare use in the busiest 15 minutes with the most it's designed for, so over 100% is too much. Letters are DEIS grades from A (free-flowing) to F (over capacity), and small numbers count the people passing through then.";
+  "Each bar compares the busiest 15 minutes with what that stair, escalator, or row of turnstiles is designed to handle, today, without the IBX, and with it. Past the 100% line, it's over that design limit. Letters are grades from the MTA's Draft Environmental Impact Statement, from A (free-flowing) to F (most crowded).";
 export const CROWDING_CODES =
   "Codes such as S1/M1 or P2/P4 are the MTA's own names for each stair. The DEIS doesn't say where in the station each one is.";
 export const LIKELY_ENTRANCE =
@@ -210,6 +210,10 @@ export const WITH = "With IBX";
 export const YEAR = "Forecast year";
 export const PEAK = "Rush hour";
 export const PEAKS: Record<Peak, string> = { am: "Morning", pm: "Evening" };
+export const WHEN = (year: string, peak: Peak): string => `${year} ${PEAKS[peak].toLowerCase()}`;
+export const SHOW_NUMBERS = "Show numbers";
+export const FULL = "100%"; // all that a stair or row of turnstiles is designed for
+export const IN_AND_OUT = (ins: string, outs: string): string => `${ins} in, ${outs} out`;
 export const DIRECTIONS: Record<Load["direction"], string> = {
   N: "Northbound",
   S: "Southbound",

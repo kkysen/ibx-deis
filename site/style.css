@@ -23,6 +23,13 @@
   --accent: #b2175c;
   --tint: #fff0f6;
   --pink: #f04e98;
+  /* In charts: riders without the IBX and with it, and how crowded a stair is. */
+  --without: #8a96a8;
+  --with: #d83c85;
+  --good: #0aac23;
+  --warning: #fbb315;
+  --serious: #f18a59;
+  --critical: #dc3c3d;
   --shadow: 0 2px 6px #11244014, 0 5px 18px #1124400d;
   --side: 1rem;
   color-scheme: light dark;
@@ -412,6 +419,21 @@ h2 + .row {
   color: var(--accent);
   background: var(--tint);
 }
+/* More than one of these can be on, so each that's on has a check. */
+.choice.many {
+  gap: 0.25rem;
+  background: none;
+}
+.choice.many button {
+  padding-inline: 0.2rem;
+  background: var(--surface);
+}
+.choice.many button[aria-pressed="true"] {
+  background: var(--tint);
+}
+.choice.many button[aria-pressed="true"]::before {
+  content: "\2713\a0" / "";
+}
 #section-save .row button {
   flex: 1;
 }
@@ -543,6 +565,126 @@ th small {
 td .over {
   color: var(--accent);
   font-weight: 700;
+}
+.chart {
+  font-size: 0.75rem;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.rated {
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+h4 {
+  margin: 0 0 0.25rem;
+  font-size: 0.8125rem;
+}
+h4 small {
+  margin-left: 0.4rem;
+  color: var(--quiet);
+  font-size: 0.6875rem;
+  font-weight: 400;
+}
+.chart .when {
+  margin: 0.4rem 0 0.15rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+.chart .name,
+.people,
+.legend,
+.full {
+  color: var(--quiet);
+}
+.bars {
+  display: grid;
+  grid-template-columns: 4.75rem 1fr;
+  align-items: center;
+  margin: 0.2rem 0;
+}
+.line {
+  display: grid;
+  grid-template-columns: 1fr 2.75rem;
+  align-items: center;
+  text-align: right;
+}
+.track {
+  position: relative;
+  display: block;
+  height: 0.5rem;
+}
+.bar {
+  display: block;
+  height: 100%;
+  border-radius: 0 0.2rem 0.2rem 0;
+  background: var(--with);
+}
+.bar.without {
+  background: var(--without);
+}
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.4rem 0 0;
+}
+.legend .bar {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 0.15rem;
+}
+.legend .with {
+  margin-left: 0.6rem;
+}
+.crowd {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  column-gap: 0.5rem;
+  margin: 0.25rem 0;
+}
+.crowd .people {
+  text-align: right;
+}
+.crowd .track {
+  grid-column: 1 / -1;
+}
+.grade-A,
+.grade-B,
+.grade-C {
+  background: var(--good);
+}
+.grade-D {
+  background: var(--warning);
+}
+.grade-E {
+  background: var(--serious);
+}
+.grade-F {
+  background: var(--critical);
+}
+.mark {
+  position: absolute;
+  inset-block: 0 -0.15rem;
+  border-left: 2px solid var(--ink);
+}
+.full {
+  position: relative;
+  height: 1rem;
+  margin: 0.4rem 0 0;
+}
+.full-mark {
+  position: absolute;
+  translate: -50%;
+}
+table + h4,
+.note + h4 {
+  margin-top: 1.25rem;
+}
+.numbers summary {
+  margin: 1rem 0 0.75rem;
+  cursor: pointer;
+  color: var(--link);
+  font-size: 0.8125rem;
 }
 /* The map stays light, like the paper maps it comes from. */
 .workspace {
