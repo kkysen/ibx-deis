@@ -22,12 +22,13 @@ STROKE = 1.3  # pixels: half the width of a printed outline
 BESIDE = 14.0  # pixels: how far from a track a platform can be
 AROUND = 30.0  # pixels: how far from a track its outline can be
 FULL = (185.0, 240.0)  # pixels: how long a platform is
-PART = 95.0  # pixels: the shortest piece of one to look for the rest of
+PART = 75.0  # pixels: the shortest piece of one to look for the rest of
 STATION = 300.0  # pixels: how far from a station's marker the middle of its platform can be
 WIDE = (4.1, 21.0)  # pixels: how wide it is
 NARROW = 3.5  # pixels: the same for a piece of one, which dots can cut lengthwise
 FILLED = 0.55  # the least of a strip that has to be inside the outline
 BIT = 25.0  # square pixels: a smaller hole in the ink isn't a piece of a platform
+NEXT = 70.0  # pixels: how far past the ends of what's known of one to look for more
 INSIDE = 0.7  # the least of a piece that has to be in line with the others
 SAG = 0.6  # pixels: a strip that bends less than this is straight
 STEP = 8.0  # pixels between the points of a curved side
@@ -174,11 +175,21 @@ def whole_strip(piece: Polygon, spaces: STRtree) -> Strip | None:
     strip = strip_of([piece])
     if strip is None or strip.long < PART or strip.filled < FILLED or 2 * strip.half < NARROW:
         return None
-    if strip.long < FULL[0]:
-        line = strip.outline(STROKE, reach=FULL[1] - strip.long)
+    pieces = [piece]
+    while strip.long < FULL[0]:
+        # A step at a time, since a short piece doesn't show the exact direction of the rest.
+        line = strip.outline(STROKE, reach=min(NEXT, FULL[1] - strip.long))
         others = [spaces.geometries[i] for i in spaces.query(line, "intersects").tolist()]
-        inside = [each for each in others if each.intersection(line).area > INSIDE * each.area]
-        strip = strip_of([piece, *(each for each in inside if each is not piece)])
+        fresh = [
+            each
+            for each in others
+            if each.intersection(line).area > INSIDE * each.area
+            and all(each is not known for known in pieces)
+        ]
+        if not fresh:
+            break
+        pieces += fresh
+        strip = strip_of(pieces)
         if strip is None:
             return None
     fits = WIDE[0] < 2 * strip.half < WIDE[1] and FULL[0] < strip.long + 2 * BREAK < FULL[1]
