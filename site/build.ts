@@ -7,6 +7,7 @@
  * The page links whichever of them it's given.
  */
 
+import { execFileSync } from "node:child_process";
 import { rm } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { ink } from "../map/ink.ts";
@@ -15,6 +16,20 @@ import { escapeXml } from "../map/svg.ts";
 import * as words from "./strings.ts";
 
 const here = import.meta.dir;
+const root = join(here, "..");
+const git = (...args: string[]) =>
+  execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+if (git("rev-parse", "--is-shallow-repository") === "true") {
+  throw new Error("The site version counts commits and requires the full Git history.");
+}
+const project = Bun.TOML.parse(await Bun.file(join(root, "pyproject.toml")).text()) as {
+  project: { version: string };
+};
+const [major, minor] = project.project.version.split(".");
+const version = `${major}.${minor}.${git("rev-list", "--count", "HEAD")}`;
+const commit = git("rev-parse", "HEAD");
+const commitDate = git("log", "-1", "--format=%cI");
+const modified = git("status", "--porcelain") !== "";
 const out = join(here, "dist");
 await rm(out, { recursive: true, force: true });
 await Bun.build({
@@ -26,7 +41,15 @@ await Bun.build({
   publicPath: "./",
   naming: { entry: "[name].[ext]", asset: "[name].[ext]" },
 });
-const fill = { TITLE: words.TITLE, DESCRIPTION: words.DESCRIPTION, NO_SCRIPT: words.NO_SCRIPT };
+const fill = {
+  TITLE: words.TITLE,
+  DESCRIPTION: words.DESCRIPTION,
+  NO_SCRIPT: words.NO_SCRIPT,
+  VERSION: `v${version}${modified ? " (modified)" : ""}`,
+  COMMIT: commit,
+  SHORT_COMMIT: commit.slice(0, 7),
+  COMMIT_DATE: commitDate,
+};
 let page = await Bun.file(join(here, "index.html")).text();
 for (const [name, text] of Object.entries(fill))
   page = page.replaceAll(`{{${name}}}`, escapeXml(text));

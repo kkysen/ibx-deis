@@ -185,6 +185,19 @@ a {
   white-space: nowrap;
   pointer-events: none;
 }
+.version {
+  position: fixed;
+  z-index: 5;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: max(0.75rem, env(safe-area-inset-right));
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  font-size: 0.75rem;
+}
+.version summary {
+  cursor: pointer;
+}
 .credit {
   position: absolute;
   right: 0;

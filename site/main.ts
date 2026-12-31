@@ -245,5 +245,16 @@ const box = make("div", {
 });
 page.append(box);
 document.body.append(page);
+const commitTime = document.querySelector<HTMLTimeElement>(".version time");
+if (commitTime) {
+  commitTime.textContent = new Date(commitTime.dateTime).toLocaleString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
 const header: Header = JSON.parse(document.getElementById("header")?.textContent ?? "");
 start(header, box, page);

@@ -12,6 +12,11 @@
     <script type="module" src="main.js"></script>
   </head>
   <body>
+    <details class="version">
+      <summary>{{VERSION}}</summary>
+      <div>Commit <a href="https://github.com/kkysen/ibx-deis/commit/{{COMMIT}}" target="_blank" rel="noreferrer">{{SHORT_COMMIT}}</a></div>
+      <time datetime="{{COMMIT_DATE}}">{{COMMIT_DATE}}</time>
+    </details>
     <script type="application/json" id="header">"{{HEADER}}"</script>
     <noscript><a href="ibx-map.svg">{{NO_SCRIPT}}</a></noscript>
   </body>

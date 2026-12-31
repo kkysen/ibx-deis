@@ -4,6 +4,7 @@
  */
 
 import { strict as assert } from "node:assert";
+import { execFileSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -149,6 +150,30 @@ const checks: [string, () => Promise<void>][] = [
       await page.getByRole("button", { name: words.RESET, exact: true }).click();
       assert.equal(await page.locator("#panel li input:not(:checked)").count(), 1);
       await shot(page, "desktop");
+      await page.close();
+    },
+  ],
+  [
+    "the build version, commit, and date",
+    async () => {
+      const page = await open(1300, 850);
+      const git = (...args: string[]) =>
+        execFileSync("git", args, { cwd: join(import.meta.dir, ".."), encoding: "utf8" }).trim();
+      const version = page.locator(".version");
+      assert.match(
+        (await version.locator("summary").textContent()) ?? "",
+        new RegExp(`^v\\d+\\.\\d+\\.${git("rev-list", "--count", "HEAD")}( \\(modified\\))?$`),
+      );
+      await version.locator("summary").click();
+      const commit = git("rev-parse", "HEAD");
+      assert.equal(
+        await version.locator("a").getAttribute("href"),
+        `https://github.com/kkysen/ibx-deis/commit/${commit}`,
+      );
+      assert.equal(
+        await version.locator("time").getAttribute("datetime"),
+        git("log", "-1", "--format=%cI"),
+      );
       await page.close();
     },
   ],
