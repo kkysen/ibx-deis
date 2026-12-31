@@ -4,8 +4,8 @@ import type { SwitchId } from "../map/layers.ts";
 import type { MapData, Point } from "../map/mapdata.ts";
 import { render } from "../map/render.ts";
 import { FONT } from "../map/text.ts";
-import { iconButton, make } from "./dom.ts";
-import { FILES, reloadIfOld } from "./files.ts";
+import { button, iconButton, make } from "./dom.ts";
+import { FILES, isOld } from "./files.ts";
 import { Overview } from "./overview.ts";
 import { type Format, Panel } from "./panel.ts";
 import { download, FONTS, fontCss, svgBlob, toPng } from "./save.ts";
@@ -44,11 +44,20 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
     finished: () => viewer.redraw(),
     failed: () => {
       status.hidden = false;
-      void reloadIfOld();
+      void isOld().then((old) => old && location.reload());
     },
   });
   const overview = new Overview(map);
   const status = make("p", { id: "loading", role: "status", hidden: true }, words.LOAD_FAILED);
+  const update = make(
+    "div",
+    { className: "update", role: "status", hidden: true },
+    words.NEW_VERSION,
+    button(words.RELOAD, () => location.reload()),
+  );
+  const checkVersion = async () => {
+    if (document.visibilityState === "visible" && (await isOld())) update.hidden = false;
+  };
   const stations = alongLine(map.stations);
   const tooltip = new Tooltip(box);
   let state = fromHash(location.hash, stations);
@@ -217,7 +226,7 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
   box.append(tooltip.element);
   main.append(...panel.navigation.parts);
   panel.navigation.adapt();
-  box.after(status, bar, credit, controls);
+  box.after(status, bar, credit, controls, update);
   viewer.resize();
 
   const follow = (smooth: boolean) => {
@@ -242,6 +251,9 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
     overview.context = image;
     viewer.redraw();
   });
+  // Browsers can open a page they kept, and a page can stay open for days.
+  void checkVersion();
+  document.addEventListener("visibilitychange", checkVersion);
   // Until then, the stations' names are in another font.
   void document.fonts.load(`bold 1em ${FONT}`).then(() => viewer.redraw());
 }

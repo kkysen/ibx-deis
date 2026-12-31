@@ -331,16 +331,41 @@ const checks: [string, () => Promise<void>][] = [
       const index = await Bun.file(join(DIST, "index.html")).text();
       // The first answer is what a browser kept, and its files are gone.
       let asked = 0;
-      await page.route(address, (route) =>
-        route.fulfill({
-          contentType: "text/html",
-          body: asked++ ? index : index.replaceAll(folder, "files-old"),
-        }),
-      );
+      await page.route(address, (route) => {
+        const old = route.request().isNavigationRequest() && asked++ === 0;
+        const body = old ? index.replaceAll(folder, "files-old") : index;
+        return route.fulfill({ contentType: "text/html", body });
+      });
       await page.goto(address);
       await page.waitForSelector('#map[aria-busy="false"]');
       assert.equal(asked, 2);
       await page.close();
+    },
+  ],
+  [
+    "a page left open offers to reload to a new version",
+    async () => {
+      for (const [width, height] of [
+        [390, 844],
+        [1300, 850],
+      ] as const) {
+        const page = await open(width, height);
+        const update = page.locator(".update");
+        assert.ok(await update.isHidden());
+        const index = await Bun.file(join(DIST, "index.html")).text();
+        const body = index.replaceAll(folder, "files-new");
+        await page.route(address, (route) => route.fulfill({ contentType: "text/html", body }));
+        await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+        await update.waitFor();
+        await shot(page, `update-${width}`);
+        await page.unroute(address);
+        const loaded = page.waitForEvent("load");
+        await update.getByRole("button", { name: words.RELOAD }).click();
+        await loaded;
+        await settle(page);
+        assert.ok(await update.isHidden());
+        await page.close();
+      }
     },
   ],
   [

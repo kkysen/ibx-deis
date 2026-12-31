@@ -11,6 +11,8 @@ export const PREVIEW =
   "Map of the proposed Interborough Express as a thick pink line with station names, from Brooklyn Army Terminal to Roosevelt Avenue";
 
 export const LOAD_FAILED = "The map didn't load. Check your connection and reload the page.";
+export const NEW_VERSION = "New version available.";
+export const RELOAD = "Reload";
 export const NO_SCRIPT = "This map needs JavaScript. You can open the full map as an SVG instead.";
 
 export const MAP_LABEL = "Map";
