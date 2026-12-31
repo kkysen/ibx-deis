@@ -195,6 +195,7 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
   );
   box.append(tooltip.element);
   main.append(...panel.navigation.parts);
+  panel.navigation.adapt();
   box.after(status, bar, credit, controls);
   viewer.resize();
 

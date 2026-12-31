@@ -72,10 +72,8 @@ main {
   inset: 0;
   display: grid;
   grid-template:
-    "brand" auto
     "map" minmax(0, 1fr)
-    "panel" auto
-    "tabs" auto / minmax(0, 1fr);
+    "panel" auto / minmax(0, 1fr);
   overflow: hidden;
 }
 :focus-visible {
@@ -160,11 +158,9 @@ button:where(:active) {
   grid-area: brand;
   display: flex;
   align-items: center;
-  gap: 0.625rem;
+  gap: 0.5rem;
   z-index: 3;
-  padding: calc(0.65rem + env(safe-area-inset-top)) var(--side) 0.65rem;
-  border-bottom: 1px solid var(--rule);
-  background: var(--paper);
+  padding-bottom: 0.75rem;
 }
 .brand > div {
   flex: 1;
@@ -223,36 +219,63 @@ button:where(:active) {
   color: var(--ink);
 }
 
+/* On a phone, the tabs are a small row of symbols that floats over the map's corner. */
 nav {
-  grid-area: tabs;
+  grid-area: map;
+  place-self: end;
   z-index: 2;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-top: 1px solid var(--rule);
-  padding: 0.25rem 0.5rem calc(0.3rem + env(safe-area-inset-bottom));
-  background: var(--paper);
+  display: flex;
+  margin: 0 calc(3.375rem + env(safe-area-inset-right)) var(--low) 0;
+}
+nav,
+.controls {
+  --low: calc(1.375rem + env(safe-area-inset-bottom));
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  box-shadow:
+    var(--shadow),
+    0 0 0 1px #142b471a;
+  overflow: hidden;
 }
 nav button {
   display: flex;
-  flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 0.22rem;
-  padding: 0.55rem 0.25rem;
-  min-height: 3.6rem;
+  gap: 0.35rem;
+  border-radius: 0;
+  padding: 0;
+  width: 2.625rem;
+  min-height: 2.5rem;
   background: transparent;
   color: var(--quiet);
   font-size: 0.75rem;
 }
+nav .glyph,
+.controls .glyph {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+nav button > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 nav button[aria-expanded="true"] {
   color: var(--accent);
   background: var(--tint);
+}
+main:has(#panel:not([hidden])) :is(nav, .controls) {
+  --low: 1.375rem;
 }
 #open {
   position: absolute;
   left: max(0.875rem, env(safe-area-inset-left));
   top: max(0.875rem, env(safe-area-inset-top));
   z-index: 3;
+  width: 2.25rem;
+  min-height: 2.25rem;
   box-shadow: var(--shadow);
   background: var(--paper);
 }
@@ -261,25 +284,29 @@ nav button[aria-expanded="true"] {
   display: flex;
   flex-direction: column;
   z-index: 1;
-  height: min(44dvh, 28rem);
+  max-height: min(42dvh, 26rem);
+  padding-bottom: env(safe-area-inset-bottom);
   min-height: 0;
   background: var(--paper);
   box-shadow: 0 -4px 18px #11244010;
   border-top: 1px solid var(--rule);
 }
 #panel.expanded {
-  height: max(40dvh, calc(100dvh - 15rem - env(safe-area-inset-bottom)));
+  max-height: calc(100dvh - 12rem);
 }
 .grip {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 2.75rem;
+  flex: none;
+  min-height: 2rem;
 }
 .handle {
   position: absolute;
   inset: 0 3.5rem;
+  min-height: 0;
+  padding: 0;
   background: transparent;
   cursor: grab;
   touch-action: none;
@@ -297,6 +324,7 @@ nav button[aria-expanded="true"] {
 .grip .icon {
   margin-left: auto;
   margin-right: 0.3rem;
+  min-height: 2rem;
   color: var(--quiet);
 }
 section {
@@ -406,7 +434,6 @@ input[type="checkbox"] {
   grid-area: map;
   position: relative;
   overflow: hidden;
-  container-type: size;
   isolation: isolate;
   background: #fff;
 }
@@ -417,6 +444,9 @@ input[type="checkbox"] {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+}
+#map.over-station {
+  cursor: pointer;
 }
 #map:active {
   cursor: grabbing;
@@ -452,26 +482,25 @@ input[type="checkbox"] {
 }
 .controls {
   position: absolute;
-  right: max(0.875rem, env(safe-area-inset-right));
-  bottom: 2.25rem;
+  right: max(0.5rem, env(safe-area-inset-right));
+  bottom: var(--low);
   display: grid;
-  border-radius: 0.875rem;
-  background: var(--paper);
-  box-shadow:
-    var(--shadow),
-    0 0 0 1px #142b471a;
-  overflow: hidden;
 }
 .controls .icon {
   border-radius: 0;
+  width: 2.5rem;
+  min-height: 2.5rem;
 }
-.controls .icon + .icon {
-  border-top: 1px solid var(--rule);
+/* Fingers pinch instead. */
+@media (pointer: coarse) {
+  .controls .icon:not(:last-child) {
+    display: none;
+  }
 }
 .scale {
   position: absolute;
-  bottom: 0.65rem;
-  left: max(0.875rem, env(safe-area-inset-left));
+  bottom: max(0.5rem, env(safe-area-inset-bottom));
+  left: max(0.5rem, env(safe-area-inset-left));
   border: solid #243247;
   border-width: 0 2px 2px;
   color: #19243a;
@@ -490,24 +519,12 @@ input[type="checkbox"] {
   position: absolute;
   right: 0;
   bottom: 0;
-  padding: 0.2rem 0.625rem;
+  padding: 0.1rem 0.4rem;
   border-radius: 0.35rem 0 0;
-  background: #ffffffdb;
+  background: #ffffffb3;
   color: #445069;
-  font-size: 0.6875rem;
+  font-size: 0.625rem;
   text-decoration: none;
-}
-@container (height < 14rem) {
-  .controls {
-    display: flex;
-    right: 0.5rem;
-    top: 0.5rem;
-    bottom: auto;
-  }
-  .controls .icon + .icon {
-    border-top: 0;
-    border-left: 1px solid var(--rule);
-  }
 }
 @media (hover: hover) {
   button:not(:disabled):hover,
@@ -524,7 +541,7 @@ input[type="checkbox"] {
     grid-template:
       "brand map" auto
       "tabs map" auto
-      "panel map" minmax(0, 1fr) / clamp(20.75rem, 30vw, 23rem) minmax(0, 1fr);
+      "panel map" minmax(0, 1fr) / clamp(18rem, 24vw, 21rem) minmax(0, 1fr);
     padding-left: env(safe-area-inset-left);
   }
   .brand,
@@ -533,26 +550,47 @@ input[type="checkbox"] {
     border-right: 1px solid var(--rule);
   }
   .brand {
-    padding: calc(1rem + env(safe-area-inset-top)) 0.5rem 0.875rem var(--side);
-    border-bottom: 0;
+    padding: calc(0.5rem + env(safe-area-inset-top)) 0.375rem 0.25rem var(--side);
+    background: var(--paper);
+  }
+  .brand h1,
+  .brand p {
+    white-space: nowrap;
+  }
+  .brand > img {
+    width: 1.75rem;
+    height: 1.75rem;
   }
   .brand .icon {
     display: grid;
-    width: 2rem;
+    width: 1.75rem;
     color: var(--quiet);
   }
-  .brand > img {
-    width: 2.5rem;
-    height: 2.5rem;
-  }
   nav {
-    border-top: 0;
+    grid-area: tabs;
+    place-self: stretch;
+    margin: 0;
     border-bottom: 1px solid var(--rule);
-    padding: 0.25rem 0.75rem 0.75rem;
+    border-radius: 0;
+    padding: 0.125rem 0.625rem 0.375rem;
+    background: var(--paper);
+    box-shadow: none;
+  }
+  nav button {
+    flex: auto;
+    border-radius: 0.5rem;
+    width: auto;
+    min-height: 2.125rem;
+  }
+  nav button > span {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
   }
   #panel,
   #panel.expanded {
-    height: auto;
+    max-height: none;
     border-top: 0;
     box-shadow: none;
     padding-bottom: env(safe-area-inset-bottom);
@@ -560,8 +598,12 @@ input[type="checkbox"] {
   .grip {
     display: none;
   }
+  .controls .icon {
+    width: 2.25rem;
+    min-height: 2.25rem;
+  }
   section {
-    padding-top: 1rem;
+    padding-top: 0.75rem;
     font-size: 0.875rem;
   }
   .group li .check {

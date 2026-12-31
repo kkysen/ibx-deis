@@ -4,6 +4,8 @@ import { icon, iconButton, make } from "./dom.ts";
 import * as words from "./strings.ts";
 
 export const SIDE = matchMedia("(min-width: 48rem), (min-width: 34rem) and (max-height: 32rem)");
+/** A phone on its side isn't. */
+const ROOMY = matchMedia("(min-height: 32rem)");
 
 const SECTIONS = [
   ["stations", words.STATIONS],
@@ -15,6 +17,7 @@ type Section = (typeof SECTIONS)[number][0];
 
 export class Navigation {
   readonly element = make("aside", { id: "panel" });
+  readonly #brand = make("header", { className: "brand" });
   readonly #tabs = make("nav", { aria: { label: words.SECTIONS } });
   readonly #handle = make("button", { type: "button", className: "handle" });
   readonly #dismiss = iconButton("close", words.CLOSE_PANEL, () => this.close());
@@ -27,9 +30,8 @@ export class Navigation {
   constructor(private readonly sections: Record<Section, HTMLElement>) {
     this.#open.id = "open";
     this.#open.setAttribute("aria-controls", "panel");
-    const header = make(
-      "header",
-      { className: "brand" },
+    const header = this.#brand;
+    header.append(
       make("img", { src: "icon.svg", alt: "", width: 36, height: 36 }),
       make("div", {}, make("h1", {}, words.TITLE), make("p", {}, words.AUTHOR)),
     );
@@ -54,23 +56,26 @@ export class Navigation {
           },
         },
         icon(id),
-        text,
+        make("span", {}, text),
       );
       this.#buttons.set(id, tab);
       this.#tabs.append(tab);
       this.element.append(section);
     }
-    this.parts = [header, this.#tabs, this.element, this.#open];
-    const adapt = () => {
-      this.#expand(false);
-      if (SIDE.matches) this.show(this.#current);
-      else this.close(false);
-    };
-    adapt();
-    SIDE.addEventListener("change", adapt);
+    this.parts = [this.#tabs, this.element, this.#open];
+    SIDE.addEventListener("change", () => this.adapt());
   }
 
   readonly parts: HTMLElement[];
+
+  /** Fits the screen: a phone keeps its map clear until a tab is asked for, and has the title in About. */
+  adapt(): void {
+    this.#expand(false);
+    if (SIDE.matches) this.element.before(this.#brand);
+    else this.sections.about.prepend(this.#brand);
+    if (SIDE.matches && ROOMY.matches) this.show(this.#current);
+    else this.close(false);
+  }
 
   show(id: Section): void {
     this.#current = id;
