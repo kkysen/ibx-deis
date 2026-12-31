@@ -64,18 +64,42 @@ export class Overview {
 
   /** The streets and tracks past the edges of the page, which has its own. */
   surroundings(canvas: CanvasRenderingContext2D, { left, top, scale }: Camera): void {
-    const { within, hidden } = this.#shown;
-    if (within) return;
+    if (this.#shown.within) return;
     // As the tiles round them, so that there's no seam.
     const x = Math.round(-left * scale);
     const y = Math.round(-top * scale);
     const [wide, tall] = [this.#page[0] * scale, this.#page[1] * scale];
     const past = MARGIN * scale;
+    const { width, height } = canvas.canvas;
+    const right = x + Math.round(wide);
+    const bottom = y + Math.round(tall);
+    // One plain rectangle at a time, as cutting a hole for the page takes longer than all the rest of a frame.
+    const strips: Box[] = [
+      [0, 0, width, Math.min(height, y)],
+      [0, Math.max(0, bottom), width, height],
+      [0, Math.max(0, y), Math.min(width, x), Math.min(height, bottom)],
+      [Math.max(0, right), Math.max(0, y), width, Math.min(height, bottom)],
+    ];
+    for (const strip of strips) {
+      if (strip[2] <= strip[0] || strip[3] <= strip[1]) continue;
+      this.#past(canvas, strip, [x, y], [wide, tall], past, { left, top, scale });
+    }
+  }
+
+  /** One rectangle of what's past the page. */
+  #past(
+    canvas: CanvasRenderingContext2D,
+    strip: Box,
+    [x, y]: Point,
+    [wide, tall]: Point,
+    past: number,
+    { left, top, scale }: Camera,
+  ): void {
+    const { hidden } = this.#shown;
     canvas.save();
     canvas.beginPath();
-    canvas.rect(0, 0, canvas.canvas.width, canvas.canvas.height);
-    canvas.rect(x, y, Math.round(wide), Math.round(tall));
-    canvas.clip("evenodd");
+    canvas.rect(strip[0], strip[1], strip[2] - strip[0], strip[3] - strip[1]);
+    canvas.clip();
     if (this.#context && !hidden.has("other-streets")) {
       canvas.fillStyle = LAND;
       canvas.fillRect(0, 0, canvas.canvas.width, canvas.canvas.height);
