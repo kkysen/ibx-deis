@@ -1,10 +1,9 @@
 # IBX DEIS Map
 
-A combined map visualizing the [IBX](https://ibx.mta.info/) [DEIS](https://ibx.mta.info/deis/).
+A [combined map](https://kkysen.github.io/ibx-deis/) visualizing the [IBX](https://ibx.mta.info/) [DEIS](https://ibx.mta.info/deis/).
 
 This repo builds a single map of the whole Interborough Express (IBX),
 using the maps in the Draft Environmental Impact Statement (DEIS) from the Metropolitan Transportation Authority (MTA).
-The code is released under the [MIT](LICENSE) license, and the repo is at [github.com/kkysen/ibx-deis](https://github.com/kkysen/ibx-deis).
 
 ## Background
 
@@ -120,8 +119,7 @@ For anything official, use the DEIS.
 
 ## Website
 
-The website is at [kkysen.github.io/ibx-deis](https://kkysen.github.io/ibx-deis/).
-It is hosted on GitHub Pages, and GitHub Actions builds and publishes it on each push to `main`.
+The website is hosted on GitHub Pages, and GitHub Actions builds and publishes it on each push to `main`.
 
 On it, you can:
 
