@@ -37,11 +37,11 @@ and turns it into a single SVG (a scalable vector image) with real text, separat
 [`FINDINGS.md`](FINDINGS.md) sets out what we found in the DEIS, with quotes and page links,
 along with questions to ask the MTA.
 It is written for the public
-and for members of the Effective Transit Alliance (ETA) who are preparing comments on the DEIS.
+and for members of the [Effective Transit Alliance (ETA)](https://www.etany.org) who are preparing comments on the DEIS.
 These are some of the main findings:
 
 - [The Metropolitan Avenue tunnel](FINDINGS.md#1-the-metropolitan-avenue-tunnel):
-  ETA's 2024 report argued for a tunnel under All Faiths Cemetery instead of running trains on Metropolitan Avenue.
+  [ETA's 2024 report](https://etany.org/ibx-all-faiths-tunnel) argued for a tunnel under All Faiths Cemetery instead of running trains on Metropolitan Avenue.
   The MTA later chose the tunnel, which ETA counts as a major win.
 - [Service and headways](FINDINGS.md#2-service-and-headways):
   The DEIS plans a train every 5 minutes at peak, every 10 minutes during the day off-peak, and every 15 minutes overnight.
@@ -87,13 +87,13 @@ The build runs through these steps in order.
 
 ## Sources
 
-- The MTA's IBX DEIS and its 2022 Planning and Environmental Linkages (PEL) study.
-- OpenStreetMap, © OpenStreetMap contributors, available under the Open Database License (ODbL) (https://www.openstreetmap.org/copyright).
-- NYC's MapPLUTO tax lot data.
-- Outlines of bridges from NYC's planimetric database (https://data.cityofnewyork.us/d/r9cu-9r7b).
-- Industrial Business Zone boundaries from NYCEDC, which says they are for reference only.
+- The MTA's [IBX DEIS](https://ibx.mta.info/deis/) and its 2022 [Planning and Environmental Linkages (PEL) study](https://www.mta.info/document/114891).
+- [OpenStreetMap](https://www.openstreetmap.org), [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/).
+- NYC's [MapPLUTO](https://www.nyc.gov/content/planning/pages/resources/datasets/mappluto-pluto-change) tax lot data.
+- Outlines of bridges from NYC's [planimetric database](https://data.cityofnewyork.us/d/r9cu-9r7b).
+- [Industrial Business Zone](https://edc.nyc/industry/industrial/nyc-industrial-business-zones) boundaries from NYCEDC, which says they are for reference only.
 - Station data aggregated in [mta-od-data](https://github.com/kkysen/mta-od-data).
-- Station outlines processed from the map in the MTA app.
+- Station outlines processed from the map in the [MTA app](https://play.google.com/store/apps/details?id=info.mta.mymta).
 
 ## Accuracy
 
@@ -111,7 +111,7 @@ For anything official, use the DEIS.
 
 ## Website
 
-The website will be at <https://kkysen.github.io/ibx-deis/>.
+The website is at [kkysen.github.io/ibx-deis](https://kkysen.github.io/ibx-deis/).
 It is hosted on GitHub Pages, and GitHub Actions builds and publishes it on each push to `main`.
 
 On it, you can:
