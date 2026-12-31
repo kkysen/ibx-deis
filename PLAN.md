@@ -43,3 +43,5 @@ Everything asked for in this project that isn't finished yet.
   `archives.json` has 20 of 66 saved.
   The rest were refused for too many requests or had no snapshot yet;
   running `tools/archive_sources.py` again on a later day skips the saved ones.
+  Then `bun site/archived.ts archives.json` adds them to the source links on the page,
+  where 10 of the 12 documents have no archived copy yet.
