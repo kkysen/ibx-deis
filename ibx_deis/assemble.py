@@ -17,6 +17,7 @@ from ibx_deis.geometry import (
 )
 from ibx_deis.mapdata import (
     Curve,
+    Forecasts,
     MapData,
     Mark,
     MarkLayer,
@@ -97,6 +98,7 @@ def run(inputs: Inputs, out: Path) -> None:
         "stops": load_json(inputs["stops"] / "stops.json", list[Stop]),
         "curves": load_json(inputs["curves"] / "curves.json", list[Curve]),
         "temporal_separation": load_json(stretch, Stretch),
+        "forecasts": load_json(inputs["forecasts"] / "forecasts.json", Forecasts),
         "corridor": load_json(inputs["corridor"] / "corridor.json", list[Point]),
     }
     text = json.dumps(data, separators=(",", ":"), ensure_ascii=False)

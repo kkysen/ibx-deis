@@ -58,6 +58,7 @@ const MAP: MapData = {
     starts: "A",
     ends: "B",
   },
+  forecasts: { stations: [], subway: [], buses: [], near: {} },
   corridor: [],
 };
 

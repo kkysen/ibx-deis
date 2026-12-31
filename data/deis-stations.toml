@@ -1,0 +1,233 @@
+# The existing subway stations that the DEIS has forecasts for, and what each is called in its tables.
+# `name` is ours, and `names` is how the MTA's data writes it, which starts the hover text of what's in it.
+# `transfers` is its rows in Appendix Tables 5D-5 and 5D-6.
+# `stairs` is its titles in Appendix Tables 5D-9 to 5D-89, and `turnstiles` its names in Tables 5D-48 to 5D-92.
+# `weekday` is its average weekday ridership in 2024, from Table 5D-2 of Chapter 5D.
+#
+# The DEIS gives each stair's code but not where it is.
+# A `doorway` is an entrance whose stair we worked out, with how.
+# Its `place` is its latitude and longitude in the MTA's data on entrances.
+
+[[station]]
+name = "69 St"
+names = ["69 St"]
+routes = ["7"]
+ibx = "Roosevelt Av"
+weekday = 4525
+transfers = ["69th Street"]
+stairs = ["69th Street"]
+turnstiles = ["CB-R524"]
+
+# There are two stairs. S2/M2 gains more than twice as many riders as S1/M1.
+# The IBX's entrance is on the south side of Roosevelt Avenue, as this corner is,
+# and it gains more people than the other corner in Appendix 5E.
+[[station.doorway]]
+place = [40.746148, -73.896396]  # SW corner of 69th St and Roosevelt Ave
+code = "S2/M2"
+certain = false
+
+[[station.doorway]]
+place = [40.7465474, -73.8962773]  # NE corner of 69th St and Roosevelt Ave
+code = "S1/M1"
+certain = false
+
+[[station]]
+name = "Jackson Hts-Roosevelt Av/74 St-Broadway"
+names = ["Jackson Hts-Roosevelt Av", "74 St-Broadway"]
+routes = ["E", "F", "M", "R"]
+ibx = "Roosevelt Av"
+weekday = 45548
+transfers = ["Roosevelt Ave"]
+stairs = ["Jackson Heights-Roosevelt Avenue"]
+turnstiles = ["CB-323"]
+
+# The nearest stair to the IBX, and the crosswalk toward it on 73rd Street
+# gets the most crowded of any near here in Appendix 5E.
+[[station.doorway]]
+place = [40.747034, -73.892555]  # SW corner of 73rd St and Broadway
+code = "S6/M6"
+certain = false
+
+[[station]]
+name = "Middle Village-Metropolitan Av"
+names = ["Middle Village-Metropolitan Av"]
+routes = ["M"]
+ibx = "Metropolitan Av"
+weekday = 2853
+transfers = ["Metropolitan Ave"]
+stairs = []
+turnstiles = ["CB-K026"]
+
+# Its only entrance.
+[[station.doorway]]
+place = [40.7122137, -73.8892288]  # Station House
+code = "CB-K026"
+certain = true
+
+[[station]]
+name = "Wilson Av"
+names = ["Wilson Av"]
+routes = ["L"]
+ibx = "Wilson Av"
+weekday = 3049
+transfers = ["Wilson Ave"]
+stairs = ["Wilson Avenue"]
+turnstiles = ["CB-H32"]
+
+# Its only entrance.
+[[station.doorway]]
+place = [40.688805, -73.904741]  # NW corner of LIRR Bay Ridge Divide and Wilson Ave
+code = "S1A/S1B"
+certain = true
+
+[[station]]
+name = "Broadway Junction"
+names = ["Broadway Junction"]
+routes = ["A", "C", "J", "Z", "L"]
+ibx = "Atlantic Av"
+weekday = 5139
+transfers = ["Broadway-East NY", "Broadway Junction"]
+stairs = ["Broadway Junction"]
+turnstiles = ["CB-N124"]
+
+# Its only entrance.
+[[station.doorway]]
+place = [40.6783526, -73.9039332]  # SW corner of Fulton St and Van Sinderen Ave
+code = "CB-N124"
+certain = true
+
+[[station]]
+name = "Livonia Av"
+names = ["Livonia Av"]
+routes = ["L"]
+ibx = "Livonia Av"
+weekday = 1877
+transfers = ["Livonia Ave"]
+stairs = ["Livonia Avenue"]
+turnstiles = ["CB-H38"]
+
+[[station]]
+name = "Junius St"
+names = ["Junius St"]
+routes = ["3"]
+ibx = "Livonia Av"
+weekday = 1590
+transfers = ["Junius Street"]
+stairs = ["Junius Street"]
+turnstiles = []
+
+# The DEIS counts "02A/02B" as one stair from the street to the walkway.
+# These are the station's only two stairs, so each is probably one half of it.
+[[station.doorway]]
+place = [40.6633592, -73.9031178]
+code = "02A/02B"
+certain = false
+
+[[station.doorway]]
+place = [40.6634149, -73.9027336]
+code = "02A/02B"
+certain = false
+
+[[station]]
+name = "New Lots Av"
+names = ["New Lots Av"]
+routes = ["L"]
+ibx = "Linden Blvd"
+weekday = 2301
+transfers = ["New Lots Ave"]
+stairs = []
+turnstiles = []
+
+[[station]]
+name = "Flatbush Av-Brooklyn College"
+names = ["Flatbush Av-Brooklyn College"]
+routes = ["2", "5"]
+ibx = "Flatbush-Nostrand Avs"
+weekday = 12226
+transfers = ["Flatbush Ave"]
+stairs = ["Flatbush Avenue-Brooklyn College"]
+turnstiles = ["CB-R646"]
+
+# The nearest stair to the IBX, on the west side of Nostrand Avenue just north of Avenue H,
+# where Appendix 5E has most people from the IBX crossing.
+[[station.doorway]]
+place = [40.6318572, -73.9476667]
+code = "S1/M1"
+certain = false
+
+[[station]]
+name = "Avenue H"
+names = ["Avenue H"]
+routes = ["Q"]
+ibx = "E 16 St"
+weekday = 2237
+transfers = ["Avenue H"]
+stairs = ["Avenue H"]
+turnstiles = ["CB-020", "CB-020B"]
+
+[[station]]
+name = "Avenue I"
+names = ["Avenue I"]
+routes = ["F"]
+ibx = "McDonald Av"
+weekday = 1194
+transfers = ["Avenue I"]
+stairs = ["Avenue I"]
+turnstiles = ["CB-551"]
+
+# People from the IBX come down the east side of McDonald Avenue in Appendix 5E,
+# and this is the first stair that they reach.
+[[station.doorway]]
+place = [40.6261971, -73.9761687]  # NE corner of McDonald Ave and Avenue I
+code = "S4/M4"
+certain = false
+
+[[station]]
+name = "62 St/New Utrecht Av"
+names = ["62 St", "New Utrecht Av"]
+routes = ["D", "N"]
+ibx = "New Utrecht Av"
+weekday = 3625
+transfers = ["62nd St", "New Utrecht Ave"]
+stairs = ["62nd Street", "New Utrecht Avenue"]
+turnstiles = ["CB-E006", "CB-D5"]
+
+# People from the IBX cross 61st Street on the west side of 14th Avenue in Appendix 5E,
+# and this is the first stair that they reach.
+[[station.doorway]]
+place = [40.6271574, -73.9968629]
+code = "S2/M2"
+certain = false
+
+[[station]]
+name = "8 Av"
+names = ["8 Av"]
+routes = ["N"]
+ibx = "8 Av"
+weekday = 8071
+transfers = ["8th Ave"]
+stairs = ["8th Avenue"]
+turnstiles = ["CB-D2"]
+
+[[station]]
+name = "Bay Ridge Av"
+names = ["Bay Ridge Av"]
+routes = ["R"]
+ibx = "4 Av"
+weekday = 5692
+transfers = ["Bay Ridge Ave"]
+stairs = ["Bay Ridge Avenue"]
+turnstiles = ["CB-023", "CB-023A"]
+
+# Northbound trains stop on the east side of 4th Avenue, where this is the only stair.
+[[station.doorway]]
+place = [40.634768, -74.023339]  # NE corner of 4th Ave and Bay Ridge Ave
+code = "S2"
+certain = false
+
+# Of the two stairs on the southbound side, this is the nearer to the IBX,
+# and S3/P5 has about as many riders as the smaller of the station's two rows of turnstiles.
+[[station.doorway]]
+place = [40.635484, -74.0233079]  # NW corner of 4th Ave and 68th St
+code = "S3/P5"
+certain = false

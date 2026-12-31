@@ -154,6 +154,82 @@ export interface Stretch {
   ends: string;
 }
 
+export const YEARS = [
+  "2035",
+  "2050",
+] as const;
+export type Year = (typeof YEARS)[number];
+
+export const PEAKS = [
+  "am",
+  "pm",
+] as const;
+export type Peak = (typeof PEAKS)[number];
+
+/** The most people on a bus or subway line at once, in one direction, over a peak hour. */
+export interface Load {
+  route: string;
+  direction: "N" | "S" | "E" | "W";
+  riders: Partial<Record<Year, Partial<Record<Peak, [number, number]>>>>;
+  pages: Partial<Record<Year, number>>;
+}
+
+/** People changing between the IBX and one subway line's station in a peak hour. */
+export interface Transfers {
+  station: string;
+  routes: string[];
+  direction: "N" | "S";
+  riders: Partial<Record<Year, Partial<Record<Peak, number>>>>;
+  pages: Partial<Record<Year, number>>;
+}
+
+/** How busy a stair or a row of turnstiles is in the busiest 15 minutes of a peak hour. */
+export interface Use {
+  ins: number;
+  outs: number;
+  ratio: number;
+  grade: string;
+}
+
+/** A stair, an escalator, or a row of turnstiles, by the MTA's code for it. */
+export interface Way {
+  code: string;
+  leads?: string;
+  kind: "stairs" | "escalator" | "turnstiles";
+  today?: Partial<Record<Peak, Use>>;
+  without: Partial<Record<Year, Partial<Record<Peak, Use>>>>;
+  built: Partial<Record<Year, Partial<Record<Peak, Use>>>>;
+  pages: Partial<Record<Year, number>>;
+}
+
+/** An entrance whose stair is one that the DEIS counted. */
+export interface Doorway {
+  at: Point;
+  code: string;
+  certain: boolean;
+}
+
+/** An existing subway station that the DEIS has forecasts for. */
+export interface Studied {
+  name: string;
+  names: string[];
+  at: Point[];
+  routes: string[];
+  ibx: string;
+  weekday: number;
+  transfers: Transfers[];
+  ways: Way[];
+  doorways: Doorway[];
+}
+
+/** What the DEIS expects of buses and the subway, without the IBX and with it. */
+export interface Forecasts {
+  stations: Studied[];
+  subway: Load[];
+  buses: Load[];
+  near: Partial<Record<string, string[]>>;
+}
+
 export interface MapData {
   width: number;
   height: number;
@@ -167,4 +243,5 @@ export interface MapData {
   curves: Curve[];
   temporal_separation: Stretch;
   corridor: Point[];
+  forecasts: Forecasts;
 }

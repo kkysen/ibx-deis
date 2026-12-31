@@ -3,14 +3,31 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from ibx_deis.existing import forecasts as tables
 from ibx_deis.existing import freight, places, rail, stops, tracks, zones
 from ibx_deis.sources.steps import Sources
 from ibx_deis.step import Step
+
+APPENDIX_5D = "229956"  # its transit tables
 
 
 def corridor(osm: Step, affine: Step) -> Step:
     """`corridor.json`: points along the freight line, in map pixels."""
     return Step("corridor", rail.run_corridor, {"osm": osm, "affine": affine})
+
+
+def forecasts(data: Path, fetched: Sources, stops: Step, sheet_map: Step, affine: Step) -> Step:
+    """`forecasts.json`: what the DEIS expects of the subway and buses."""
+    inputs = {
+        "appendix": fetched.documents[APPENDIX_5D],
+        "stations": data / "deis-stations.toml",
+        "bus_stops": data / "bus-stops.csv",
+        "entrances": fetched.stations,
+        "stops": stops,
+        "sheet_map": sheet_map,
+        "affine": affine,
+    }
+    return Step("forecasts", tables.run, inputs)
 
 
 @dataclass(frozen=True)

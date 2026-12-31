@@ -106,6 +106,81 @@ class Stretch(TypedDict):
     ends: str
 
 
+type Year = Literal["2035", "2050"]
+type Peak = Literal["am", "pm"]
+
+
+class Load(TypedDict):
+    """The most people on a bus or subway line at once, in one direction, over a peak hour."""
+
+    route: str  # as on its sign, such as `B44+`
+    direction: Literal["N", "S", "E", "W"]
+    riders: dict[Year, dict[Peak, tuple[int, int]]]  # without the IBX, and with it
+    pages: dict[Year, int]  # of the PDF that has the numbers
+
+
+class Transfers(TypedDict):
+    """People changing between the IBX and one subway line's station in a peak hour."""
+
+    station: str  # as the DEIS writes it
+    routes: list[str]
+    direction: Literal["N", "S"]
+    riders: dict[Year, dict[Peak, int]]
+    pages: dict[Year, int]
+
+
+class Use(TypedDict):
+    """How busy a stair or a row of turnstiles is in the busiest 15 minutes of a peak hour."""
+
+    ins: int
+    outs: int
+    ratio: float  # of the people who use it to the most that it's meant for
+    grade: str  # its level of service, from A to F
+
+
+class Way(TypedDict):
+    """A stair, an escalator, or a row of turnstiles, by the MTA's code for it."""
+
+    code: str
+    leads: NotRequired[str]  # the platform it goes to, as the DEIS writes it
+    kind: Literal["stairs", "escalator", "turnstiles"]
+    today: NotRequired[dict[Peak, Use]]  # unless it isn't built yet
+    without: dict[Year, dict[Peak, Use]]
+    built: dict[Year, dict[Peak, Use]]  # with the IBX
+    pages: dict[Year, int]
+
+
+class Doorway(TypedDict):
+    """An entrance whose stair is one that the DEIS counted."""
+
+    at: Point
+    code: str
+    certain: bool  # whether it could be no other
+
+
+class Studied(TypedDict):
+    """An existing subway station that the DEIS has forecasts for."""
+
+    name: str
+    names: list[str]  # how the hover text of what's in it starts
+    at: list[Point]
+    routes: list[str]
+    ibx: str  # the IBX station beside it
+    weekday: int  # riders on an average weekday in 2024
+    transfers: list[Transfers]
+    ways: list[Way]
+    doorways: list[Doorway]
+
+
+class Forecasts(TypedDict):
+    """What the DEIS expects of buses and the subway, without the IBX and with it."""
+
+    stations: list[Studied]
+    subway: list[Load]
+    buses: list[Load]
+    near: dict[str, list[str]]  # the bus routes that stop near each IBX station
+
+
 class MapData(TypedDict):
     width: int
     height: int
@@ -119,3 +194,4 @@ class MapData(TypedDict):
     curves: list[Curve]
     temporal_separation: Stretch
     corridor: list[Point]  # points along the freight line, for names to keep off
+    forecasts: Forecasts

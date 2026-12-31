@@ -9,7 +9,7 @@ from pathlib import Path
 from ibx_deis import assemble, context, preview, render, svg
 from ibx_deis.cache import Build, at_once
 from ibx_deis.drawings.steps import drawings
-from ibx_deis.existing.steps import corridor, existing
+from ibx_deis.existing.steps import corridor, existing, forecasts
 from ibx_deis.geometry import HEIGHT
 from ibx_deis.georeference import georeference
 from ibx_deis.labels.steps import fonts, labels
@@ -50,6 +50,7 @@ def outputs(root: Path) -> Outputs:
         "curves": drawn.curves,
         "temporal_separation": drawn.temporal_separation,
         "corridor": freight_line,
+        "forecasts": forecasts(data, fetched, today.stops, traced, affine),
     }
     whole = assemble.step(
         data / "sheets.toml", traced, affine, parts, {**today.layers, **drawn.layers}
