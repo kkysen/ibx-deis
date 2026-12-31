@@ -18,6 +18,7 @@ import {
   isStationName,
   type PlacedStop,
   placeStops,
+  STOP_LINE,
   STOP_SIZE,
   spread,
 } from "./place.ts";
@@ -166,11 +167,11 @@ function deisLabels(map: MapData): Item[] {
   });
 }
 
-function stopName({ name, width, system, routes, box }: PlacedStop): Item {
+function stopName({ lines, system, routes, box }: PlacedStop): Item {
   const [left, top] = box;
   const bullets = routes.flatMap((route, i): Element[] => {
     const x = left + BULLET + i * BULLET_STEP;
-    const y = top + STOP_SIZE * 1.15 + BULLET + 6;
+    const y = top + lines.length * STOP_LINE + BULLET + 6;
     const color = system === "ibx" ? IBX_PINK : routeColor(route);
     const dark = "NQRW".includes(route);
     return [
@@ -186,11 +187,13 @@ function stopName({ name, width, system, routes, box }: PlacedStop): Item {
       }),
     ];
   });
-  const words = text(name, [left, top + STOP_SIZE * 0.9], {
-    textLength: fixed(width),
-    lengthAdjust: "spacingAndGlyphs",
-  });
-  return label({ tag: "g", children: [words, ...bullets] }, box);
+  const words = lines.map((line, i) =>
+    text(line.text, [left, top + i * STOP_LINE + STOP_SIZE * 0.9], {
+      textLength: fixed(line.width),
+      lengthAdjust: "spacingAndGlyphs",
+    }),
+  );
+  return label({ tag: "g", children: [...words, ...bullets] }, box);
 }
 
 interface PlacedCurve {

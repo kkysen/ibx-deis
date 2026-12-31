@@ -87,17 +87,18 @@ export function place(at: Point, [w, h]: Point, { page, taken, dots, others }: S
 }
 
 export const STOP_SIZE = 60;
+export const STOP_LINE = STOP_SIZE * 1.15; // from one line of a name to the next
 export const BULLET = 30; // radius
 export const BULLET_STEP = 2 * BULLET + 8;
 
 export interface PlacedStop {
-  name: string;
-  width: number;
+  lines: readonly { text: string; width: number }[];
   system: "ibx" | "subway" | "lirr";
   routes: readonly string[];
   box: Box;
 }
 
+const OPTIONAL = "(Optional Station)";
 const OWN_NAME_REACH = 250;
 const SHORT: ReadonlyMap<string, string> = new Map([
   ["ave", "av"],
@@ -128,7 +129,9 @@ export function isStationName(label: Label, stations: readonly Station[]): boole
   return stations.some(
     (station) =>
       Math.hypot(x - station.at[0], y - station.at[1]) < OWN_NAME_REACH &&
-      ` ${words(station.name)} station `.includes(` ${words(text)} `),
+      ` ${words(station.name)} station ${station.optional ? words(OPTIONAL) : ""} `.includes(
+        ` ${words(text)} `,
+      ),
   );
 }
 
@@ -157,22 +160,30 @@ export function placeStops(map: MapData, reserved: readonly Box[], measure: Meas
   const dots = [...doors.map((door) => door.at), ...map.corridor];
   const page: Box = [0, 0, map.width, map.height];
   const stops = [
-    ...map.stations.map(({ name, at }) => ({ name, at, system: "ibx" as const, routes: ["X"] })),
-    ...map.stops.map((stop) =>
-      stop.system === "lirr" ? { ...stop, name: `${stop.name} (LIRR)` } : stop,
-    ),
+    ...map.stations.map(({ name, at, optional }) => ({
+      names: optional ? [name, OPTIONAL] : [name],
+      at,
+      system: "ibx" as const,
+      routes: ["X"],
+    })),
+    ...map.stops.map(({ name, at, system, routes }) => ({
+      names: [system === "lirr" ? `${name} (LIRR)` : name],
+      at,
+      system,
+      routes,
+    })),
   ];
-  return stops.map(({ name, system, routes, at }) => {
-    const width = measure(name, STOP_SIZE);
+  return stops.map(({ names, system, routes, at }) => {
+    const lines = names.map((text) => ({ text, width: measure(text, STOP_SIZE) }));
     const size: Point = [
-      Math.max(width, routes.length * BULLET_STEP),
-      STOP_SIZE * 1.15 + (routes.length ? 2 * BULLET + 12 : 0),
+      Math.max(...lines.map(({ width }) => width), routes.length * BULLET_STEP),
+      lines.length * STOP_LINE + (routes.length ? 2 * BULLET + 12 : 0),
     ];
     const others = stops
       .map((stop) => stop.at)
       .filter((other) => Math.hypot(other[0] - at[0], other[1] - at[1]) > 1);
     const box = place(at, size, { page, taken, dots, others });
     taken.push(box);
-    return { name, width, system, routes, box };
+    return { lines, system, routes, box };
   });
 }

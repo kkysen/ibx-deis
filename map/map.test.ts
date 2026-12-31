@@ -11,7 +11,7 @@ import {
   type Station,
   type Stop,
 } from "./mapdata.ts";
-import { isStationName, place, placeStops, spread } from "./place.ts";
+import { isStationName, place, placeStops, STOP_LINE, spread } from "./place.ts";
 import { render } from "./render.ts";
 import { outline, simplify } from "./temporal.ts";
 import { boldWidth } from "./text.ts";
@@ -238,6 +238,23 @@ describe("IBX station names", () => {
     expect(drawing).toContain(">Wilson Avenue<");
     expect(drawing).toContain(">Wilson Av<");
     expect(drawing).toMatch(/id="ibx-stations"[\s\S]*fill="#f04e98"[\s\S]*>X</);
+  });
+
+  test("say when a station is optional, in place of the DEIS's small words", () => {
+    const optional: Station = { ...station, name: "Queens Blvd", optional: true };
+    const labels = [small("(Optional", true), small("Station)", true), small("(Optional", false)];
+    expect(labels.map((each) => isStationName(each, [optional]))).toEqual([true, true, false]);
+    expect(isStationName(small("(Optional", true), [station])).toBe(false);
+    const drawing = render({ ...MAP, stations: [optional], labels: [] }, { legends: false });
+    const at = (words: string) =>
+      drawing
+        .match(new RegExp(`<text x="([\\d.]+)" y="([\\d.]+)"[^>]*>${words}<`))
+        ?.slice(1)
+        .map(Number);
+    const [name, note] = [at("Queens Blvd"), at("\\(Optional Station\\)")];
+    expect(note?.[0]).toBe(name?.[0]);
+    expect(note?.[1]).toBeCloseTo((name?.[1] ?? 0) + STOP_LINE, 0);
+    expect(render({ ...MAP, stations: [station] }, { legends: false })).not.toContain("Optional");
   });
 
   test("are placed before the other names, without overlapping them", () => {
