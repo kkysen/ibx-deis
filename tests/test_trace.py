@@ -20,7 +20,13 @@ from ibx_deis.trace.forms import form
 from ibx_deis.trace.hatching import hatched
 from ibx_deis.trace.platforms import island, platforms_of
 from ibx_deis.trace.signs import center_of, circle, placed, rectangles, upright
-from ibx_deis.trace.smooth import TrackDetails, Tracks, carried_across, with_detail
+from ibx_deis.trace.smooth import (
+    TrackDetails,
+    Tracks,
+    border_dashes,
+    carried_across,
+    with_detail,
+)
 from ibx_deis.trace.sort import Sorted, sort
 from ibx_deis.trace.stations import Proposed, load_stations
 from ibx_deis.trace.straighten import completed, evened, without_chamfers, without_spikes
@@ -324,3 +330,18 @@ def test_a_track_goes_on_under_a_platform_drawn_over_it() -> None:
     first, second, _ = crossed.seen
     assert first[-1].tolist() == under[0].tolist()
     assert second[0].tolist() == under[-1].tolist()
+
+
+def test_the_border_has_the_dashes_that_line_up_and_not_the_walls() -> None:
+    def bar(x: float, y: float, wide: float, tall: float) -> Shape:
+        right, below = x + wide, y + tall
+        return {"d": f"M{x} {y}L{right} {y}L{right} {below}L{x} {below}z"}
+
+    dashes = [bar(40 * i, 0, 22, 4) for i in range(5)]
+    thin_dashes = [bar(40 * i, 500, 22, 2) for i in range(4)]
+    wall = bar(1000, 1000, 22, 2)
+    letter = bar(1500, 1000, 14, 4)
+    # The last of the thick dashes touches a building, whose outline is thin.
+    joined_on: Shape = {"d": "M200 0L222 0L222 4L212 4L212 64L211 64L211 4L200 4z"}
+    found = border_dashes([*dashes, *thin_dashes, wall], [joined_on, letter])
+    assert len(found) == 10

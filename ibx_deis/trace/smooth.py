@@ -9,6 +9,8 @@ from typing import TypedDict
 
 import cv2
 import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import KDTree
 from shapely import (
     LinearRing,
@@ -91,7 +93,10 @@ STIPPLE = 9  # pixels: the size of the dots on a park
 LETTER = 7.0  # pixels: half the widest bite that a letter takes out of the side of a park
 FRINGE = 6.0  # pixels: how far around a platform its white and its edge were traced as other things
 SCRAP = 500.0  # square pixels: a bigger building beside a platform is a real one
-LINE = 2.4  # by `form`: a thicker piece of black isn't a line
+LINE = 2.7  # by `form`: a thicker piece of black isn't a line
+BIT = 12  # pixels: the shortest piece of a track that was cut up by something over it
+BIT_WIDE = 4.0
+BIT_SOLID = 0.6  # the least of its box that a straight piece fills
 VIBRATION = 3.3  # pixels: how wide the lines of its hatching are
 NOISE = 2.0
 NEAR = 5.0  # pixels: ink this close to the edge of something known is part of it
@@ -110,6 +115,13 @@ SHORTEST = 48  # pixels: a shorter piece of freight track is something else, suc
 PIECE = 22  # pixels: the shortest piece of freight track that is by itself
 PIECE_WIDE = 3.5
 PIECE_THICK = 1.8  # by `form`
+OUTER = 1.3  # pixels: half the width of the outline of a building
+BORDER_LONG = (9.0, 40.0)  # pixels: how long the dashes of the study area's border are
+BORDER_WIDE = 6.0
+BORDER_THICK = 2.5  # by `form`: on most sheets, no wall is this thick
+BORDER_APART = 100.0  # pixels: how far from the middle of one dash the next one's can be
+BORDER_LINE = 4  # walls don't line up in this many pieces
+IN_LINE = np.cos(np.radians(15))
 PARALLEL = np.cos(np.radians(25))
 # What closes platforms in, besides what is black.
 MARKED: tuple[TracedLayer, ...] = ("ibx-stations-edge", "ibx-tracks")
@@ -321,7 +333,9 @@ def bridged(lines: list[Floats], over: BaseGeometry, streets: BaseGeometry) -> T
         gap = LineString([spots[i], spots[j]])
         is_under = gap.intersection(streets).length > MOSTLY * gap.length
         is_hidden = gap.length < HIDDEN and gap.intersection(over).length > MOSTLY * gap.length
-        if is_under or is_hidden:
+        # What was traced in two parts is cut this far apart.
+        is_cut = gap.length < 2 * NEAR
+        if is_under or is_hidden or is_cut:
             # The nearest of the ends that line up is the same track.
             pairs.append((worse + gap.length / GAP, is_under, keys[i], keys[j]))
     mates: dict[Key, Key] = {}
@@ -471,7 +485,56 @@ def thin_freight(pieces: Sequence[Shape], beside: Floats) -> list[Floats]:
         wide, tall = (np.ceil(parts[0][0].max(axis=0)) - corner + 5).astype(int).tolist()
         lines = [line + corner for line in tracks_of(ink_of(parts, corner, (wide, tall)))]
         out += [line for line in lines if runs_along(line, beside, near)]
-    return out
+    bits = [
+        rings(dash_of(each))[0]
+        for shape in pieces
+        if BIT < (each := form(shape["d"])).long <= SHORTEST
+        and each.wide < BIT_WIDE
+        and each.thick < LINE
+        and each.edge.area > BIT_SOLID * each.long * each.wide
+    ]
+    return out + [line for line in bits if runs_along(line, beside, near, BIT)]
+
+
+def border_dashes(traced: Sequence[Shape], black: Sequence[Shape]) -> list[str]:
+    """The dashes of the study area's border, without the walls that were taken for some.
+
+    Some of the dashes were traced together with buildings, so they are among what is black.
+    """
+    forms = [form(shape["d"]) for shape in traced]
+    for shape in black:
+        # Without the outlines of the buildings that a dash touches.
+        thick = polygon_of(shape["d"]).buffer(-OUTER).buffer(OUTER)
+        for part in get_parts(thick).tolist():
+            if not isinstance(part, Polygon) or part.is_empty:
+                continue
+            each = form(outline_of(part))
+            is_dash = BORDER_LONG[0] < each.long < BORDER_LONG[1] and each.wide < BORDER_WIDE
+            if is_dash and part.area > BIT_SOLID * each.long * each.wide:
+                forms.append(each)
+    if not forms:
+        return []
+    paths = [dash_of(each) for each in forms]
+    lines = [rings(path)[0] for path in paths]
+    near = KDTree(np.array([line.mean(axis=0) for line in lines])).query_pairs(BORDER_APART)
+    pairs = [(i, j) for i, j in near if lines_up(lines[i], lines[j])]
+    first, second = np.array(pairs, int).reshape(-1, 2).T
+    links = coo_matrix((np.ones(len(pairs)), (first, second)), (len(lines), len(lines)))
+    _, line_of = connected_components(links, directed=False)
+    count = np.bincount(line_of)[line_of]
+    return [
+        path
+        for path, each, others in zip(paths, forms, count.tolist(), strict=True)
+        if others >= BORDER_LINE or (others > 1 and each.thick > BORDER_THICK)
+    ]
+
+
+def lines_up(dash: Floats, other: Floats) -> bool:
+    """Whether two dashes are parts of one line."""
+    gap = other.mean(axis=0) - dash.mean(axis=0)
+    far = float(np.linalg.norm(gap))
+    ways = [(each[-1] - each[0]) / np.linalg.norm(each[-1] - each[0]) for each in (dash, other)]
+    return far > 0 and all(abs(way @ gap) > IN_LINE * far for way in ways)
 
 
 def squared(shape: Shape) -> Polygon:
@@ -639,6 +702,7 @@ def run(inputs: Inputs, out: Path) -> None:
     rest = leftover(black, known, unread)
     dark = bridged(thick + thin_freight(rest, beside), over, streets)
     freights = STRtree([LineString(line).buffer(NEAR) for line in dark.seen])
+    unknown_black = leftover([shape["d"] for shape in rest], freights, unread)
     letters = unary_union([over, *unread]).buffer(NICK)
     lines = [LineString(line) for line in (*red.seen, *dark.seen)]
     ink = unary_union([*(polygon_of(shape["d"]) for shape in rest), *lines])
@@ -674,12 +738,12 @@ def run(inputs: Inputs, out: Path) -> None:
         "freight-tracks": [{"d": path_data(line)} for line in dark.seen],
         "ibx-tracks-under": under,
         "freight-tracks-under": [{"d": path_data(line)} for line in dark.under],
-        "study-area": [{"d": dash_of(form(shape["d"]))} for shape in shapes["study-area"]],
+        "study-area": [{"d": data} for data in border_dashes(shapes["study-area"], unknown_black)],
         "no-impact": [{"d": boxed(corner, side)} for corner, side in boxes],
         "other-lines": without_station_names(
             [
                 shape
-                for shape in leftover([shape["d"] for shape in rest], freights, unread)
+                for shape in unknown_black
                 if not in_any(form(shape["d"]), replaced)
             ],
             sheet_map["stations"],
