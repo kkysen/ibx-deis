@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type Box, bounds, pathBox, touches } from "./boxes.ts";
+import { away, type Box, bounds, pathBox, touches } from "./boxes.ts";
 import { LAYERS, type Layer, SWITCHES, switched } from "./layers.ts";
 import { LEGEND_BOXES } from "./legends.ts";
 import {
@@ -11,7 +11,7 @@ import {
   type Station,
   type Stop,
 } from "./mapdata.ts";
-import { isStationName, place, placeStops, STOP_LINE, spread } from "./place.ts";
+import { edges, isStationName, place, placeStops, STOP_LINE, spread } from "./place.ts";
 import { render } from "./render.ts";
 import { outline, simplify } from "./temporal.ts";
 import { boldWidth } from "./text.ts";
@@ -255,6 +255,21 @@ describe("IBX station names", () => {
     expect(note?.[0]).toBe(name?.[0]);
     expect(note?.[1]).toBeCloseTo((name?.[1] ?? 0) + STOP_LINE, 0);
     expect(render({ ...MAP, stations: [station] }, { legends: false })).not.toContain("Optional");
+  });
+
+  test("go right beside the platform, even far from the station's middle", () => {
+    // A long slanted platform, with a wide box around it that is mostly empty.
+    const d = "M850 700L890 700L1190 1300L1150 1300z";
+    const shapes = { ...MAP.shapes, platforms: [{ d }] };
+    const [placed] = placeStops({ ...MAP, shapes, stations: [station], stops: [] }, [], boldWidth);
+    if (!placed) throw new Error("the station has no name");
+    const gap = Math.min(
+      ...edges([d])
+        .flat()
+        .map((point) => away(point, placed.box)),
+    );
+    expect(gap).toBeGreaterThanOrEqual(16);
+    expect(gap).toBeLessThan(30);
   });
 
   test("are placed before the other names, without overlapping them", () => {

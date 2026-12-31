@@ -1,6 +1,7 @@
 /** Finds room for the names that aren't printed on the DEIS maps. */
 
-import { around, away, type Box, overlap, pathBox, touches } from "./boxes.ts";
+import { around, away, type Box, bounds, inside, overlap, touches } from "./boxes.ts";
+import { rings } from "./cut.ts";
 import type { Label, MapData, Mark, Point, Station } from "./mapdata.ts";
 import type { Measure } from "./text.ts";
 
@@ -50,14 +51,22 @@ export interface Surroundings {
   taken: readonly Box[];
   dots: readonly Point[]; // small things a name shouldn't cover
   others: readonly Point[]; // the other stations
+  platform?: readonly Point[]; // points along the edges of its platforms
 }
 
 /** The spot around a station that covers little, stays close, and is nearer to it than to any other. */
-export function place(at: Point, [w, h]: Point, { page, taken, dots, others }: Surroundings): Box {
+export function place(
+  at: Point,
+  [w, h]: Point,
+  { page, taken, dots, others, platform = [] }: Surroundings,
+): Box {
   const [x0, y0] = at;
   const reach = Math.max(...GAPS) + Math.max(w, h);
   const near = dots.filter(([x, y]) => Math.abs(x - x0) < reach && Math.abs(y - y0) < reach);
   const covers = taken.filter((other) => touches(other, around(at, reach)));
+  if (platform.length > 0) {
+    return beside(at, [w, h], { page, taken, dots, others, platform });
+  }
   // Farther away than this, a station can't be the nearest to any spot tried here.
   const rivals = others.filter((other) => Math.hypot(other[0] - x0, other[1] - y0) < 3 * reach);
   let best: Box = [x0, y0, x0 + w, y0 + h];
@@ -85,6 +94,68 @@ export function place(at: Point, [w, h]: Point, { page, taken, dots, others }: S
   }
   return best;
 }
+
+const CLEAR = 16; // between a platform and its name
+const REACH = 160; // the farthest a name can be from its platform
+const STEP = 8;
+const ALONG = 25; // the cost of a pixel away from the middle of the station
+
+/** The spot beside a station's platforms that covers little, and is close to them and to their middle. */
+function beside(
+  at: Point,
+  [w, h]: Point,
+  { page, taken, dots, others, platform = [] }: Surroundings,
+): Box {
+  const [left, top, right, bottom] = bounds(platform);
+  const area: Box = [left - w - REACH, top - h - REACH, right + w + REACH, bottom + h + REACH];
+  const covers = taken.filter((other) => touches(other, area));
+  const near = dots.filter(([x, y]) => inside([x, y, x, y], area));
+  const rivals = others.filter((other) => away(other, area) < REACH);
+  let best: Box = [right, top, right + w, top + h];
+  let least = Infinity;
+  // The nearest spots to the middle go first, so that most of the others are ruled out by their distance.
+  const spots: { box: Box; along: number }[] = [];
+  for (let x = area[0]; x <= right + REACH; x += STEP) {
+    for (let y = area[1]; y <= bottom + REACH; y += STEP) {
+      const along = Math.hypot(x + w / 2 - at[0], y + h / 2 - at[1]) * ALONG;
+      spots.push({ box: [x, y, x + w, y + h], along });
+    }
+  }
+  spots.sort((a, b) => a.along - b.along);
+  for (const { box, along } of spots) {
+    if (along >= least) break;
+    const gap = platform.reduce((low, point) => Math.min(low, away(point, box)), Infinity);
+    if (gap < CLEAR || gap > REACH) continue;
+    let cost = along + (gap - CLEAR) * FAR;
+    if (cost >= least) continue;
+    cost += (w * h - overlap(box, page)) * 5;
+    cost += covers.reduce((sum, other) => sum + overlap(box, other), 0) * 3;
+    cost += near.filter(([x, y]) => inside([x, y, x, y], box)).length * 2500;
+    const nearest = rivals.reduce((low, other) => Math.min(low, away(other, box)), Infinity);
+    cost += Math.max(0, gap + 25 - nearest) * 250;
+    if (cost < least) [least, best] = [cost, box];
+  }
+  return best;
+}
+
+const PLATFORM_STEP = 16;
+
+/** Points along the edges of platforms, close enough together to stand for them. */
+export function edges(paths: readonly string[]): Point[][] {
+  return paths.flatMap(rings).map((ring) =>
+    ring.flatMap(([x, y], i): Point[] => {
+      const [a, b] = ring[(i + 1) % ring.length] ?? [x, y];
+      const steps = Math.max(1, Math.ceil(Math.hypot(a - x, b - y) / PLATFORM_STEP));
+      return Array.from(
+        { length: steps },
+        (_, j): Point => [x + ((a - x) * j) / steps, y + ((b - y) * j) / steps],
+      );
+    }),
+  );
+}
+
+/** How far from a station's place on the map its platforms can be. */
+const PLATFORM_REACH = { ibx: 160, subway: 100, lirr: 100 };
 
 export const STOP_SIZE = 60;
 export const STOP_LINE = STOP_SIZE * 1.15; // from one line of a name to the next
@@ -141,10 +212,15 @@ export function placeStops(map: MapData, reserved: readonly Box[], measure: Meas
   const marked = (
     ["staging", "bridges-new", "bridges-replace", "bridges-parallel", "bridges-modify"] as const
   ).flatMap((layer) => (map.marks[layer] ?? []).map(({ at }) => around(at, BRIDGE_REACH)));
+  const outlines = (layer: "platforms" | "eny-platform" | "existing-platforms") =>
+    edges((map.shapes[layer] ?? []).map(({ d }) => d));
+  const proposed = [...outlines("platforms"), ...outlines("eny-platform")];
+  const existing = outlines("existing-platforms");
+  const platforms = [...proposed, ...existing];
   const taken = [
     ...reserved,
     ...marked,
-    ...(map.shapes.platforms ?? []).map(({ d }) => pathBox(d)),
+    ...platforms.flat().map((point) => around(point, PLATFORM_STEP / 2)),
   ];
   for (const {
     bold,
@@ -182,7 +258,12 @@ export function placeStops(map: MapData, reserved: readonly Box[], measure: Meas
     const others = stops
       .map((stop) => stop.at)
       .filter((other) => Math.hypot(other[0] - at[0], other[1] - at[1]) > 1);
-    const box = place(at, size, { page, taken, dots, others });
+    const platform = (system === "ibx" ? proposed : existing)
+      .filter((outline) =>
+        outline.some(([x, y]) => Math.hypot(x - at[0], y - at[1]) < PLATFORM_REACH[system]),
+      )
+      .flat();
+    const box = place(at, size, { page, taken, dots, others, platform });
     taken.push(box);
     return { lines, system, routes, box };
   });
