@@ -1,0 +1,323 @@
+# The IBX DEIS documents on https://ibx.mta.info/deis/, in the DEIS's own order.
+# Each is at `https://www.mta.info/document/<number>`,
+# and `scripts/deis_pdf.py` combines them.
+
+[[document]]
+number = "229696"
+title = "Cover and Table of Contents"
+sha256 = "282088388f8e7e2af6496e1a67ba20d46e040248248dce58bff0ffa682c92492"
+
+[[document]]
+number = "229691"
+title = "Executive Summary"
+sha256 = "5ee34350549808e260ed94d9d253a6cc7929c5fb3ceb2d367e2ac5431891f920"
+
+[[document]]
+number = "229701"
+title = "Chapter 1 - Purpose and Need"
+sha256 = "4783b2189ad3cddf8fd2232ca6f0cb22afda2879c06620e433b32fbc9952edb7"
+
+[[document]]
+number = "229706"
+title = "Chapter 2 - Project Alternatives"
+sha256 = "64aa99c4c08e6bb3e691e3ebde2512deb466ce5ddbff04d1c2f366a51b1f8027"
+
+[[document]]
+number = "229711"
+title = "Chapter 3 - Land Use, Zoning, Public Policy"
+sha256 = "4efce531f90231798f99568c8d23dc866415891438fadc79aca124e4bd53a3e1"
+
+[[document]]
+number = "229716"
+title = "Chapter 4 - Community Facilities and Services"
+sha256 = "0405f8ffdf7a13d77871a053454891f4c8da0daa30f8aa2e6c09214f85ecf4be"
+
+[[document]]
+number = "229721"
+title = "Chapter 5 - Transportation"
+sha256 = "98b72da89275b26f015df2ce1c096d1beaa5aed64ec0106f6c9ee775a85aa622"
+
+[[document]]
+number = "229726"
+title = "Chapter 5A - Regional Transportation"
+sha256 = "fe121ec3bfa94d5a8b90f0f5ea51424ed00abae41c8aff8ea35998d320de5a2c"
+
+[[document]]
+number = "229731"
+title = "Chapter 5B - Traffic"
+sha256 = "743ce236e3f48330dff2e6cc9d123f51a7f19ec9fee81accf691604bc30ae685"
+
+[[document]]
+number = "229736"
+title = "Chapter 5C - Parking"
+sha256 = "978dacec557acb716b10d90e303bdadade2700e82053b6d2b0e876dd366a0f23"
+
+[[document]]
+number = "229741"
+title = "Chapter 5D - Transit"
+sha256 = "6f3ab5f810d869c9738b7ed2e5f189b4d8b61e24e926a92c4cdda5cb8909996e"
+
+[[document]]
+number = "229746"
+title = "Chapter 5E - Pedestrian"
+sha256 = "a7b5e42052cf98a3ff068de82cdf88ca126ca5dacf0788dbe05efe68a351a057"
+
+[[document]]
+number = "229751"
+title = "Chapter 5F - Bicycle"
+sha256 = "045de0aab6a6f0a289957df5afeaa84f111274c7f1487b5046c216f1168665e2"
+
+[[document]]
+number = "229756"
+title = "Chapter 6 - Socioeconomics"
+sha256 = "88cad9e6a26473be4d7617de8e0cbfe1c002978d2b76b4ed34ed42aaf67a728f"
+
+[[document]]
+number = "229761"
+title = "Chapter 7 - Open Space"
+sha256 = "e5e65653664153c6ca00cbf168a353f32a177897689ba015877f40c14596ec57"
+
+[[document]]
+number = "229766"
+title = "Chapter 8 - Visual Resources"
+sha256 = "c8715feb7fc84339291f89c4f2a807956a4b9b8e6266520813596670d37c6eb8"
+
+[[document]]
+number = "229771"
+title = "Chapter 9 - Historic and Archaeological Resources"
+sha256 = "d6e6991a105465a0a1ed5a2991a6c96be9605044fa9a88b6a203316542639dcf"
+
+[[document]]
+number = "229776"
+title = "Chapter 10 - Air Quality"
+sha256 = "5254b6bcd0bc3e25bd3ddafe6345465b91c0ef2b5a8fe327ec862938a9ad181e"
+
+[[document]]
+number = "229781"
+title = "Chapter 11 - Noise and Vibration"
+sha256 = "08fe8fa6ed6d2c764b24808a1306a1bb3ed55137fd2799a76397e5e1c6990f28"
+
+[[document]]
+number = "229786"
+title = "Chapter 12 - Infrastructure and Energy"
+sha256 = "2838011153f8e0f9edffb4f01ea3909799766e93a74f489c13d8240d47fec2d1"
+
+[[document]]
+number = "229791"
+title = "Chapter 13 - Contaminated Materials"
+sha256 = "3627fdc474b2a069c5b9ebad8e3a890cf3d15c6c4a749b75ff4d26d845314be3"
+
+[[document]]
+number = "229796"
+title = "Chapter 14 - Natural Resources"
+sha256 = "adb112eeff673e04dd339d4561275a0c9fdd35e5f1a48daf6396e0dd254798ff"
+
+[[document]]
+number = "229806"
+title = "Chapter 15 - Safety"
+sha256 = "bee1c3812cd68f3937780dc89129d0a63595928b150d2c73b6a8884284d94e4c"
+
+[[document]]
+number = "229811"
+title = "Chapter 16 - Disadvantaged Communities"
+sha256 = "87457c789739286e09b13a65a8768aa35050a0303c83bff0156cd8c8e7518476"
+
+[[document]]
+number = "229816"
+title = "Chapter 17 - Construction Methods and Activities"
+sha256 = "ec0c3529ba6c07c1b236caed6f41cf138ace04154db0a58295a6432e066743e8"
+
+[[document]]
+number = "229821"
+title = "Chapter 18 - Indirect and Cumulative Impacts"
+sha256 = "42c15ed8d9e54b9ca6e6f841fb0a2930500765bbc345419e6c73dd89465e4682"
+
+[[document]]
+number = "229826"
+title = "Chapter 19 - Commitment of Resources"
+sha256 = "efa8fe7eab07ade3f205172a72c88fb4c231bf04f6371d3f3be60673f9e4907c"
+
+[[document]]
+number = "229831"
+title = "Chapter 20 - Public Outreach and Review Process"
+sha256 = "f2963e5dc192c025f3b8a67f68690474e65247bdcfafbd23daa05ed13f0e3d92"
+
+[[document]]
+number = "229836"
+title = "Chapter 21 - List of Preparers"
+sha256 = "eea6a42032ff6701c3c07a6fc8d34f1d8e88a09a096b3c85c70f3e93f0fa3b70"
+
+[[document]]
+number = "229841"
+title = "Appendix 2A - Metropolitan Avenue Alternatives Memorandum"
+sha256 = "1f26729f3df1e52bc51d8f53b15b7fee0aef5577f91da00f4cc30a9e3816f219"
+
+[[document]]
+number = "229846"
+title = "Appendix 2B - Transportation Systems Management (TSM) Alternative"
+sha256 = "1ad15751d56d17c3af4b9341f2dee0ed029ad0fc8798188f9244aada240a81ea"
+
+[[document]]
+number = "229851"
+title = "Appendix 3A - Land Use, Zoning, and Public Policy"
+sha256 = "ed76caf0a857882a05a04e7e1366d76793789a8b04b39e456fd2d1e0740f8852"
+
+[[document]]
+number = "229856"
+title = "Appendix 3B - Coastal Zone Consistency"
+sha256 = "0623f6d16305b733a950be0796561fbdbc8cd7d60c25f660838fe21557c38fa4"
+
+[[document]]
+number = "229861"
+title = "Appendix 4 - Community Facilities and Services"
+sha256 = "b4df20fda86c5dd37111252887c5c6f2e7eda026aae5ec09fc937be272a34d5b"
+
+[[document]]
+number = "229866"
+title = "Appendix 5B-1 - Future Volume Development Assumptions"
+sha256 = "a33e4060a73d8188d85388ebd56edc27494af31acb91656f9e5f220832ffe00f"
+
+[[document]]
+number = "229921"
+title = "Appendix 5B-2 - Existing Traffic Counts"
+sha256 = "4dd7e762ab88ae6358a11f93a94292c7eb1aae9680a794f4473aa018c47a994c"
+
+[[document]]
+number = "229926"
+title = "Appendix 5B-3 - Traffic Assignment Maps"
+sha256 = "3dcafdb6a00ee122277aeacc2cd26ee216c291fdd8cdbf9561007c8f00444255"
+
+[[document]]
+number = "229931"
+title = "Appendix 5B-4 - Total Traffic Flow Maps"
+sha256 = "d4b86ae045dcbae5aede181a1f878003003a9948803daefc58a1022cdfa413c0"
+
+[[document]]
+number = "229936"
+title = "Appendix 5B-5 - Synchronous Outputs and LOS Tables"
+sha256 = "860f2deacd4c2a379765430b598fd7bc851529d8b0ff3ac62ca7d734314de5b8"
+
+[[document]]
+number = "229941"
+title = "Appendix 5B-6 - Signal Timing Plans and Signal Warrant Analysis"
+sha256 = "fced58821341a3f832676bad2bf7af1627066b706a3eb357a055aaa53c162c1e"
+
+[[document]]
+number = "229946"
+title = "Appendix 5B-7 - Crash Data"
+sha256 = "9c135328583594d91306aa96b96f717643d71338dec28a63449e67278bd7d018"
+
+[[document]]
+number = "229951"
+title = "Appendix 5C - Parking"
+sha256 = "ac242bee199a511d719b9820b27d2668b8369c44a9385adfc4fe21f0bf91d085"
+
+[[document]]
+number = "229956"
+title = "Appendix 5D - Transit"
+sha256 = "b8c6c07d616522178605d77ef9fdfa7e76987c16703168e6d482da41afaeb79a"
+
+[[document]]
+number = "229961"
+title = "Appendix 5E - Pedestrian"
+sha256 = "6c6680ade0d1957365ace5e4f71b0476f34921fd850cf8b144f59b0f23757d80"
+
+[[document]]
+number = "229966"
+title = "Appendix 7 - Open Space"
+sha256 = "55e88c1a6c437289072f2515d679e54e6ec6f5e9dd8315fa96b84a2c909d4dc8"
+
+[[document]]
+number = "229971"
+title = "Appendix 8 - Visual Resources"
+sha256 = "b82027a59a3e21fae742523959ffc4551f23413faa61b4dd6ce495aa8c28960b"
+
+[[document]]
+number = "229976"
+title = "Appendix 9 - Historic and Archaeological Resources Documentation"
+sha256 = "54ea0e9af8abc2a63b2d52e751115e380b469cd770dbe516f9157bef0daf3779"
+
+[[document]]
+number = "229981"
+title = "Appendix 11A - Noise Monitoring Report"
+sha256 = "cf0b685a53eb23af4b6c774586a0e00cff661bf430e96bd96c0a6d118302e423"
+
+[[document]]
+number = "229986"
+title = "Appendix 11B - Noise Exposure Levels"
+sha256 = "527857d5a6f6c1a5261c97ecd396e7704ef34580181df16ef1b78c6155319da6"
+
+[[document]]
+number = "229991"
+title = "Appendix 11C - Operational Noise and Vibration Illustrative Impacts at Ground-Level Receptors (Without Abatement)"
+sha256 = "5c4ddc7fe99beea21efcdb9b9f4f3e07ace8aaa4b88ab05e6d3b3006f6e94965"
+
+[[document]]
+number = "229996"
+title = "Appendix 11D - 2035 & 2050 Action Alternatives - CNE Noise Abatement Summary Tables"
+sha256 = "39b2caa732ca5b62d2256cf873bb86b0c2b0c21a75eaa2c7472749edd1619693"
+
+[[document]]
+number = "230061"
+title = "Appendix 11E - 2035 & 2050 Action Alternatives - CNE Noise Abatement Figures"
+sha256 = "da31aa0cf9ee4ac755e967c4004a6ee8d53cc9fdfdf84d8db69ae8483e9427ef"
+
+[[document]]
+number = "230001"
+title = "Appendix 11F - 2035 & 2050 Action Alternatives - Vibration Impact Areas - Summary Tables"
+sha256 = "e67fdf3e6a366d8b03348bc727fe88db062d8619c5b26446efe2ac0e9c38b77f"
+
+[[document]]
+number = "230006"
+title = "Appendix 11G - 2035 & 2050 Action Alternatives - Ground Borne Vibration & Ground Borne Noise Impacts Figures"
+sha256 = "53eacdb3becd5696b8ce8db969f7da37c58df9a82c6f00d4af7f0c135e03295b"
+
+[[document]]
+number = "230011"
+title = "Appendix 11H - Additional Noise Impact Locations"
+sha256 = "2f3d3fafea3b7b576d9cc7edab68a5ca05893237175b1698b43a7f8d1b9e1a2e"
+
+[[document]]
+number = "230016"
+title = "Appendix 13 - Contaminated Materials"
+sha256 = "de80ef4e7bbe3624e4ec6d994807b2e6db645599f321832312a1c1103d30ba42"
+
+[[document]]
+number = "230021"
+title = "Appendix 14A - Natural Resources Agency Coordination"
+sha256 = "5295df569cc41feca04541eb03a5b432e7f34dcc7d68d19a560a87a837c02d2c"
+
+[[document]]
+number = "230026"
+title = "Appendix 14B - Floodplains"
+sha256 = "268fa3c6245fc58d4f203aee455ebdaa85cab788f1e80d090cca85c8fdf3ef05"
+
+[[document]]
+number = "230031"
+title = "Appendix 14C - Tree Canopy"
+sha256 = "064364ef1744b84b221485fb602ed3b26064c0de1f77268a52cd08f3b42d9346"
+
+[[document]]
+number = "230036"
+title = "Appendix 14D - Street Trees"
+sha256 = "1c205db37058ffa55d049a4f4513b3c8e238dca4dd7f85d29104db5938fcdfbd"
+
+[[document]]
+number = "230041"
+title = "Appendix 17A - Construction Methods and Activities (Traffic)"
+sha256 = "0000e056b965cf8a51e9ddb192d9bfa555bc52448ef34f346569a73a1c04809e"
+
+[[document]]
+number = "230046"
+title = "Appendix 17B - Construction Methods and Activities (Air Quality)"
+sha256 = "00caf96548a1a2088f806414749c8e1f54bda31dca1dc5c23b4b1d0bee8e65d5"
+
+[[document]]
+number = "230051"
+title = "Appendix 17C - Construction Methods and Activities (Noise & Vibration)"
+sha256 = "ce39f478b1f5b7ff4b6243d36e6581769a6f01418455fbf06b15e3d8e8ce3e89"
+
+[[document]]
+number = "229686"
+title = "Final Scoping Document"
+sha256 = "2059076e3d0dab09fb49d6c8fd274db7d4183c97d77d4aa5c7d656c65a0e30e9"
