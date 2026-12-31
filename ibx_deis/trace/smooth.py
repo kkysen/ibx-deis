@@ -25,6 +25,7 @@ from shapely import (
 )
 from shapely.geometry.base import BaseGeometry
 
+from ibx_deis.existing.tracks import eased
 from ibx_deis.files import load_json, load_toml
 from ibx_deis.geometry import Floats, TracedLayer, lines_in, load_sheet_map, path_data, rings
 from ibx_deis.labels.placed import Lettering, load_unread
@@ -249,6 +250,7 @@ class TrackDetail(TypedDict):
     box: Box
     seen: list[list[Spot]]
     inferred: list[InferredTrack]
+    yard: list[list[Spot]]  # buildings of it, in place of those traced there
 
 
 class TrackDetails(TypedDict):
@@ -285,7 +287,12 @@ def with_detail(tracks: Tracks, detail: TrackDetail) -> Tracks:
             if len(near) == 1:
                 line[end] = near[0]
         seen.append(line)
-    return Tracks(seen, under)
+    # The lines from both sides go on into each other without a kink.
+    near = [area.distance(LineString(line)) < NEAR for line in seen]
+    smooth = iter(eased([line for line, is_near in zip(seen, near, strict=True) if is_near]))
+    return Tracks(
+        [next(smooth) if is_near else line for line, is_near in zip(seen, near, strict=True)], under
+    )
 
 
 def bridged(lines: list[Floats], over: BaseGeometry, streets: BaseGeometry) -> Tracks:
@@ -539,6 +546,8 @@ def run(inputs: Inputs, out: Path) -> None:
     red = carried_across(red, [each.outline() for each in platforms])
     for detail in details:
         red = with_detail(red, detail)
+        yard = [each for each in yard if not box(*detail["box"]).contains(each.centroid)]
+        yard += [Polygon(corners) for corners in detail["yard"]]
     blocks = [polygon_of(shape["d"]) for shape in buildings]
     walls = [each.boundary.buffer(NEAR) for each in blocks]
     edges = [each.boundary.buffer(NEAR + 1) for each in yard]
@@ -609,7 +618,11 @@ def run(inputs: Inputs, out: Path) -> None:
         "study-area": [{"d": dash_of(form(shape["d"]))} for shape in shapes["study-area"]],
         "no-impact": [{"d": boxed(corner, side)} for corner, side in boxes],
         "other-lines": without_station_names(
-            leftover([shape["d"] for shape in rest], freights, unread),
+            [
+                shape
+                for shape in leftover([shape["d"] for shape in rest], freights, unread)
+                if not in_any(form(shape["d"]), replaced)
+            ],
             sheet_map["stations"],
             sheet_map["labels"],
         ),

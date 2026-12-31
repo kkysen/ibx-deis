@@ -49,9 +49,9 @@ def test_brooklyn_army_terminal_switch_and_yard_lead() -> None:
     lines = [LineString(line) for line in fixed.seen]
     lines.extend(LineString(each["line"]) for each in detail["inferred"])
     # Each track joins the loop, with no loose ends between the three approaches.
-    assert unary_union(lines).boundary.equals(
-        unary_union([Point(x, 25010) for x in (1688, 1838, 1847)] + [Point(2187.3, 24570.4)])
-    )
+    # Smoothing moves the switch by less than a pixel.
+    ends = unary_union([Point(x, 25010) for x in (1688, 1838, 1847)] + [Point(2187.3, 24570.4)])
+    assert unary_union(lines).boundary.normalize().equals_exact(ends.normalize(), 1)
 
 
 def sorted_from(found: dict[Group, list[str]], leftover: Sequence[Box] = ()) -> Sorted:

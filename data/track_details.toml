@@ -18,6 +18,10 @@ seen = [
     [[2187.3, 24570.4], [2178.9, 24580.2], [2172.8, 24590], [2165.2, 24599.9],
      [2133.1, 24639.3], [2055, 24739.9], [1847.3, 25000]],
 ]
+# The northern yard building is a plain rectangle, but lettering covers much of it.
+yard = [
+    [[2045.2, 24507.7], [2057.3, 24518], [1937.2, 24677.7], [1924.6, 24667.8]],
+]
 # The yellow yard covers this stretch. The visible lead lines up on both sides.
 [[detail.inferred]]
 line = [[1840, 24807], [1702.4, 24981.3]]
