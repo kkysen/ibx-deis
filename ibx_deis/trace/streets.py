@@ -16,6 +16,8 @@ from shapely import (
     clip_by_rect,
     get_coordinates,
     get_parts,
+    intersection,
+    linestrings,
     unary_union,
 )
 from shapely.geometry.base import BaseGeometry
@@ -30,10 +32,11 @@ WIDEST = 60.0
 CLEAR = 6  # places at one end where the street has two sides, for it to be enough
 ALIKE = 2.5  # pixels: how much wider a street can be at one end of its name
 PAVED = 0.65  # the least of a stretch that has to be traced as street already
-BOTH_ENDS = 0.5  # and where the street is seen to go on the same past both ends of its name
+BOTH_ENDS = 0.45  # and where the street is seen to go on the same past both ends of its name
+GREEN = 0.1  # the most of it that can be traced as park
 LETTERS = 0.5  # of a name's size: how far its letters go to each side of its middle
 HALO = 5.0  # pixels: how far around letters what's traced is a guess
-UNPAVED = 0.06  # the most of a stretch that can be seen not to be street
+UNPAVED = 0.09  # the most of a stretch that can be seen not to be street
 TRIES = 8  # how many pairs of places to try at the ends of a name
 SWERVE = 6.0  # pixels: how far its middle can be aside of straight on, along the name
 SLANT = 0.04  # and along a long name, for each pixel of it
@@ -62,29 +65,36 @@ class Name:
         return middle.buffer(half, cap_style="flat")
 
 
-def sides_at(name: Name, along: float, streets: BaseGeometry) -> tuple[float, float] | None:
-    """How far to each side of a name its street goes, at a place along it."""
-    line = LineString(name.spots([(along, -REACH), (along, REACH)]))
+type Sides = tuple[float, float, float]  # how far along a name, and to its street's two sides
+
+
+def sides_at(name: Name, alongs: Sequence[float], streets: BaseGeometry) -> list[Sides]:
+    """How far to each side of a name its street goes, at the places along it that have one."""
+    lines = linestrings([name.spots([(along, -REACH), (along, REACH)]) for along in alongs])
     side = np.array([-name.way[1], name.way[0]])
-    for part in get_parts(line.intersection(streets)).tolist():
-        if not isinstance(part, LineString) or part.is_empty:
+    parts, of = get_parts(intersection(lines, streets), return_index=True)
+    out: dict[int, Sides] = {}
+    for part, i in zip(parts.tolist(), of.tolist(), strict=True):
+        if i in out or not isinstance(part, LineString) or part.is_empty:
             continue
         low, high = np.sort((get_coordinates(part) - name.at) @ side)[[0, -1]].tolist()
         if low < ASIDE and high > -ASIDE and NARROWEST < high - low < WIDEST:
-            return low, high
-    return None
+            out[i] = (alongs[i], low, high)
+    return list(out.values())
 
 
-def under(name: Name, streets: BaseGeometry) -> Polygon | None:
+def steady(sides: Sequence[Sides]) -> list[Sides]:
+    """The places at one end of a name where its street is as wide as at most others."""
+    if not sides:
+        return []
+    _, low, high = sorted(sides, key=lambda place: place[2] - place[1])[len(sides) // 2]
+    return [place for place in sides if max(abs(place[1] - low), abs(place[2] - high)) < ALIKE]
+
+
+def under(name: Name, streets: BaseGeometry, parks: BaseGeometry) -> Polygon | None:
     """The stretch of street that a name is printed over, if it is over one."""
-    before, after = (
-        [
-            (along, *sides)
-            for along in (start + way * out for out in OUTWARD)
-            if (sides := sides_at(name, along, streets)) is not None
-        ]
-        for start, way in ((0.0, -1), (name.length, 1))
-    )
+    before = sides_at(name, [-out for out in OUTWARD], streets)
+    after = sides_at(name, [name.length + out for out in OUTWARD], streets)
     swerve = max(SWERVE, SLANT * name.length)
     # A bite or a crossing changes a street's width, so where it's the same, its sides are whole.
     pairs = [
@@ -98,32 +108,41 @@ def under(name: Name, streets: BaseGeometry) -> Polygon | None:
     for _, (first, low, high), (last, lower, higher) in sorted(pairs)[:TRIES]:
         ends = [(first, low), (last, lower), (last, higher), (first, high)]
         stretch = Polygon(name.spots(ends))
-        if fits(stretch, streets, letters, BOTH_ENDS):
+        if fits(stretch, streets, parks, letters, BOTH_ENDS):
             return stretch
     # Where one end is at a crossing, the sides go on the way the name does.
-    clear = max(before, after, key=len)
+    clear = max(steady(before), steady(after), key=len)
     if len(clear) < CLEAR:
         return None
-    along, low, high = sorted(clear, key=lambda sides: sides[2] - sides[1])[len(clear) // 2]
+    along, low, high = clear[0]
     first, last = min(along, 0.0), max(along, name.length)
     stretch = Polygon(name.spots([(first, low), (last, low), (last, high), (first, high)]))
     # Elsewhere, it's a name beside a street, or one that a street only crosses.
-    return stretch if fits(stretch, streets, letters, PAVED) else None
+    return stretch if fits(stretch, streets, parks, letters, PAVED) else None
 
 
-def fits(stretch: Polygon, streets: BaseGeometry, letters: BaseGeometry, paved: float) -> bool:
+def fits(
+    stretch: Polygon,
+    streets: BaseGeometry,
+    parks: BaseGeometry,
+    letters: BaseGeometry,
+    paved: float,
+) -> bool:
     """Whether a stretch is mostly street already, and nearly all of it where that is seen."""
     missing = stretch.difference(streets)
     if missing.area > (1 - paved) * stretch.area:
+        return False
+    if stretch.intersection(parks).area > GREEN * stretch.area:
         return False
     return missing.difference(letters).area < UNPAVED * stretch.area
 
 
 def mended(
-    streets: Sequence[BaseGeometry], names: Sequence[Name]
+    streets: Sequence[BaseGeometry], names: Sequence[Name], parks: Sequence[BaseGeometry] = ()
 ) -> tuple[BaseGeometry, BaseGeometry]:
     """The streets with straight sides along their names, and only the stretches that are new."""
     tree = STRtree(streets)
+    greens = STRtree(parks)
     boxes = [name.box(name.size / 2 + AROUND) for name in names]
     printed = STRtree(boxes)
     stretches: list[Polygon] = []
@@ -132,7 +151,8 @@ def mended(
         around = LineString(name.spots([(-LOOK, 0), (name.length + LOOK, 0)])).buffer(REACH)
         those = [streets[i] for i in tree.query(around, "intersects").tolist()]
         near = unary_union([clip_by_rect(each, *around.bounds) for each in those])
-        stretch = under(name, near)
+        green = [parks[i] for i in greens.query(around, "intersects").tolist()]
+        stretch = under(name, near, unary_union([clip_by_rect(e, *around.bounds) for e in green]))
         if stretch is None:
             continue
         stretches.append(stretch)

@@ -5,10 +5,11 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from shapely import LineString, Point, Polygon, STRtree
+from shapely import LineString, Point, Polygon, STRtree, get_coordinates, prepare, unary_union
 from shapely import box as area_of
+from shapely.geometry.base import BaseGeometry
 
-from ibx_deis.geometry import path_data, rings
+from ibx_deis.geometry import Floats, path_data, rings
 from ibx_deis.mapdata import Shape
 from ibx_deis.raster import Raster, open_raster, write_raster
 from ibx_deis.sheets.catalog import Box
@@ -20,7 +21,7 @@ from ibx_deis.trace.signs import center_of, circle, placed, rectangles, upright
 from ibx_deis.trace.smooth import Tracks, carried_across
 from ibx_deis.trace.sort import Sorted, sort
 from ibx_deis.trace.stations import Proposed, load_stations
-from ibx_deis.trace.straighten import without_chamfers
+from ibx_deis.trace.straighten import completed, evened, without_chamfers, without_spikes
 from ibx_deis.trace.streets import Name, mended
 from ibx_deis.trace.traced import Group, nothing
 from ibx_deis.trace.tracks import with_true_ends
@@ -177,6 +178,63 @@ def test_streets_are_straight_beside_their_names() -> None:
     name = Name(np.array([140.0, 12.0]), np.array([1.0, 0.0]), 100, 14)
     whole, _ = mended([street], [name])
     assert whole.symmetric_difference(area_of(0, 0, 400, 20)).area < 1e-6
+
+
+def ring_of(shape: BaseGeometry) -> Floats:
+    assert isinstance(shape, Polygon)
+    return get_coordinates(shape.exterior)[:-1]
+
+
+def test_a_street_beside_its_name_is_no_wider_than_it_is_seen_to_be() -> None:
+    # Both ends of the name are at places where the street opens into a plaza.
+    plazas = [area_of(60, 0, 130, 50), area_of(250, 0, 330, 50)]
+    street = unary_union([area_of(0, 0, 400, 20), *plazas])
+    name = Name(np.array([140.0, 10.0]), np.array([1.0, 0.0]), 100, 14)
+    whole, _ = mended([street], [name])
+    assert whole.difference(street).area < 1e-6
+
+
+def test_no_street_is_drawn_over_a_park() -> None:
+    ends = [area_of(0, 0, 175, 20), area_of(225, 0, 400, 20)]
+    name = Name(np.array([140.0, 10.0]), np.array([1.0, 0.0]), 110, 38)
+    joined, _ = mended(ends, [name])
+    assert joined.area > 399 * 20
+    apart, new = mended(ends, [name], [area_of(175, 0, 225, 20)])
+    assert new.is_empty
+    assert abs(apart.area - 350 * 20) < 1e-6
+
+
+def test_hidden_sides_go_on_from_the_seen_ones() -> None:
+    street = area_of(0, 0, 200, 20)
+    bitten = street.difference(area_of(90, 12, 97, 20)).union(area_of(105, 20, 112, 26))
+    letters = area_of(80, 5, 120, 35)
+    prepare(letters)
+    side = Polygon(completed(ring_of(bitten), letters))
+    assert side.symmetric_difference(street).area < 1
+    # Its corner is hidden too.
+    cut = Polygon([(0, 0), (200, 0), (200, 32), (192, 32), (192, 40), (0, 40)])
+    letters = area_of(185, 25, 215, 55)
+    prepare(letters)
+    corner = Polygon(completed(ring_of(cut), letters))
+    assert corner.symmetric_difference(area_of(0, 0, 200, 40)).area < 1
+
+
+def test_corners_that_are_seen_stay() -> None:
+    crossing = unary_union([area_of(0, 40, 200, 60), area_of(90, 0, 110, 100)])
+    letters = area_of(300, 300, 310, 310)
+    prepare(letters)
+    ring = without_spikes(evened(ring_of(crossing)))
+    same = Polygon(completed(ring, letters))
+    assert same.symmetric_difference(crossing).area < 1e-6
+
+
+def test_uneven_sides_are_straight_and_curves_stay() -> None:
+    x = np.arange(0, 200, 4.0)
+    uneven = np.column_stack((x, np.where(np.arange(50) % 5 == 0, 3.0, 0.0)))
+    ring = np.vstack((uneven, [(200, 0), (200, 50), (0, 50)]))
+    assert Polygon(evened(ring)).symmetric_difference(area_of(0, 0, 200, 50)).area < 60
+    circle = Point(0, 0).buffer(150, quad_segs=32)
+    assert Polygon(evened(ring_of(circle))).symmetric_difference(circle).area < 1
 
 
 def test_chamfers_are_corners() -> None:

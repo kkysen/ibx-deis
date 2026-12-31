@@ -24,11 +24,13 @@ WOBBLE = 0.8  # pixels: how far from straight what's seen of a side can be
 TURN = np.radians(7)  # two sides that differ by less than this are one side
 SHIFT = 3.0  # pixels: how far beside each other they can be
 MOVED = 16.0  # pixels: how far a hidden side can be from where it was traced
+EVERY = 2.0  # pixels: between the points that tell how straight a side is
 ROUGH = 5.0  # pixels: how far a trace can stray from a straight side
 LONG = 40  # pixels: the least length of a side to make straight
 FLAT = 1.2  # pixels: how close to straight most of it is
-FLATTEST = 0.35  # the least of each third of it that has to be
+BOWED = 0.7  # pixels: how far the middle of a side can be from in line with its ends
 SPIKE = 200.0  # square pixels: a bump or bite in a side is smaller than this
+SKIPPED = 4  # the most points beside a hidden stretch that can be wrong too
 PAST = 6.0  # pixels: how far outside of what hides it a corner can be
 
 
@@ -144,27 +146,39 @@ def aside(points: Floats, side: Side) -> Floats:
 
 def evened(ring: Floats) -> Floats:
     """A closed outline whose long sides are straight, where most of each already is."""
-    line = LinearRing(ring).segmentize(1)
-    points = get_coordinates(line)[:-1]
-    at = corners_of(np.round(points).astype(np.int32), ROUGH)
+    ahead = np.roll(ring, -1, axis=0) - ring
+    if np.hypot(*ahead.T).sum() < LONG:
+        return ring
+    counts = np.maximum(np.ceil(np.hypot(*ahead.T) / EVERY), 1).astype(np.intp)
+    begins = np.concatenate(([0], np.cumsum(counts)))
+    owner = np.repeat(np.arange(len(ring)), counts)
+    share = (np.arange(begins[-1]) - begins[owner]) / counts[owner]
+    points = ring[owner] + ahead[owner] * share[:, None]
+    places = {(x, y): i for i, (x, y) in enumerate(ring.tolist())}
+    simple = get_coordinates(LinearRing(ring).simplify(ROUGH))[:-1]
+    at = sorted({int(begins[places[x, y]]) for x, y in simple.tolist()})
     points = np.roll(points, -at[0], axis=0)
     starts = np.array(at) - at[0]
     for first, last in zip(starts, [*starts[1:], len(points)], strict=True):
         part = points[first:last]
-        if len(part) < LONG:
+        if len(part) * EVERY < LONG:
+            continue
+        chord = part[-1] - part[0]
+        if np.abs(aside(part, (part[0], chord / np.hypot(*chord)))).max() < WOBBLE:
             continue
         kept = part
         for near in (ROUGH, ROUGH / 2, FLAT, FLAT):
             side = line_of(kept)
             kept = part[np.abs(aside(part, side)) < near]
-            if len(kept) < LONG / 4:
+            if len(kept) * EVERY < LONG / 4:
                 break
         else:
             off = aside(part, line_of(kept))
-            flat = np.abs(off) < FLAT
-            # A curve is close to a line only in the middle, or only at its ends.
-            thirds = [float(each.mean()) for each in np.array_split(flat, 3)]
-            if min(thirds) > FLATTEST:
+            # A curve is to one side of the line at its ends, and to the other in its middle.
+            third = -(-len(off) // 3)
+            parts = [np.sort(off[at : at + third]) for at in range(0, len(off), third)]
+            one, two, three = (float(each[len(each) // 2]) for each in parts)
+            if max(abs(one), abs(two), abs(three), abs(two - (one + three) / 2) / BOWED) < 1:
                 _, way = line_of(kept)
                 moved = np.where(np.abs(off) < ROUGH, off, 0)
                 points[first:last] = part - moved[:, None] * np.array([-way[1], way[0]])
@@ -238,6 +252,12 @@ def between(before: Side, after: Side) -> Floats | None:
     return np.array([a + u * min(along, 0), a + u * along, b + v * min(back, 0)])
 
 
+def first_straight(points: Floats) -> int | None:
+    """How many points to skip for a straight side to start, if it's only a few."""
+    skips = range(min(SKIPPED, len(points) - 1))
+    return next((skip for skip in skips if side_at(points[skip:]) is not None), None)
+
+
 def completed(ring: Floats, hidden: BaseGeometry) -> Floats:
     """A closed outline whose hidden stretches go on from the sides that are seen beside them.
 
@@ -251,11 +271,17 @@ def completed(ring: Floats, hidden: BaseGeometry) -> Floats:
     # Start where one is seen, so that no stretch runs past the end.
     start = int(np.argmax(covered & ~np.roll(covered, 1)))
     points, covered = np.roll(points, -start, axis=0), np.roll(covered, -start)
-    # A little that's seen between two hidden stretches says nothing, unless it's straight.
     edges = np.flatnonzero(np.diff(covered.astype(np.int8), append=1)) + 1
     for begin, stop in edges.reshape(-1, 2).tolist():
-        if (stop - begin) * STEP < SEEN and side_at(points[begin:stop]) is None:
+        seen = points[begin:stop]
+        # What's traced just past the lettering can still be the end of a bite.
+        skips = [first_straight(seen), first_straight(seen[::-1])]
+        if None in skips and len(seen) * STEP < SEEN:
+            # A little between two hidden stretches says nothing, unless it's straight.
             covered[begin:stop] = True
+        else:
+            covered[begin : begin + (skips[0] or 0)] = True
+            covered[stop - (skips[1] or 0) : stop] = True
     if covered.all():
         return ring
     turns = np.flatnonzero(np.diff(covered.astype(np.int8), append=1))

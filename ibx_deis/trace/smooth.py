@@ -397,7 +397,9 @@ def names_in(labels: Sequence[Label], unread: Sequence[Lettering]) -> list[Name]
 
 def cleaned(whole: BaseGeometry, hidden: BaseGeometry) -> list[Shape]:
     """Streets or parks with smooth sides, without the nicks and specks that lettering left."""
-    filled = whole.buffer(NICK, join_style="mitre").buffer(-2 * NICK, join_style="mitre")
+    filled = (
+        whole.simplify(EXACT).buffer(NICK, join_style="mitre").buffer(-2 * NICK, join_style="mitre")
+    )
     even = filled.buffer(NICK, join_style="mitre").simplify(EXACT)
     out: list[Shape] = []
     for part in get_parts(even).tolist():
@@ -511,17 +513,21 @@ def run(inputs: Inputs, out: Path) -> None:
     dark = bridged(thick + thin_freight(rest, beside), over, streets)
     freights = STRtree([LineString(line).buffer(NEAR) for line in dark.seen])
     letters = unary_union([over, *unread]).buffer(NICK)
-    hidden = letters.buffer(UNSURE)
+    lines = [LineString(line) for line in (*red.seen, *dark.seen)]
+    ink = unary_union([*(polygon_of(shape["d"]) for shape in rest), *lines])
+    hidden = letters.buffer(UNSURE).union(ink.buffer(NICK + UNSURE))
     prepare(hidden)
     fringe = unary_union([each.outline(FRINGE) for each in platforms])
     prepare(fringe)
     marks = sheet_map["marks"]
     paved = [polygon_of(shape["d"]) for shape in shapes["streets"]]
+    greens = [polygon_of(shape["d"]) for shape in shapes["parks"]]
     roads, stretches = mended(
         [each for each in paved if not is_scrap(each, fringe)],
         names_in(sheet_map["labels"], letterings),
+        greens,
     )
-    parks = unary_union([polygon_of(shape["d"]) for shape in shapes["parks"]])
+    parks = unary_union(greens)
     # The sides that were made straight are known, though lettering covers them.
     unknown = hidden.difference(stretches.boundary.buffer(OUTLINE))
     prepare(unknown)
