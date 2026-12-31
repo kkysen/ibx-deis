@@ -28,7 +28,7 @@ const REPO = "https://github.com/kkysen/ibx-deis";
 const IBX = "https://ibx.mta.info/";
 const DEIS = "https://ibx.mta.info/deis/";
 const PEL = "https://www.mta.info/document/114891";
-const ZONES = "https://edc.nyc/industry/industrial/nyc-industrial-business-zones";
+const ZONES = "https://edc.nyc/industry/industrial-and-manufacturing";
 const BRIDGES = "https://data.cityofnewyork.us/d/r9cu-9r7b";
 const MAPPLUTO =
   "https://www.nyc.gov/content/planning/pages/resources/datasets/mappluto-pluto-change";

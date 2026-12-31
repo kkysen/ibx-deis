@@ -100,7 +100,7 @@ The build runs through these steps in order.
 - Bus routes from the MTA's [bus routes data](https://data.ny.gov/d/bzwk-3hb4).
 - NYC's [MapPLUTO](https://www.nyc.gov/content/planning/pages/resources/datasets/mappluto-pluto-change) tax lot data.
 - Outlines of bridges from NYC's [planimetric database](https://data.cityofnewyork.us/d/r9cu-9r7b).
-- [Industrial Business Zone](https://edc.nyc/industry/industrial/nyc-industrial-business-zones) boundaries from NYCEDC, which says they are for reference only.
+- [Industrial Business Zone](https://edc.nyc/industry/industrial-and-manufacturing) boundaries from NYCEDC, which says they are for reference only.
 - Station data aggregated in [mta-od-data](https://github.com/kkysen/mta-od-data).
 - Station outlines processed from the map in the [MTA app](https://play.google.com/store/apps/details?id=info.mta.mymta).
 
