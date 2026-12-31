@@ -92,7 +92,7 @@ The build runs through these steps in order.
 - NYC's MapPLUTO tax lot data.
 - Outlines of bridges from NYC's planimetric database (https://data.cityofnewyork.us/d/r9cu-9r7b).
 - Industrial Business Zone boundaries from NYCEDC, which says they are for reference only.
-- Station data from https://github.com/kkysen/mta-od-data.
+- Station data aggregated in [mta-od-data](https://github.com/kkysen/mta-od-data).
 - Station outlines processed from the map in the MTA app.
 
 ## Accuracy
