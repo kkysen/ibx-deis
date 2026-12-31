@@ -67,7 +67,16 @@ def outputs(root: Path) -> Outputs:
         small=Step("small-pictures", render.run_small, {**inputs, "icon": icon}),
         context=backdrop,
         preview=Step(
-            "preview", preview.run, {"map": whole, "context": backdrop, "icon": icon, **fonts(data)}
+            "preview",
+            preview.run,
+            {
+                "map": whole,
+                "context": backdrop,
+                "land": data / "land.json",
+                "affine": affine,
+                "icon": icon,
+                **fonts(data),
+            },
         ),
     )
 

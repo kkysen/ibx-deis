@@ -7,12 +7,14 @@ from xml.sax.saxutils import escape
 
 import numpy as np
 from PIL import Image, ImageFont
+from pyproj import Transformer
 
-from ibx_deis.context import MARGIN
+from ibx_deis.context import MARGIN, PAPER
 from ibx_deis.files import load_json
-from ibx_deis.geometry import Floats, dense, rings
+from ibx_deis.geometry import Affine, Floats, dense, load_affine, rings
 from ibx_deis.mapdata import MapData, Point, ShapeLayer
 from ibx_deis.render import draw, fonts_in
+from ibx_deis.sources.land import Land
 from ibx_deis.step import Inputs
 
 type Box = tuple[float, float, float, float]
@@ -21,6 +23,8 @@ TITLE = ("IBX DEIS", "Map")  # as `TITLE` and `AUTHOR` in `site/strings.ts`
 AUTHOR = "by Khyber Sen (ETA)"
 PINK = "#f04e98"  # as `IBX_PINK` in `map/layers.ts`
 INK = "#19243a"
+WATER = "#d3dee9"
+SHORE = "#aebfd1"  # and the borders between boroughs
 ROUTE: tuple[ShapeLayer, ...] = ("ibx-tracks", "ibx-tracks-under", "study-tracks", "eny-tracks")
 DOT = 6.5
 NAME = 17
@@ -86,6 +90,26 @@ def placed(
     return out
 
 
+def ground(land: Land, affine: Affine) -> str:
+    """Path data of the land, in map pixels."""
+    turn = Transformer.from_crs(4326, 2263, always_xy=True)
+    out: list[str] = []
+    for ring in (ring for parts in land.values() for ring in parts):
+        lon, lat = np.array(ring, float).T
+        points = affine.to_pixels(np.column_stack(turn.transform(lon, lat)))
+        out.append("M" + "L".join(f"{x:.0f} {y:.0f}" for x, y in points.tolist()) + "z")
+    return "".join(out)
+
+
+def streets_only(backdrop: Image.Image) -> Image.Image:
+    """The white streets of `context.webp`, without the paper that they're drawn on."""
+    red = np.asarray(backdrop.convert("RGB"), float)[..., 0]
+    paper = int(PAPER[1:3], 16)
+    out = np.full((*red.shape, 4), 255, dtype=np.uint8)
+    out[..., 3] = np.rint((red - paper) / (255 - paper) * 255)
+    return Image.fromarray(out)
+
+
 def heading(icon: str, layout: Layout) -> str:
     """The symbol, the title, and the author."""
     x, y = layout.words
@@ -100,7 +124,7 @@ def heading(icon: str, layout: Layout) -> str:
     )
 
 
-def svg(data: MapData, streets: Path, icon: str, font: Path, layout: Layout) -> str:
+def svg(data: MapData, land: str, streets: Path, icon: str, font: Path, layout: Layout) -> str:
     scale = layout.tall / data["height"]
     left, top = layout.corner
     size = layout.line_size
@@ -111,7 +135,8 @@ def svg(data: MapData, streets: Path, icon: str, font: Path, layout: Layout) -> 
     route = "".join(shape["d"] for name in ROUTE for shape in data["shapes"][name])
     corner = np.array(layout.corner, float)
     spots: Floats = np.vstack([dense(ring, 5 / scale) for ring in rings(route)]) * scale + corner
-    line = f'<path d="{route}" transform="translate({left} {top}) scale({scale})" fill="none"'
+    place = f'transform="translate({left} {top}) scale({scale})"'
+    line = f'<path d="{route}" {place} fill="none"'
     round_ends = 'stroke-linejoin="round" stroke-linecap="round"'
     wide = (data["width"] + 2 * MARGIN) * scale
     tall = (data["height"] + 2 * MARGIN) * scale
@@ -125,7 +150,9 @@ def svg(data: MapData, streets: Path, icon: str, font: Path, layout: Layout) -> 
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {across} {down}" '
         f'font-family="Open Sans" font-weight="bold" fill="{INK}">'
-        f'<path d="M0 0h{across}v{down}H0z" fill="#e9eef3"/>'
+        f'<path d="M0 0h{across}v{down}H0z" fill="{WATER}"/>'
+        f'<path d="{land}" {place} fill="{PAPER}" fill-rule="evenodd" stroke="{SHORE}" '
+        f'stroke-width="{1.25 * size / scale}" stroke-linejoin="round"/>'
         f'<image x="{left - MARGIN * scale}" y="{top - MARGIN * scale}" width="{wide}" '
         f'height="{tall}" href="data:image/png;base64,{picture}"/>'
         f'{line} stroke="#fff" stroke-width="{13 * size / scale}" {round_ends}/>'
@@ -140,11 +167,12 @@ def run(inputs: Inputs, out: Path) -> None:
     fonts = fonts_in(inputs)
     streets = out / "streets.png"
     with Image.open(inputs["context"] / "context.webp") as image:
-        image.save(streets)
+        streets_only(image).save(streets)
     [bold] = inputs["bold"].glob("*.ttf")
     data = load_json(inputs["map"] / "map.json", MapData)
+    land = ground(load_json(inputs["land"], Land), load_affine(inputs["affine"]))
     icon = inputs["icon"].read_text()
     for name, layout in LAYOUTS.items():
-        drawn = draw(svg(data, streets, icon, bold, layout), fonts, layout.size[0])
+        drawn = draw(svg(data, land, streets, icon, bold, layout), fonts, layout.size[0])
         Image.fromarray(drawn).save(out / name, optimize=True)
     streets.unlink()
