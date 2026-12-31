@@ -327,7 +327,9 @@ function curves(map: MapData, measure: Measure): PlacedCurve[] {
 }
 
 function temporal({ temporal_separation: stretch }: MapData, measure: Measure): Item[] {
-  const title = `Temporal Separation Alternative: two tracks instead of three, from ${stretch.starts} to ${stretch.ends}`;
+  const title =
+    `Temporal Separation Alternative: two tracks instead of three, from ${stretch.starts} to ${stretch.ends}. ` +
+    "The MTA is studying this option, while its main plan has three tracks here: two for the IBX and one for freight. From 5 a.m. to 1 a.m., both tracks would carry only IBX trains. From 1 a.m. to 5 a.m., freight would get one to itself and IBX trains in both directions would share the other, still every 15 minutes. The Draft EIS doesn't say which of the two tracks freight would use. Daytime service would not change: up to every 5 minutes at rush hour and every 10 minutes at other times of the day. The Draft EIS says this would avoid replacing 16 bridges and modifying 2 more on a stretch few freight trains use. Federal Railroad Administration approval would be needed.";
   const around = outline(stretch);
   const items: Item[] = [
     {
