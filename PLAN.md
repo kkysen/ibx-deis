@@ -7,9 +7,6 @@ Everything asked for in this project that isn't finished yet.
 - [ ] Load in 0.25 s and always pan and zoom instantly.
   It opens in 135 to 331 ms, so some views still take longer,
   and there is no like-for-like comparison with the old page yet.
-- [ ] Hide the smallest things when zoomed out.
-  The route now shows as a thick pink line with its stations and their names,
-  but tiny pieces of other layers still show as specks around it.
 
 ## Map
 
