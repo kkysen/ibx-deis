@@ -411,8 +411,9 @@ function temporal({ temporal_separation: stretch }: MapData, measure: Measure): 
   for (const { mark, lines, box } of ends(stretch, measure)) {
     const style = { d: path(mark, false), fill: "none", stroke: "#e0007a", "stroke-width": 6 };
     items.push({ element: { tag: "path", attributes: style, title }, box: () => box });
-    for (const { text: words, at } of lines) {
-      items.push(label(text(words, at, HALO), box));
+    // Each line has a box of its own, since the pointer is on its words anywhere in that.
+    for (const { text: words, at, box: around } of lines) {
+      items.push(label(text(words, at, HALO), around));
     }
   }
   const { words, at, box } = stretchName(stretch, measure);

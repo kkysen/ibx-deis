@@ -345,6 +345,11 @@ describe("IBX station names", () => {
     expect(touches(beside, start.box)).toBe(true);
     expect(start.taken.some((box) => touches(beside, box))).toBe(false);
     expect(start.taken.some((box) => touches([990, 1060, 1010, 1140], box))).toBe(true);
+    // Nor is the pointer on the words there, or beside the mark below them.
+    for (const { box } of start.lines) {
+      expect(touches(beside, box)).toBe(false);
+      expect(touches([1020, 800, 1100, 1000], box)).toBe(false);
+    }
   });
 
   test("stay off platforms and substations", () => {

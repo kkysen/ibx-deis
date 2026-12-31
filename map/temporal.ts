@@ -9,7 +9,7 @@ const SIZE = 64;
 
 export interface End {
   mark: readonly [Point, Point];
-  lines: readonly { text: string; at: Point }[];
+  lines: readonly { text: string; at: Point; box: Box }[];
   box: Box;
   taken: Box[]; // what it covers, without the empty corners of its box
 }
@@ -69,8 +69,11 @@ export function ends({ line, starts, ends: finish }: Stretch, measure: Measure):
     const lines = [
       { text: "Temporal Separation", at: [top[0], top[1] - 90] as const },
       { text: title, at: [top[0], top[1] - 22] as const },
-    ].map(({ text, at: [x, y] }): { text: string; at: Point } => ({ text, at: [x, y] }));
-    const half = Math.max(...lines.map(({ text }) => measure(text, SIZE))) / 2 + 20;
+    ].map(({ text, at: [x, y] }): End["lines"][number] => {
+      const half = measure(text, SIZE) / 2 + 20;
+      return { text, at: [x, y], box: [x - half, y - SIZE, x + half, y + 22] };
+    });
+    const half = Math.max(...lines.map(({ box }) => (box[2] - box[0]) / 2));
     const words: Box = [top[0] - half, top[1] - 90 - SIZE, top[0] + half, top[1]];
     const box = bounds([foot, [words[0], words[1]], [words[2], words[3]]]);
     const steps = Array.from({ length: 20 }, (_, i): Box => {
