@@ -2,6 +2,7 @@
 
 # Lines of station names and notes, which are printed in bold and aren't street names.
 bold = [
+    "(Optional",
     "4th Ave",
     "8th Ave",
     "Atlantic",
@@ -9,6 +10,7 @@ bold = [
     "Brooklyn Army",
     "East 16th",
     "Eliot Ave",
+    "Flatbush-Nostrand",
     "Grand Ave",
     "IBX and Freight Alignments are",
     "Linden Blvd",
@@ -21,6 +23,7 @@ bold = [
     "Remsen Ave",
     "Roosevelt",
     "Station",
+    "Station)",
     "Terminal",
     "Utica Ave",
     "Wilson Ave",
@@ -29,10 +32,12 @@ bold = [
     "in a tunnel in this segment",
 ]
 
-# Names the map spells differently from OpenStreetMap, kept as printed.
+# Names the map spells differently from OpenStreetMap, or that it doesn't have, kept as printed.
 as_written = [
     "Beverly Road",
     "Brooklyn Queens Expressway",
+    "Harwood Place",
+    "Henry Avenue",
     "Queens Midtown Expressway",
     "Smiths Lane",
     "St. Mark's Avenue",
@@ -44,6 +49,8 @@ as_written = [
 "Utice Ave" = "Utica Ave"
 "EliotAve" = "Eliot Ave"
 "Brogklyn Army" = "Brooklyn Army"
+"Hill Place" = "Hillel Place"
+"Hill Placce" = "Hillel Place"
 
 # Two sheets overlap at Atlantic Avenue, and this line of the station's name is out of place.
 # `read_at` is the middle of the lettering, and `to` puts the text under "Atlantic".
@@ -56,6 +63,11 @@ to = [23249, 17198]
 [[by_hand]]
 read_at = [2021.0, 24665.5]
 label = { text = "Terminal", at = [1964, 24676.5], angle = 0.7, size = 31, length = 136, bold = true }
+
+# The line above it, whose first letters are over the yellow of a substation.
+[[by_hand]]
+read_at = [2042.0, 24627.0]
+label = { text = "Brooklyn Army", at = [1910.0, 24635.0], angle = 0, size = 31, length = 237, bold = true }
 
 # The note at the decking near 65th Street runs into the dotted line there.
 # It's moved aside by 12 pixels, since the tracks from the 2022 study are now drawn where it was.
@@ -76,6 +88,68 @@ to = [1543.2, 25592.7]
 text = "decking here"
 read_at = [1715.7, 25703.8]
 to = [1643.7, 25668.6]
+
+# A line of its own above "Road", where two sheets meet, too short to be read as a street's name.
+[[by_hand]]
+read_at = [27369.0, 6435.0]
+label = { text = "62", at = [27360.1, 6450.7], angle = -27, size = 29, length = 30, bold = false }
+
+# Two that a sheet's edge cuts: the start of "Madison", and the lower half of "Truxton Street".
+[[by_hand]]
+read_at = [27571.0, 4418.1]
+label = { text = "Madison", at = [27477.3, 4347.2], angle = 43, size = 31.3, length = 139.5, bold = false }
+
+[[by_hand]]
+read_at = [22680.5, 16567.5]
+label = { text = "Truxton Street", at = [22624.7, 16588.1], angle = -4, size = 38, length = 206, bold = false }
+
+# The end of "Atlantic Avenue", whose start is under the station's name, and which is read askew.
+[[by_hand]]
+read_at = [23499.0, 17217.0]
+label = { text = "Avenue", at = [23430.7, 17214.4], angle = 8, size = 38, length = 112, bold = false }
+
+# Too little is read of these two: just an `S`, and `46` with the top of the next letter.
+[[by_hand]]
+read_at = [22334.0, 11521.5]
+label = { text = "St.", at = [22317.1, 11518.4], angle = 38, size = 36.7, length = 50.3, bold = false }
+
+[[by_hand]]
+read_at = [9686.0, 27740.0]
+label = { text = "46 Street", at = [9650.5, 27738.5], angle = 24, size = 37, length = 146, bold = false }
+
+# The walls of buildings and receptors touch this one's letters, so that it isn't read at all.
+[[unread]]
+text = "Otto Road"
+at = [25717.1, 10392.9]
+angle = -49
+size = 38
+length = 166
+bold = false
+
+# Ends of names that a sheet's edge cuts to two or three letters, which aren't read.
+[[unread]]
+text = "Avenue"
+at = [11576.5, 27660.0]
+angle = -33
+size = 38
+length = 113
+bold = false
+
+[[unread]]
+text = "Street"
+at = [23312.1, 11669.9]
+angle = -56
+size = 38
+length = 94
+bold = false
+
+[[unread]]
+text = "Road"
+at = [27888.9, 4424.2]
+angle = -45
+size = 38
+length = 74
+bold = false
 
 # Open Sans, under the SIL Open Font License: https://github.com/googlefonts/opensans
 [font.regular]
