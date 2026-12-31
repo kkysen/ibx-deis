@@ -130,11 +130,12 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
     hideTooltip();
     panel.update(state);
     const shown = { hidden: hiddenLayers(state.hidden), within: within() };
-    const now = JSON.stringify([[...shown.hidden], shown.within]);
+    const simple = !state.detailed;
+    const now = JSON.stringify([[...shown.hidden], shown.within, simple]);
     if (now === showing) return;
     showing = now;
     tiles.show(shown);
-    overview.show(shown);
+    overview.show(shown, simple);
     if (now === AT_FIRST)
       void picture("overview.webp").then((image) => showing === now && tiles.whole(image));
     viewer.refresh();
@@ -195,6 +196,7 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
       goToStation();
     },
     hidden: (hidden: ReadonlySet<SwitchId>) => change({ hidden }),
+    simple: (simple: boolean) => (simple ? change({}, ["detailed"]) : change({ detailed: true })),
     save,
   });
 
@@ -242,7 +244,7 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
   void document.fonts.load(`bold 1em ${FONT}`).then(() => viewer.redraw());
 }
 
-const AT_FIRST = JSON.stringify([[...hiddenLayers(HIDDEN_AT_FIRST)], undefined]);
+const AT_FIRST = JSON.stringify([[...hiddenLayers(HIDDEN_AT_FIRST)], undefined, true]);
 
 async function picture(file: string): Promise<ImageBitmap> {
   const found = await fetch(file);

@@ -310,6 +310,18 @@ const checks: [string, () => Promise<void>][] = [
     },
   ],
   [
+    "the simplified line can be turned off",
+    async () => {
+      const page = await open(1300, 850);
+      await differs(page, true);
+      await page.getByRole("button", { name: words.LAYERS, exact: true }).click();
+      await page.getByLabel(words.SIMPLE).click();
+      assert.ok(await differs(page), "the line is still simplified");
+      assert.match(hash(page), /detailed=1/);
+      await page.close();
+    },
+  ],
+  [
     "tapping a station on the whole line goes to it",
     async () => {
       const page = await open(390, 844);

@@ -13,6 +13,7 @@ export interface Actions {
   station: (station: string | undefined) => void;
   sheet: (only: boolean) => void;
   hidden: (hidden: ReadonlySet<SwitchId>) => void;
+  simple: (simple: boolean) => void;
   save: (format: Format, longSide: number) => Promise<string>;
 }
 
@@ -40,6 +41,7 @@ export class Panel {
   readonly navigation: Navigation;
   readonly #station = make("select", { id: "station" });
   readonly #only = make("input", { type: "checkbox", id: "only" });
+  readonly #simple = make("input", { type: "checkbox", id: "simple" });
   readonly #size = make("select", { id: "png-size" });
   readonly #status = make("p", { className: "status", role: "status" });
   readonly #boxes = new Map<SwitchId, HTMLInputElement>();
@@ -58,7 +60,8 @@ export class Panel {
     });
   }
 
-  update({ station, sheet, hidden }: State): void {
+  update({ station, sheet, hidden, detailed }: State): void {
+    this.#simple.checked = !detailed;
     this.#station.value = station ?? "";
     this.#only.checked = sheet === true;
     this.#only.disabled = station === undefined;
@@ -127,6 +130,7 @@ export class Panel {
 
   #layerPart(): HTMLElement {
     const every = SWITCHES.map((layer) => layer.id);
+    this.#simple.onchange = () => this.actions.simple(this.#simple.checked);
     return make(
       "section",
       {},
@@ -138,6 +142,7 @@ export class Panel {
         button(words.NONE, () => this.#set(every, false)),
         button(words.RESET, () => this.actions.hidden(HIDDEN_AT_FIRST)),
       ),
+      make("label", { className: "check" }, this.#simple, words.SIMPLE),
       ...GROUPS.map((group) => this.#group(group)),
     );
   }

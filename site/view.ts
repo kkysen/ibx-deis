@@ -14,6 +14,7 @@ export interface State {
   station?: string;
   sheet?: true; // whether only the DEIS map around the station shows
   hidden: ReadonlySet<SwitchId>;
+  detailed?: true; // whether the line stays as it is when zoomed far out, instead of being simplified
 }
 
 export const HIDDEN_AT_FIRST: ReadonlySet<SwitchId> = new Set(
@@ -29,7 +30,7 @@ export const slug = (name: string): string =>
     .replaceAll(/[^a-z0-9]+/g, "-")
     .replaceAll(/^-|-$/g, "");
 
-export function toHash({ view, station, sheet, hidden }: State): string {
+export function toHash({ view, station, sheet, hidden, detailed }: State): string {
   const parts: string[] = [];
   if (view) {
     parts.push(`view=${[...view.at, view.span].map((n) => Math.round(n)).join(",")}`);
@@ -41,6 +42,7 @@ export function toHash({ view, station, sheet, hidden }: State): string {
   const show = ids.filter((id) => !hidden.has(id) && HIDDEN_AT_FIRST.has(id));
   if (hide.length) parts.push(`hide=${hide.join(",")}`);
   if (show.length) parts.push(`show=${show.join(",")}`);
+  if (detailed) parts.push("detailed=1");
   return parts.join("&");
 }
 
@@ -53,6 +55,7 @@ export function fromHash(hash: string, stations: readonly Station[]): State {
   const state: State = {
     hidden: new Set(ids.filter((id) => hide.has(id) || (HIDDEN_AT_FIRST.has(id) && !show.has(id)))),
   };
+  if (given.get("detailed") === "1") state.detailed = true;
   const [x, y, span] = (given.get("view") ?? "").split(",").map(Number);
   if (x !== undefined && y !== undefined && span !== undefined) {
     if ([x, y, span].every(Number.isFinite) && span > 0) state.view = { at: [x, y], span };

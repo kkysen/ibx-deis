@@ -12,8 +12,10 @@ import type { Shown } from "./painter.ts";
 import type { Camera } from "./tiles.ts";
 import { alongLine } from "./view.ts";
 
-/** Page pixels per map pixel, below which the map's own station names are too small to read. */
-const FAR = 0.08;
+/** Page pixels per map pixel, below which the map's own tracks are too thin to see. */
+const FAR = 0.05;
+/** And below which its own station names are too small to read. */
+const NAMES_FAR = 0.08;
 /** Canvas pixels per map pixel between which the streets fade out, as they'd be a blur. */
 const FADE = [0.08, 0.2] as const;
 /** What `ibx_deis/context.py` draws. */
@@ -29,6 +31,7 @@ export class Overview {
   readonly #stations: readonly Station[];
   #context: ImageBitmap | undefined;
   #shown: Shown = { hidden: new Set() };
+  #simple = true;
 
   constructor({ width, height, route, stations }: Header) {
     this.#page = [width, height];
@@ -40,14 +43,16 @@ export class Overview {
     this.#context = image;
   }
 
-  show(shown: Shown): void {
+  /** `simple` is whether to draw the route and its stations at all. */
+  show(shown: Shown, simple: boolean): void {
     this.#shown = shown;
+    this.#simple = simple;
   }
 
-  /** Whether the route and its stations show at some page pixels per map pixel. */
+  /** Whether the stations show at some page pixels per map pixel. */
   #shows(scale: number): boolean {
     const { hidden, within } = this.#shown;
-    return scale < FAR && !within && !hidden.has("ibx-tracks");
+    return this.#simple && scale < NAMES_FAR && !within && !hidden.has("ibx-tracks");
   }
 
   /** The streets, wherever what's drawn is lighter than they are. */
@@ -82,10 +87,11 @@ export class Overview {
     canvas.lineJoin = "round";
     canvas.lineCap = "round";
     canvas.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
-    for (const [color, width] of [
+    const strokes = [
       ["#fff", ROUTE.width + 2 * ROUTE.edge],
       [IBX_PINK, ROUTE.width],
-    ] as const) {
+    ] as const;
+    for (const [color, width] of scale / pixel < FAR ? strokes : []) {
       canvas.strokeStyle = color;
       canvas.lineWidth = (width * pixel) / scale;
       canvas.stroke(this.#route);

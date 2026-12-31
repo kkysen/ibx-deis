@@ -24,6 +24,7 @@ test("an address brings back the same view", () => {
     station: "8-av",
     sheet: true,
     hidden: new Set(["streets", "severe"] as const),
+    detailed: true,
   };
   expect(fromHash(`#${toHash(state)}`, STATIONS)).toEqual(state);
 });

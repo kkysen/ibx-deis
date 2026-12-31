@@ -41,6 +41,7 @@ export const LAYERS = "Layers";
 export const ALL = "All";
 export const NONE = "None";
 export const RESET = "Reset";
+export const SIMPLE = "Simplify the line when zoomed far out";
 
 export const GROUPS: Record<GroupId, string> = {
   line: "The IBX line",
