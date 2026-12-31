@@ -91,7 +91,7 @@ describe("the layer table", () => {
         legend.box === "deis" ? `deis ${legend.column} ${legend.row}` : `project ${legend.row}`,
       ];
     });
-    expect(places.length).toBe(22 + 33);
+    expect(places.length).toBe(22 + 34);
     expect(new Set(places).size).toBe(places.length);
   });
 });

@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from ibx_deis.existing import buses, freight, places, rail, stops, tracks, zones
 from ibx_deis.existing import forecasts as tables
-from ibx_deis.existing import freight, places, rail, stops, tracks, zones
 from ibx_deis.sources.steps import Sources
 from ibx_deis.step import Step
 
@@ -53,6 +53,11 @@ def existing(
                 "freight-customers",
                 freight.run,
                 {"customers": data / "freight-customers.toml", "osm": osm, "affine": affine},
+            ),
+            "buses": Step(
+                "bus-routes",
+                buses.run,
+                {"routes": data / "bus-routes.json", "corridor": line, **placed},
             ),
             "places": Step(
                 "places-near", places.run, {"places": fetched.places, "corridor": line, **placed}

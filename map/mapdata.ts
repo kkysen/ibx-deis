@@ -70,6 +70,7 @@ export const SHAPE_LAYERS = [
   "existing-lirr-under",
   "industrial-zones",
   "freight-sidings",
+  "bus-routes",
 ] as const;
 export type ShapeLayer = (typeof SHAPE_LAYERS)[number];
 
@@ -87,6 +88,7 @@ export const MARK_LAYERS = [
   "existing-entrances",
   "existing-elevators",
   "freight-customers",
+  "bus-routes",
   "places-ferry",
   "places-hospital",
   "places-college",

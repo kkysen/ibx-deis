@@ -52,6 +52,7 @@ const IBX = "#e60000";
 export const IBX_PINK = "#f04e98";
 const PURPLE = "#a03cc8";
 const AMBER = "#ffaa00";
+const BUS = "#0092c8";
 export const SIDING = "#5f6b00";
 
 const solid = (color: string, stroke = 1): Attributes => ({
@@ -435,6 +436,21 @@ const TABLE = [
     symbol:
       '<path d="M-260-120h520v240h-520z" fill="none" stroke="#000" stroke-width="30" stroke-dasharray="130 80"/>',
     legend: deis(1, 0, "Study Area"),
+  },
+  {
+    id: "bus-routes",
+    name: "Bus routes",
+    group: "existing",
+    style: { "font-weight": "bold", "font-size": PLACE_NAME, fill: BUS },
+    parts: [
+      {
+        from: "bus-routes",
+        style: { ...line(BUS, 18), "stroke-linecap": "round", "stroke-linejoin": "round" },
+      },
+    ],
+    off: true,
+    symbol: swatch(BUS, "", 30),
+    legend: project(33, "Bus routes with ridership forecasts (hidden at first)"),
   },
   {
     id: "freight-sidings", // under the tracks of the DEIS, some of which are in the same place

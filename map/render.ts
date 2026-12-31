@@ -416,15 +416,20 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
     measure,
   );
   const customers = marks("freight-customers");
-  const customerNames = placeNames(
-    { ...map, labels },
-    [customers],
-    {
-      signs: customers.map(({ at }) => at),
-      taken: [...reserved, ...stops.map(({ box }) => box), ...placed.flat().map(({ box }) => box)],
-    },
-    measure,
-  ).flat();
+  const taken = [
+    ...reserved,
+    ...stops.map(({ box }) => box),
+    ...placed.flat().map(({ box }) => box),
+  ];
+  const beside = (named: Mark[]): PlacedName[] => {
+    const signs = named.map(({ at }) => at);
+    const found = placeNames({ ...map, labels }, [named], { signs, taken }, measure).flat();
+    taken.push(...found.map(({ box }) => box));
+    return found;
+  };
+  const customerNames = beside(customers);
+  const buses = marks("bus-routes");
+  const busNames = beside(buses);
   const placeItems = (kind: PlaceKind): Item[] => [
     ...(near.find((each) => each.kind === kind)?.places ?? []).map((mark, i) =>
       tied(placeSign(kind, mark), `${kind} ${i}`),
@@ -463,6 +468,10 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
         ...(name ? [placeName(name)] : []),
       ];
       return items.map((item) => tied(item, ties.get(mark)));
+    }),
+    "bus-routes": buses.flatMap((mark, i): Item[] => {
+      const name = busNames[i];
+      return name ? [tied(placeName(name), ties.get(mark))] : [];
     }),
     "places-ferry": placeItems("ferry"),
     "places-hospital": placeItems("hospital"),

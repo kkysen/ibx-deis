@@ -78,6 +78,7 @@ export const SWITCHES: Record<SwitchId, string> = {
   "existing-platforms": "Platforms",
   "existing-subway": "Subway tracks and station names",
   "existing-lirr": "LIRR tracks and station names",
+  "bus-routes": "Bus routes with ridership forecasts",
   "vibration-impacts": "Groundborne noise and vibration impact",
   "noise-impacts": "Groundborne noise impact",
   "study-area": "Study area",
@@ -177,11 +178,14 @@ export const TRAINS_NOTE =
 export const BUSES = "Riders on nearby buses";
 export const BUSES_NOTE =
   "This is the most riders aboard each bus route in one direction in the busiest hour, maybe far from here. It covers routes the DEIS studied that stop within a quarter mile of the IBX station.";
+export const STREET_BUSES = "Riders on buses on this street";
+export const STREET_BUSES_NOTE =
+  "The DEIS's forecasts of the most riders on board each route's buses at once during the busiest hour, in each direction, without the IBX and with it.";
 export const Q35_NOTE =
   "The DEIS's 2050 numbers for the Q35 bus appear to have eastbound and westbound swapped. We show them as printed.";
 export const NO_FORECASTS = "The DEIS has no forecast of subway transfers at this station.";
 export const CLICK_HINT =
-  "Choose a station or subway entrance near the IBX to see the DEIS's ridership forecasts for it.";
+  'Choose a station, subway entrance, or bus route near the IBX to see the DEIS\'s ridership forecasts for it. To choose a bus route, first turn on bus routes in the "Layers" section.';
 export const RIDERSHIP_FAILED =
   "The forecasts didn't load. Please check your connection and try again.";
 export const WEEKDAY = (riders: number): string =>

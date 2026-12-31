@@ -12,7 +12,7 @@ import { chromium, type Download, type Page } from "playwright-core";
 import type { Ink } from "../map/ink.ts";
 import { SWITCHES } from "../map/layers.ts";
 import type { MapData, Peak, Point, Year } from "../map/mapdata.ts";
-import { fullness } from "./forecasts.ts";
+import { fullness, routesIn } from "./forecasts.ts";
 import * as words from "./strings.ts";
 import { HIDDEN_AT_FIRST, slug } from "./view.ts";
 
@@ -173,7 +173,10 @@ const checks: [string, () => Promise<void>][] = [
       await page.getByRole("button", { name: words.ALL, exact: true }).click();
       assert.equal(await page.locator("#panel li input:not(:checked)").count(), 0);
       await page.getByRole("button", { name: words.RESET, exact: true }).click();
-      assert.equal(await page.locator("#panel li input:not(:checked)").count(), 1);
+      assert.equal(
+        await page.locator("#panel li input:not(:checked)").count(),
+        HIDDEN_AT_FIRST.size,
+      );
       await shot(page, "desktop");
       await page.close();
     },
@@ -667,6 +670,30 @@ const checks: [string, () => Promise<void>][] = [
       const found = await whole.locator("#ridership h3").allTextContents();
       assert.deepEqual(found, [words.TRANSFERS, words.CROWDING, words.TRAINS]);
       await whole.close();
+    },
+  ],
+  [
+    "clicking a street that buses run on shows their riders",
+    async () => {
+      const [name] = map.marks["bus-routes"] ?? [];
+      assert.ok(name?.title);
+      const page = await open(1300, 850, `#view=${name.at.map(Math.round).join(",")},800`);
+      const tooltip = page.locator("#tooltip");
+      const { x, y } = await middle(page);
+      await page.mouse.click(x, y);
+      await settle(page);
+      assert.notEqual(await tooltip.textContent(), name.title); // as they're hidden at first
+      const shown = `#view=${name.at.map(Math.round).join(",")},800&show=bus-routes`;
+      const again = await open(1300, 850, shown);
+      await again.mouse.click(x, y);
+      await again.locator("#tooltip").filter({ hasText: name.title }).waitFor();
+      const rows = again.getByRole("table", { name: words.STREET_BUSES }).locator("tbody tr");
+      await rows.first().waitFor();
+      const first = routesIn(name.title)[0] ?? "";
+      assert.ok((await rows.first().textContent())?.startsWith(first));
+      await shot(again, "bus");
+      await page.close();
+      await again.close();
     },
   ],
   [

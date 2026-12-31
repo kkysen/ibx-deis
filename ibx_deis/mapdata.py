@@ -32,7 +32,7 @@ type ShapeLayer = Literal[
     # What is there today.
     "existing-boxes", "existing-platforms",
     "existing-subway", "existing-subway-under", "existing-lirr", "existing-lirr-under",
-    "industrial-zones", "freight-sidings",
+    "industrial-zones", "freight-sidings", "bus-routes",
 ]  # fmt: skip
 
 # Layers drawn as a symbol or a word at a point.
@@ -41,7 +41,7 @@ type MarkLayer = Literal[
     "bridges-new", "bridges-replace", "bridges-parallel", "bridges-modify",
     "option-1-names", "option-2-names", "speed-limit",
     "existing-entrances", "existing-elevators",
-    "freight-customers",
+    "freight-customers", "bus-routes",
     "places-ferry", "places-hospital", "places-college",
     "places-library", "places-museum", "places-shopping",
 ]  # fmt: skip

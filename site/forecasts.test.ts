@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { LayerId } from "../map/layers.ts";
 import type { Forecasts, Load, Point, Station, Studied, Way } from "../map/mapdata.ts";
-import { busesNear, changesAt, fullness, pagesOf, subjectOf } from "./forecasts.ts";
+import { busesNear, changesAt, fullness, loadsOf, pagesOf, subjectOf } from "./forecasts.ts";
 import { LEADS, WAY } from "./strings.ts";
 
 const way = (code: string): Way => ({
@@ -67,6 +67,17 @@ test("a station is found by any of its names, but not by one that only starts th
 
 test("anything of an IBX station is about the nearest one", () => {
   expect(find("IBX platform", "platforms", [8000, 0])).toEqual({ kind: "ibx", name: "There" });
+});
+
+test("a street has all of its buses", () => {
+  expect(find("B6, B44+, and Q53+ buses", "bus-routes", [0, 0])).toMatchObject({
+    kind: "buses",
+    routes: ["B6", "B44+", "Q53+"],
+  });
+  expect(loadsOf(FORECASTS.buses, ["B70", "B11"]).map(({ route }) => route)).toEqual([
+    "B11",
+    "B70",
+  ]);
 });
 
 test("buses are in the order of their numbers", () => {

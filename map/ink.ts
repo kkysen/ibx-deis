@@ -285,14 +285,15 @@ class Inks {
   }
 }
 
-/** A track that goes on past the edge of the map's page, where only the surroundings are. */
+/** A track or bus route that goes on past the edge of the map's page, where only the surroundings are. */
 export type Beyond = Pick<Ink, "style" | "layers"> & { path: string };
 
-const RAIL: ReadonlySet<LayerId> = new Set<LayerId>([
+const ONWARD: ReadonlySet<LayerId> = new Set<LayerId>([
   "existing-subway",
   "existing-subway-under",
   "existing-lirr",
   "existing-lirr-under",
+  "bus-routes",
 ]);
 
 /** The whole map with every layer, as a header and the cells it lists, and what's past its edges. */
@@ -318,8 +319,8 @@ export function ink(map: MapData): { header: Header; cells: Ink[][]; beyond: Bey
   const all = [...cells.values()];
   const page: Box = [0, 0, map.width, map.height];
   const beyond = inks.all.flatMap(({ path, box, style, layers }): Beyond[] => {
-    const isTrack = inks.layers[layers]?.some((id) => RAIL.has(id));
-    return path && isTrack && !inside(box, page) ? [{ path, style, layers }] : [];
+    const goesOn = inks.layers[layers]?.some((id) => ONWARD.has(id));
+    return path && goesOn && !inside(box, page) ? [{ path, style, layers }] : [];
   });
   return {
     beyond,

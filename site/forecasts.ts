@@ -15,10 +15,11 @@ import type {
   Year,
 } from "../map/mapdata.ts";
 
-/** What the tables are about: an IBX station, a subway station, or only one entrance of it. */
+/** What the tables are about: an IBX station, a subway station, only one entrance of it, or the buses on a street. */
 export type Subject =
   | { kind: "ibx"; name: string }
   | { kind: "subway"; name: string; studied: Studied }
+  | { kind: "buses"; name: string; routes: readonly string[] }
   | { kind: "entrance"; name: string; studied: Studied; way: Way; certain: boolean };
 
 const IBX: ReadonlySet<LayerId> = new Set<LayerId>([
@@ -53,6 +54,9 @@ const nearest = <Thing>(things: readonly Thing[], distance: (thing: Thing) => nu
 const isIn = (title: string, name: string): boolean =>
   title === name || [":", " -", "/"].some((next) => title.startsWith(name + next));
 
+/** The routes in a street's hover text, such as `B6 and B44+ buses`. */
+export const routesIn = (title: string): string[] => title.match(/[A-Z]+\d+\+?/g) ?? [];
+
 /**
  * What to show tables about, if there are any for what's at this point of the map.
  * It's `null` for an entrance that the DEIS has no numbers for, which has none to show at all.
@@ -67,6 +71,7 @@ export function subjectOf(
     const station = nearest(ibx, ({ at }) => far(at, spot));
     return station && { kind: "ibx", name: station.name };
   }
+  if (layers.includes("bus-routes")) return { kind: "buses", name: title, routes: routesIn(title) };
   const isEntrance = layers.some((id) => ENTRANCES.has(id));
   if (!isEntrance && !layers.some((id) => SUBWAY.has(id))) return undefined;
   const away = ({ at }: Studied) => Math.min(...at.map((each) => far(each, spot)));
@@ -89,7 +94,11 @@ export const beside = ({ stations }: Forecasts, ibx: string): Studied[] =>
 
 /** The bus routes near an IBX station, in the order that people expect: B6 and then B11. */
 export function busesNear({ buses, near }: Forecasts, ibx: string): Load[] {
-  const routes = new Set(near[ibx]);
+  return loadsOf(buses, near[ibx] ?? []);
+}
+
+export function loadsOf(buses: readonly Load[], names: readonly string[]): Load[] {
+  const routes = new Set(names);
   return buses
     .filter(({ route }) => routes.has(route))
     .sort(

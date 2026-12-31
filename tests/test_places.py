@@ -5,9 +5,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from ibx_deis.existing import freight, places, zones
+from ibx_deis.existing import buses, freight, places, zones
 from ibx_deis.files import load_toml
 from ibx_deis.geometry import Affine, rings
+from ibx_deis.sources import bus_routes
 from ibx_deis.sources.osm import Way, WayKind
 from ibx_deis.sources.places import kind_of
 
@@ -124,3 +125,27 @@ def test_a_customers_track_has_to_be_mapped() -> None:
     assert found.tolist() == [[0, 0], [9, 0]]
     with pytest.raises(ValueError, match="6"):
         freight.tracks_of([track], [5, 6])
+
+
+def test_routes_on_one_street_are_one_line() -> None:
+    def going(route: str, *spots: tuple[float, float]) -> bus_routes.Pattern:
+        lines: bus_routes.Lines = {"type": "MultiLineString", "coordinates": [list(spots)]}
+        return {"route_id": route, "geometry": lines}
+
+    a, b, c, d = (-74.0, 40.6), (-73.99, 40.6), (-73.98, 40.6), (-73.98, 40.61)
+    found = bus_routes.stretches([going("B6", a, b, c), going("B11", c, b), going("B11", c, d)])
+    assert [(each["routes"], len(each["lines"])) for each in found] == [
+        (["B11"], 1),
+        (["B11", "B6"], 1),
+        (["B6"], 1),
+    ]
+
+
+def test_routes_are_named_once_where_they_are_closest() -> None:
+    assert buses.title(["B6"]) == "B6 bus"
+    assert buses.title(["B11", "B6"]) == "B6 and B11 buses"
+    assert buses.title(["Q53+", "B44+", "B44"]) == "B44, B44+, and Q53+ buses"
+    far, near = np.array([(0.0, 0), (1000, 0)]), np.array([(1000.0, 0), (1000, 4000)])
+    line = np.array([(500.0, 5000), (1500, 5000)])
+    [mark] = buses.names([(["B6", "B11"], [far]), (["B6", "B11"], [near])], line)
+    assert mark == {"at": (1000, 4000), "label": "B6, B11", "title": "B6 and B11 buses"}

@@ -10,6 +10,7 @@ import {
   type Change,
   changesAt,
   fullness,
+  loadsOf,
   pagesOf,
   type Subject,
   trainsAt,
@@ -141,6 +142,9 @@ function ofIbx(all: Forecasts, name: string, when: When): HTMLElement[] {
   ];
 }
 
+const ofBuses = ({ buses }: Forecasts, routes: readonly string[], when: When): HTMLElement[] =>
+  loads(words.STREET_BUSES, words.STREET_BUSES_NOTE, loadsOf(buses, routes), when);
+
 const ofEntrance = (way: Way, certain: boolean, when: When): HTMLElement[] => [
   ...crowding(words.THIS_ENTRANCE, [way], when),
   ...(certain ? [] : [note(words.LIKELY_ENTRANCE)]),
@@ -194,11 +198,15 @@ export class Ridership {
         ? ofIbx(all, subject.name, this.#when)
         : subject.kind === "entrance"
           ? ofEntrance(subject.way, subject.certain, this.#when)
-          : ofSubway(all, subject.studied, this.#when);
+          : subject.kind === "buses"
+            ? ofBuses(all, subject.routes, this.#when)
+            : ofSubway(all, subject.studied, this.#when);
     const title =
       subject.kind === "ibx"
         ? [words.IBX_STATION(subject.name)]
-        : [`${subject.name} `, bullets(subject.studied.routes)];
+        : subject.kind === "buses"
+          ? [subject.name]
+          : [`${subject.name} `, bullets(subject.studied.routes)];
     this.element.replaceChildren(make("h2", {}, ...title), this.#choices(), ...parts);
   }
 
