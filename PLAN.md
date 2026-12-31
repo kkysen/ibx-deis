@@ -1,7 +1,6 @@
 # Plan
 
 Everything asked for in this project that isn't finished yet.
-Items marked "in progress" are being worked on now.
 
 ## Page
 
@@ -16,15 +15,15 @@ Items marked "in progress" are being worked on now.
 
 ## Map
 
-- [ ] (in progress) Remove every small, traced DEIS station name near an IBX station,
-  since the big names replace them.
-- [ ] (in progress) Read the names that are still traced as shapes, such as Shaler Avenue.
-  Take the name from OpenStreetMap where dots cover too much to read.
-- [ ] (in progress) Straighten the last jagged street edges.
+- [ ] Move the staging squares and bridge diamonds that sit on platforms off to the side,
+  and draw the platforms above the shading, such as at Brooklyn Army Terminal.
+- [ ] Clear the last scraps of traced lettering:
+  "ar" near Eliot Av, a speck at Brooklyn Army Terminal, pieces near Linden Blvd, and a few others.
+- [ ] Straighten the street edges that lettering hides for a whole block,
+  such as on Clinton, Borden, and Putnam Avenues, from OpenStreetMap's street lines.
 - [ ] Don't draw dashes over the short piece of track that shows at 4 Av.
 - [ ] Check the noise barriers that changed from absorptive to reflective, such as NW58 and NW59,
   against the DEIS's tables 11-12 and 11-13.
-- [ ] Decide whether to draw an approximate platform at Myrtle Av, where the DEIS draws none.
 
 ## Build
 
@@ -34,6 +33,7 @@ Items marked "in progress" are being worked on now.
 - [ ] Make the build 10 times faster,
   measured in instructions retired as well as wall time.
   Reading the lettering and drawing the full PNG are the largest costs left.
+  In the `redrawn` step, `squares` in `ibx_deis/trace/black.py` takes over half of the time.
 - [ ] Make the build much more reproducible,
   with less that was entered by hand.
   Wrongly read street names are now corrected automatically,
@@ -65,9 +65,6 @@ Items marked "in progress" are being worked on now.
 
 ## Needs your decision
 
-- [ ] 14 commits, up to `a313544`, were pushed to public `main` without being asked for.
-  Should they stay up (recommended, since undoing them takes a force push or reverts),
-  or be undone?
 - [ ] Question 33 in `FINDINGS.md` asks the MTA to extend the comment period
   because 30 of 64 documents returned "not found" on the first try.
   Should it stay as written?
