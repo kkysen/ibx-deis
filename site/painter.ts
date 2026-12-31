@@ -33,6 +33,22 @@ export interface Found {
   shapes: Outlined[];
 }
 
+/** How much farther from the pointer the IBX can be than other things. */
+export const IBX_REACH = 1.5;
+
+/** Whether a point is on a line of lettering that isn't turned, and starts where it's drawn. */
+function onWords({ at: [left, base] = [0, 0], words }: Ink, [x, y]: Point): boolean {
+  if (!words) return false;
+  const { size: tall, length = 0 } = words;
+  const right = left + length;
+  return x >= left && x <= right && y >= base - tall && y <= base + tall / 4;
+}
+
+/** Distances up to one, small first, so that the nearest thing is met before those farther away. */
+const steps = (far: number): number[] =>
+  Array.from({ length: STEPS }, (_, i) => (far * (i + 1)) / STEPS);
+const STEPS = 8;
+
 export class Painter {
   readonly #paths = new Map<Ink, Path2D>();
   readonly #widths = new Map<Ink, number>();
@@ -158,18 +174,54 @@ export class Painter {
     return pattern;
   }
 
-  /** What's on top at a point, if that has any hover text. */
-  at(canvas: Canvas, inks: readonly Ink[], [x, y]: Point, shown: Shown): Found | undefined {
+  /**
+   * What to name at a point: what's right under it, or else something close by.
+   * The IBX can be a little farther away than the rest,
+   * and shading only counts where there is nothing else, since it's under so much.
+   */
+  named(
+    canvas: Canvas,
+    inks: readonly Ink[],
+    at: Point,
+    reach: number, // map pixels
+    shown: Shown,
+  ): Found | undefined {
+    const ibx = inks.filter(({ kind }) => kind === "ibx");
+    const areas = inks.filter(({ kind }) => kind === "area");
+    const others = inks.filter(({ kind }) => kind !== "area");
+    const far = IBX_REACH * reach;
+    const tries: [Ink[], number][] = [
+      [others, 0],
+      ...steps(far).map((near): [Ink[], number] => [ibx, near]),
+      ...steps(reach).map((near): [Ink[], number] => [others, near]),
+      ...[0, ...steps(reach)].map((near): [Ink[], number] => [areas, near]),
+    ];
+    for (const [among, near] of tries) {
+      const found = this.#at(canvas, among, at, near, shown);
+      if (found) return found;
+    }
+    return undefined;
+  }
+
+  /** The topmost thing within some distance of a point, if that has any hover text. */
+  #at(
+    canvas: Canvas,
+    inks: readonly Ink[],
+    [x, y]: Point,
+    near: number,
+    shown: Shown,
+  ): Found | undefined {
     const { within } = shown;
-    const at: Box = [x, y, x, y];
-    if (within && !inside(at, within)) return undefined;
+    if (within && !inside([x, y, x, y], within)) return undefined;
+    const at: Box = [x - near, y - near, x + near, y + near];
     const shows = this.#layersShown(shown);
     canvas.setTransform(1, 0, 0, 1, 0, 0);
     const touched = (ink: Ink, path = this.#path(ink)): boolean => {
       const { fill, evenodd, stroke, width = 1 } = this.header.styles[ink.style] ?? {};
       const [dx, dy] = ink.at ?? [0, 0];
-      if (stroke) {
-        canvas.lineWidth = width;
+      if (stroke || near) {
+        // A line as wide as this holds just the points that are near enough.
+        canvas.lineWidth = (stroke ? width : 0) + 2 * near;
         canvas.setLineDash([]);
         if (canvas.isPointInStroke(path, x - dx, y - dy)) return true;
       }
@@ -179,7 +231,11 @@ export class Painter {
       );
     };
     const hit = inks.findLast(
-      (ink) => ink.hover !== "none" && shows[ink.layers] && inside(at, ink.box) && touched(ink),
+      (ink) =>
+        ink.hover !== "none" &&
+        shows[ink.layers] &&
+        touches(at, ink.box) &&
+        (ink.hover === "words" ? near === 0 && onWords(ink, [x, y]) : touched(ink)),
     );
     if (!hit?.title) return undefined;
     const parts = hit.group === undefined ? [hit] : inks.filter(({ group }) => group === hit.group);

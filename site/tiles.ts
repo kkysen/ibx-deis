@@ -237,11 +237,11 @@ export class Tiles {
     this.events.finished();
   }
 
-  /** What's at the first of some points on the map to have any hover text. */
-  hover(points: Point[]): Promise<Found | undefined> {
+  /** What's within `reach` map pixels of a point on the map, if it has any hover text. */
+  hover(at: Point, reach: number): Promise<Found | undefined> {
     const id = this.#job++;
     const { hidden, within } = this.#shown;
-    const job: HoverJob = { kind: "hover", id, points, hidden: [...hidden], within };
+    const job: HoverJob = { kind: "hover", id, at, reach, hidden: [...hidden], within };
     this.#workers[0]?.worker.postMessage(job);
     return new Promise((resolve) => this.#asking.set(id, resolve));
   }

@@ -1,10 +1,10 @@
 /** Paints tiles of the map, away from the page's own thread, so that the page never waits for it. */
 
-import { type Box, touches } from "../map/boxes.ts";
+import { around, type Box, touches } from "../map/boxes.ts";
 import type { Header, Ink } from "../map/ink.ts";
 import type { LayerId } from "../map/layers.ts";
 import type { Point } from "../map/mapdata.ts";
-import { type Found, Painter, type Shown } from "./painter.ts";
+import { type Found, IBX_REACH, Painter, type Shown } from "./painter.ts";
 
 export interface Start {
   kind: "start";
@@ -25,7 +25,8 @@ export interface TileJob extends Job {
 export interface HoverJob extends Job {
   kind: "hover";
   id: number;
-  points: Point[]; // in the order to try
+  at: Point;
+  reach: number; // map pixels: how close a thing has to be
 }
 export type Request = Start | TileJob | HoverJob;
 export type Reply =
@@ -87,23 +88,11 @@ class Map2D {
     return canvas.transferToImageBitmap();
   }
 
-  async hover({ points, hidden, within }: HoverJob): Promise<Found | undefined> {
+  async hover({ at, reach, hidden, within }: HoverJob): Promise<Found | undefined> {
     const context = new OffscreenCanvas(1, 1).getContext("2d");
-    const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
-    const area: Box = [
-      Math.min(...xs) - 1,
-      Math.min(...ys) - 1,
-      Math.max(...xs) + 1,
-      Math.max(...ys) + 1,
-    ];
-    const inks = await this.#inks(area, true);
+    const inks = await this.#inks(around(at, IBX_REACH * reach + 1), true);
     if (!context) return undefined;
-    const shown = { hidden: new Set(hidden), within };
-    for (const point of points) {
-      const found = this.#painter.at(context, inks, point, shown);
-      if (found) return found;
-    }
-    return undefined;
+    return this.#painter.named(context, inks, at, reach, { hidden: new Set(hidden), within });
   }
 }
 

@@ -39,6 +39,9 @@ export interface Words {
   angle?: number;
 }
 
+/** Part of the IBX, which is easy to hit, or shading that covers a lot and so gives way to the rest. */
+export type Kind = "ibx" | "area";
+
 export interface Ink {
   order: number; // over everything with a lower one
   style: number;
@@ -49,7 +52,8 @@ export interface Ink {
   path?: string;
   words?: Words;
   title?: string;
-  hover?: "none" | "stroke"; // what of it the pointer can hit, if not all that's painted
+  hover?: "none" | "stroke" | "words"; // what of it the pointer can hit, if not all that's painted
+  kind?: Kind;
   group?: number; // things with the same one are parts of one, such as a curve and its label
 }
 
@@ -74,6 +78,36 @@ const UNDER_THE_POINTER: ReadonlySet<LayerId> = new Set<LayerId>([
   "existing-subway-names",
   "existing-lirr-names",
 ]);
+
+const IBX: ReadonlySet<LayerId> = new Set<LayerId>([
+  "ibx-tracks",
+  "ibx-stations",
+  "platforms",
+  "platform-dots",
+  "estimated-platforms",
+  "ventilation",
+  "substations",
+  "study-tracks",
+  "eny-tracks",
+  "tunnel-tracks",
+  "curve-radii",
+]);
+
+const AREAS: ReadonlySet<LayerId> = new Set<LayerId>([
+  "parks",
+  "park-dots",
+  "yard",
+  "industrial-zones",
+  "property-full",
+  "property-partial",
+  "property-easement",
+  "property-air",
+  "eny-tunnel",
+  "existing-boxes",
+]);
+
+const kindOf = (id: LayerId): Kind | undefined =>
+  IBX.has(id) ? "ibx" : AREAS.has(id) ? "area" : undefined;
 
 /** Together, these are the whole line. */
 const ROUTE = ["ibx-tracks", "ibx-tracks-under", "study-tracks", "eny-tracks"] as const;
@@ -166,6 +200,8 @@ class Inks {
       return;
     }
     const isText = element.tag === "text";
+    const kind = kindOf(layer.id);
+    const isName = layer.id === "ibx-stations"; // whose names can be hit, as other text can't
     const style = this.#style(all);
     const reach = (this.styles[style]?.width ?? 0) / 2;
     const at = isText ? [x + Number(own.x ?? 0), y + Number(own.y ?? 0)] : [x, y];
@@ -188,6 +224,7 @@ class Inks {
           box: [x0 - OVERLAP, y0 - OVERLAP, x1 + OVERLAP, y1 + OVERLAP],
           clip: true,
           path: piece.path,
+          ...(kind && { kind }),
           ...(title && { title }),
           ...(UNDER_THE_POINTER.has(layer.id) && { hover: "none" as const }),
         });
@@ -217,9 +254,13 @@ class Inks {
         },
       }),
       ...(title && { title }),
-      ...((isText || UNDER_THE_POINTER.has(layer.id) || all["pointer-events"] === "none") && {
+      ...(((isText && !isName) ||
+        UNDER_THE_POINTER.has(layer.id) ||
+        all["pointer-events"] === "none") && {
         hover: "none" as const,
       }),
+      ...(isText && isName && { hover: "words" as const }),
+      ...(kind && { kind }),
       ...(own["pointer-events"] === "stroke" && { hover: "stroke" as const }),
     });
   }

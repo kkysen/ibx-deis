@@ -283,6 +283,17 @@ const checks: [string, () => Promise<void>][] = [
     },
   ],
   [
+    "the IBX's tracks can be tapped without hitting them exactly",
+    async () => {
+      const page = await open(390, 844, "#view=2084,24690,1500");
+      const { x, y } = await middle(page);
+      // Beside the two tracks at Brooklyn Army Terminal, over the property shading.
+      await page.touchscreen.tap(x - 14, y - 11);
+      await page.getByText("IBX alignment", { exact: true }).waitFor();
+      await page.close();
+    },
+  ],
+  [
     "tapping a station on the whole line goes to it",
     async () => {
       const page = await open(390, 844);

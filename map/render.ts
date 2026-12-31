@@ -229,6 +229,7 @@ function deisLabels(map: MapData): Item[] {
 }
 
 function stopName({ lines, system, routes, box }: PlacedStop): Item {
+  const title = system === "ibx" ? lines.map((line) => line.text).join(" ") : "";
   const [left, top] = box;
   const bullets = routes.flatMap((route, i): Element[] => {
     const x = left + BULLET + i * BULLET_STEP;
@@ -254,7 +255,7 @@ function stopName({ lines, system, routes, box }: PlacedStop): Item {
       lengthAdjust: "spacingAndGlyphs",
     }),
   );
-  return label({ tag: "g", children: [...words, ...bullets] }, box);
+  return label({ tag: "g", title, children: [...words, ...bullets] }, box);
 }
 
 interface PlacedCurve {

@@ -10,7 +10,7 @@ import { type Format, Panel } from "./panel.ts";
 import { download, FONTS, fontCss, svgBlob, toPng } from "./save.ts";
 import * as words from "./strings.ts";
 import { Tiles } from "./tiles.ts";
-import { near, Tooltip } from "./tooltip.ts";
+import { Tooltip } from "./tooltip.ts";
 import {
   alongLine,
   fromHash,
@@ -75,7 +75,7 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
   /** Shows what's at a point of the window, unless the pointer has moved on by the time that's known. */
   const point = async (at: Point, reach: number, otherwise?: string) => {
     const ask = ++asked;
-    const found = await tiles.hover(near(at, reach).map((each) => viewer.toMap(each)));
+    const found = await tiles.hover(viewer.toMap(at), reach / viewer.scale);
     if (ask !== asked) return;
     const title = found?.title ?? otherwise;
     if (!title) {
