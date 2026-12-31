@@ -9,9 +9,11 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { chromium, type Download, type Page } from "playwright-core";
+import { busTags } from "../map/buses.ts";
 import type { Ink } from "../map/ink.ts";
 import { SWITCHES } from "../map/layers.ts";
 import type { MapData, Peak, Point, Year } from "../map/mapdata.ts";
+import { boldWidth } from "../map/text.ts";
 import { fullness, routesIn } from "./forecasts.ts";
 import * as words from "./strings.ts";
 import { HIDDEN_AT_FIRST, slug } from "./view.ts";
@@ -782,16 +784,18 @@ const checks: [string, () => Promise<void>][] = [
   [
     "clicking a street that buses run on shows their riders",
     async () => {
-      const [name] = map.marks["bus-routes"] ?? [];
-      assert.ok(name?.title);
-      const page = await open(1300, 850, `#view=${name.at.map(Math.round).join(",")},800`);
+      const streets = map.shapes["bus-routes"] ?? [];
+      const nowhere = { tracks: [], taken: [], page: [map.width, map.height] as const };
+      const [name] = busTags(streets, nowhere, boldWidth);
+      assert.ok(name);
+      const link = `#view=${name.at.map(Math.round).join(",")},800`;
+      const page = await open(1300, 850, `${link}&hide=bus-routes`);
       const tooltip = page.locator("#tooltip");
       const { x, y } = await middle(page);
       await page.mouse.click(x, y);
       await settle(page);
-      assert.notEqual(await tooltip.textContent(), name.title); // as they're hidden at first
-      const shown = `#view=${name.at.map(Math.round).join(",")},800&show=bus-routes`;
-      const again = await open(1300, 850, shown);
+      assert.notEqual(await tooltip.textContent(), name.title);
+      const again = await open(1300, 850, link);
       await again.mouse.click(x, y);
       await again.locator("#tooltip").filter({ hasText: name.title }).waitFor();
       const rows = again.getByRole("table", { name: words.STREET_BUSES }).locator("tbody tr");
@@ -806,15 +810,15 @@ const checks: [string, () => Promise<void>][] = [
   [
     "a chosen station's bus routes are highlighted, if buses show at all",
     async () => {
-      for (const show of ["", "&show=bus-routes"]) {
-        const page = await open(1300, 850, `#station=${station("Flatbush").id}${show}`);
+      for (const hide of ["&hide=bus-routes", ""]) {
+        const page = await open(1300, 850, `#station=${station("Flatbush").id}${hide}`);
         await page.getByRole("table", { name: words.BUSES }).waitFor();
         await settle(page);
         const asked = await page.evaluate(() =>
           performance.getEntriesByType("resource").some(({ name }) => name.includes("buses.json")),
         );
-        assert.equal(asked, show !== "");
-        if (show) await shot(page, "station-buses");
+        assert.equal(asked, hide === "");
+        if (!hide) await shot(page, "station-buses");
         await page.close();
       }
     },

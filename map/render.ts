@@ -1,7 +1,9 @@
 /** Draws the map as SVG. */
 
 import { around, type Box, bounds, inside, overlap, pathBox, touches } from "./boxes.ts";
+import { type BusTag, busTags, TAG } from "./buses.ts";
 import {
+  BUS,
   DECK_PATTERN,
   DOOR_BACK,
   IBX_PINK,
@@ -199,6 +201,30 @@ const spotOf = ({ at: [cx, cy], title }: Mark): Item => ({
   },
   box: () => around([cx, cy], SPOT),
 });
+
+const busTag = ({ at, rows, size: [wide, tall], title }: BusTag): Item => {
+  const [x, y] = at.map((n) => fixed(n)) as [number, number];
+  const [half, high] = [fixed(wide / 2), fixed(tall / 2)];
+  const back = `M${-half} ${-high}h${2 * half}v${2 * high}h${-2 * half}z`;
+  return {
+    element: {
+      tag: "g",
+      attributes: { transform: `translate(${x} ${y})` },
+      title,
+      children: [
+        {
+          tag: "path",
+          attributes: { d: back, fill: "#fff", stroke: BUS.color, "stroke-width": BUS.width },
+        },
+        ...rows.map((row, i) =>
+          text(row, [0, TAG.end - high + (i + 0.8) * TAG.row], { "text-anchor": "middle" }),
+        ),
+      ],
+    },
+    box: () => [x - half, y - high, x + half, y + high],
+    label: true,
+  };
+};
 
 const placeSign = (kind: PlaceKind, { at, title }: Mark): Item => ({
   element: {
@@ -433,8 +459,16 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
     return found;
   };
   const customerNames = beside(customers);
-  const buses = marks("bus-routes");
-  const busNames = beside(buses);
+  const streets = map.shapes["bus-routes"] ?? [];
+  const tracks = [...(map.shapes["ibx-tracks"] ?? []), ...(map.shapes["ibx-tracks-under"] ?? [])];
+  const signsTaken = [...signs, ...customers.map(({ at }) => at)].map((at) =>
+    around(at, PLACE_REACH),
+  );
+  const tags = busTags(
+    streets,
+    { tracks, taken: [...taken, ...signsTaken], page: [map.width, map.height] },
+    measure,
+  );
   const placeItems = (kind: PlaceKind): Item[] => [
     ...(near.find((each) => each.kind === kind)?.places ?? []).map((mark, i) =>
       tied(placeSign(kind, mark), `${kind} ${i}`),
@@ -474,10 +508,7 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
       ];
       return items.map((item) => tied(item, ties.get(mark)));
     }),
-    "bus-routes": buses.flatMap((mark, i): Item[] => {
-      const name = busNames[i];
-      return name ? [tied(placeName(name), ties.get(mark))] : [];
-    }),
+    "bus-routes": tags.map((tag) => tied(busTag(tag), tag.title)),
     "places-ferry": placeItems("ferry"),
     "places-hospital": placeItems("hospital"),
     "places-college": placeItems("college"),

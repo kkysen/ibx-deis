@@ -185,7 +185,7 @@ export const Q35_NOTE =
   "The DEIS's 2050 numbers for the Q35 bus appear to have eastbound and westbound swapped. We show them as printed.";
 export const NO_FORECASTS = "The DEIS has no forecast of subway transfers at this station.";
 export const CLICK_HINT =
-  'Choose a station, subway entrance, or bus route near the IBX to see the DEIS\'s ridership forecasts for it. To choose a bus route, first turn on bus routes in the "Layers" section.';
+  "Choose a station, subway entrance, or bus route near the IBX to see the DEIS's ridership forecasts for it.";
 export const CLICK_FOR_FORECASTS = "Click to see ridership forecasts";
 export const SEE_FORECASTS = "See forecasts";
 export const RIDERSHIP_FAILED =

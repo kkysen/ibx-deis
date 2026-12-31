@@ -57,7 +57,7 @@ def existing(
             "buses": Step(
                 "bus-routes",
                 buses.run,
-                {"routes": data / "bus-routes.json", "corridor": line, **placed},
+                {"routes": data / "bus-routes.json", **placed},
             ),
             "places": Step(
                 "places-near", places.run, {"places": fetched.places, "corridor": line, **placed}

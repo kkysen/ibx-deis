@@ -3,6 +3,7 @@
  * The drawing, its legends, and the page's list of layers all come from this table.
  */
 
+import { TAG } from "./buses.ts";
 import type { PlaceKind, ShapeLayer } from "./mapdata.ts";
 import type { Attributes } from "./svg.ts";
 
@@ -53,7 +54,7 @@ export const IBX_PINK = "#f04e98";
 const PURPLE = "#a03cc8";
 const AMBER = "#ffaa00";
 /** How the streets that buses run on are drawn, and highlighted. */
-export const BUS = { color: "#0092c8", width: 18 };
+export const BUS = { color: "#0092c8", width: 3 };
 export const SIDING = "#5f6b00";
 
 const solid = (color: string, stroke = 1): Attributes => ({
@@ -442,7 +443,7 @@ const TABLE = [
     id: "bus-routes",
     name: "Bus routes",
     group: "existing",
-    style: { "font-weight": "bold", "font-size": PLACE_NAME, fill: BUS.color },
+    style: { "font-weight": "bold", "font-size": TAG.font, fill: BUS.color },
     parts: [
       {
         from: "bus-routes",
@@ -453,9 +454,8 @@ const TABLE = [
         },
       },
     ],
-    off: true,
-    symbol: swatch(BUS.color, "", 30),
-    legend: project(33, "Bus routes with ridership forecasts (hidden at first)"),
+    symbol: swatch(BUS.color, "", 20),
+    legend: project(33, "Bus routes with ridership forecasts"),
   },
   {
     id: "freight-sidings", // under the tracks of the DEIS, some of which are in the same place

@@ -88,7 +88,6 @@ export const MARK_LAYERS = [
   "existing-entrances",
   "existing-elevators",
   "freight-customers",
-  "bus-routes",
   "places-ferry",
   "places-hospital",
   "places-college",

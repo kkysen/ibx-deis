@@ -41,7 +41,7 @@ type MarkLayer = Literal[
     "bridges-new", "bridges-replace", "bridges-parallel", "bridges-modify",
     "option-1-names", "option-2-names", "speed-limit",
     "existing-entrances", "existing-elevators",
-    "freight-customers", "bus-routes",
+    "freight-customers",
     "places-ferry", "places-hospital", "places-college",
     "places-library", "places-museum", "places-shopping",
 ]  # fmt: skip

@@ -93,13 +93,7 @@ export function tiesOf(map: MapData, stops: readonly PlacedStop[]): Ties {
       "bus-routes",
     ),
     ...(
-      [
-        "bridges-replace",
-        "bridges-parallel",
-        "bridges-modify",
-        "freight-customers",
-        "bus-routes",
-      ] as const
+      ["bridges-replace", "bridges-parallel", "bridges-modify", "freight-customers"] as const
     ).flatMap((layer) => map.marks[layer] ?? []),
   ];
   for (const each of same) if (each.title) ties.set(each, each.title);

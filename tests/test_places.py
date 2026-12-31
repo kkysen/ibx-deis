@@ -141,11 +141,7 @@ def test_routes_on_one_street_are_one_line() -> None:
     ]
 
 
-def test_routes_are_named_once_where_they_are_closest() -> None:
+def test_routes_are_named_in_order() -> None:
     assert buses.title(["B6"]) == "B6 bus"
     assert buses.title(["B11", "B6"]) == "B6 and B11 buses"
     assert buses.title(["Q53+", "B44+", "B44"]) == "B44, B44+, and Q53+ buses"
-    far, near = np.array([(0.0, 0), (1000, 0)]), np.array([(1000.0, 0), (1000, 4000)])
-    line = np.array([(500.0, 5000), (1500, 5000)])
-    [mark] = buses.names([(["B6", "B11"], [far]), (["B6", "B11"], [near])], line)
-    assert mark == {"at": (1000, 4000), "label": "B6, B11", "title": "B6 and B11 buses"}

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { away, type Box, bounds, pathBox, touches } from "./boxes.ts";
+import { busTags } from "./buses.ts";
 import { ink } from "./ink.ts";
 import { LAYERS, type Layer, type LayerId, LIFT, STAIRS, SWITCHES, switched } from "./layers.ts";
 import { LEGEND_BOXES } from "./legends.ts";
@@ -520,4 +521,21 @@ test("entrances, platforms, and outlines have the lines that stop there", () => 
   expect(routesOf("existing-platforms")).toEqual(["F", "M"]);
   expect(routesOf("existing-entrances")).toEqual(["F"]);
   expect(routesOf("existing-subway")).toBeUndefined(); // which has the MTA's code for a line
+});
+
+test("the routes on a street are repeated along it, but not over tracks or other names", () => {
+  const street = { d: "M0 500L6000 500", title: "B6, B11, B44+, and Q53+ buses" };
+  const nothing = { tracks: [], taken: [], page: [6000, 1000] as const };
+  const tags = busTags([street], nothing, boldWidth);
+  expect(tags.length).toBeGreaterThan(3);
+  expect(tags[0]?.rows).toEqual(["B6, B11, B44+", "Q53+"]);
+  const xs = tags.map(({ at }) => at[0]).sort((a, b) => a - b);
+  expect(Math.min(...xs.slice(1).map((x, i) => x - (xs[i] ?? 0)))).toBeGreaterThanOrEqual(1300);
+
+  const track = { d: "M3000 0L3000 1000" };
+  const taken = [[0, 400, 2000, 600]] as const;
+  for (const { at } of busTags([street], { ...nothing, tracks: [track], taken }, boldWidth)) {
+    expect(at[0]).toBeGreaterThan(2000);
+    expect(Math.abs(at[0] - 3000)).toBeGreaterThan(90);
+  }
 });
