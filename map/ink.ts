@@ -213,7 +213,9 @@ class Inks {
         },
       }),
       ...(title && { title }),
-      ...((isText || UNDER_THE_POINTER.has(layer.id)) && { hover: "none" as const }),
+      ...((isText || UNDER_THE_POINTER.has(layer.id) || all["pointer-events"] === "none") && {
+        hover: "none" as const,
+      }),
       ...(own["pointer-events"] === "stroke" && { hover: "stroke" as const }),
     });
   }

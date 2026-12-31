@@ -267,6 +267,25 @@ const checks: [string, () => Promise<void>][] = [
     },
   ],
   [
+    "all three Brooklyn Army Terminal platforms can be tapped through the property shading",
+    async () => {
+      const page = await open(390, 844, "#view=2018,24758,500");
+      const { x, y } = await middle(page);
+      const [cx, cy, span] = view(page);
+      const scale = 390 / span;
+      for (const [px, py] of [
+        [1881, 24971],
+        [2015, 24802],
+        [2097, 24698],
+      ] as const) {
+        await page.touchscreen.tap(x + (px - cx) * scale, y + (py - cy) * scale);
+        await page.getByText("IBX platform at Brooklyn Army Terminal", { exact: true }).waitFor();
+        await page.keyboard.press("Escape");
+      }
+      await page.close();
+    },
+  ],
+  [
     "hover shows what a thing is",
     async () => {
       const [staging] = map.marks.staging ?? [];

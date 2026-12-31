@@ -25,6 +25,7 @@ import {
   isStationName,
   type PlacedStop,
   placeStops,
+  platformStation,
   STOP_LINE,
   STOP_SIZE,
   spread,
@@ -376,7 +377,15 @@ export function drawn(map: MapData, options: Options = {}): Drawn[] {
   const contents = ({ id, hover: layerHover, parts }: KnownLayer): Item[] => {
     const [first = [], ...rest] = (parts ?? shapesOf(id)).map(
       ({ from, style = {}, hover: partHover }) => {
-        const all = map.shapes[from] ?? [];
+        let all = map.shapes[from] ?? [];
+        if (from === "platforms") {
+          all = all.map((platform) => {
+            const station = platformStation(platform.d, map.stations);
+            return station && !platform.title
+              ? { ...platform, title: `IBX platform at ${station.name}` }
+              : platform;
+          });
+        }
         const shapes = options.joined ? tiled(all) : all;
         return shapes.map(({ d, title = partHover }) => shape(d, style, title, layerHover));
       },

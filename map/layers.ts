@@ -153,17 +153,6 @@ const TABLE = [
     legend: deis(2, 2, "Model Building"),
   },
   {
-    id: "platforms",
-    name: "IBX platform",
-    group: "line",
-    style: { ...solid("#fff"), ...EDGED },
-    hover: "IBX platform",
-    symbol:
-      '<path d="M-260-120h520v240h-520z" fill="#fff" stroke="#000" stroke-width="25"/>' +
-      '<path d="M-200-50h420M-200 50h420" stroke="#000" stroke-width="25" stroke-dasharray="25 60"/>',
-    legend: deis(1, 4, "IBX Platform"),
-  },
-  {
     id: "property",
     name: "Property acquisitions and easements",
     group: "property",
@@ -209,6 +198,17 @@ const TABLE = [
     hover: "Air rights",
     symbol: lotSymbol("#d4a800"),
     legend: project(23, "Air rights"),
+  },
+  {
+    id: "platforms",
+    name: "IBX platform",
+    group: "line",
+    style: { ...solid("#fff"), ...EDGED },
+    hover: "IBX platform",
+    symbol:
+      '<path d="M-260-120h520v240h-520z" fill="#fff" stroke="#000" stroke-width="25"/>' +
+      '<path d="M-200-50h420M-200 50h420" stroke="#000" stroke-width="25" stroke-dasharray="25 60"/>',
+    legend: deis(1, 4, "IBX Platform"),
   },
   {
     id: "eny-tunnel",
@@ -361,7 +361,7 @@ const TABLE = [
     id: "platform-dots",
     name: "IBX platform",
     group: "line",
-    style: INK,
+    style: { ...INK, "pointer-events": "none" },
     hover: "IBX platform",
     with: "platforms",
   },

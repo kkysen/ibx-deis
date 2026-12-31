@@ -171,6 +171,17 @@ export function edges(paths: readonly string[]): Point[][] {
 /** How far from a station's place on the map its platforms can be. */
 const PLATFORM_REACH = { ibx: 160, subway: 100, lirr: 100 };
 
+/** The station marker can be alongside the platform or near either end. */
+function serves(outline: readonly Point[], [x, y]: Point, system: PlacedStop["system"]): boolean {
+  return outline.some(([a, b]) => Math.hypot(x - a, y - b) < PLATFORM_REACH[system]);
+}
+
+export function platformStation(path: string, stations: readonly Station[]): Station | undefined {
+  const outline = edges([path]).flat();
+  const matches = stations.filter(({ at }) => serves(outline, at, "ibx"));
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 export const STOP_SIZE = 60;
 export const STOP_LINE = STOP_SIZE * 1.15; // from one line of a name to the next
 export const BULLET = 30; // radius
@@ -275,9 +286,7 @@ export function placeStops(map: MapData, reserved: readonly Box[], measure: Meas
       .map((stop) => stop.at)
       .filter((other) => Math.hypot(other[0] - at[0], other[1] - at[1]) > 1);
     const platform = (system === "ibx" ? proposed : existing)
-      .filter((outline) =>
-        outline.some(([x, y]) => Math.hypot(x - at[0], y - at[1]) < PLATFORM_REACH[system]),
-      )
+      .filter((outline) => serves(outline, at, system))
       .flat();
     const box = place(at, size, { page, taken, dots, others, important, platform });
     taken.push(box);

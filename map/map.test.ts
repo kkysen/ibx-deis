@@ -140,6 +140,18 @@ describe("placement", () => {
 });
 
 describe("render()", () => {
+  test("a station's platforms show above property shading, including under the tactile dots", () => {
+    const shapes = {
+      ...MAP.shapes,
+      platforms: [{ d: "M120 120L140 120L140 340L120 340z" }],
+      "platform-dots": [{ d: "M124 124L128 124L128 128z" }],
+    };
+    const svg = render({ ...MAP, shapes }, { legends: false });
+    expect(svg.indexOf('id="platforms"')).toBeGreaterThan(svg.indexOf('id="property-full"'));
+    expect(svg).toContain("<title>IBX platform at Here</title>");
+    expect(svg).toMatch(/id="platform-dots"[^>]*pointer-events="none"/);
+  });
+
   test("keeps only what a crop touches", () => {
     const svg = render(MAP, { area: [0, 0, 1000, 1000], legends: false });
     expect(svg).toContain('viewBox="0 0 1000 1000"');
