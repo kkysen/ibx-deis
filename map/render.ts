@@ -286,7 +286,7 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
   const reserved: Box[] = [
     ...(withLegends ? LEGEND_BOXES : []),
     ...curved.map((curve) => curve.box),
-    ...ends(map.temporal_separation, measure).map((end) => end.box),
+    ...ends(map.temporal_separation, measure).flatMap((end) => end.taken),
   ];
   // The DEIS legend covers a few stations, whose names would point at nothing.
   const covered = (at: Point) =>

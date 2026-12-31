@@ -13,7 +13,7 @@ import {
 } from "./mapdata.ts";
 import { edges, isStationName, place, placeStops, STOP_LINE, spread } from "./place.ts";
 import { render } from "./render.ts";
-import { outline, simplify } from "./temporal.ts";
+import { ends, outline, simplify } from "./temporal.ts";
 import { boldWidth } from "./text.ts";
 import { tiled } from "./tiles.ts";
 
@@ -270,6 +270,23 @@ describe("IBX station names", () => {
     );
     expect(gap).toBeGreaterThanOrEqual(16);
     expect(gap).toBeLessThan(30);
+  });
+
+  test("can go beside the line where the temporal separation ends", () => {
+    const temporal_separation = {
+      line: [
+        [1000, 1000],
+        [2000, 1000],
+      ] as [number, number][],
+      starts: "A",
+      ends: "B",
+    };
+    const [start] = ends(temporal_separation, boldWidth);
+    if (!start) throw new Error("the stretch has no start");
+    const beside: Box = [1020, 1060, 1100, 1140];
+    expect(touches(beside, start.box)).toBe(true);
+    expect(start.taken.some((box) => touches(beside, box))).toBe(false);
+    expect(start.taken.some((box) => touches([990, 1060, 1010, 1140], box))).toBe(true);
   });
 
   test("are placed before the other names, without overlapping them", () => {

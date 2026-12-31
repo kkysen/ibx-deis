@@ -1,6 +1,6 @@
 /** The Temporal Separation Alternative: an outline around its stretch, and a labeled mark at each end. */
 
-import { type Box, bounds } from "./boxes.ts";
+import { around, type Box, bounds } from "./boxes.ts";
 import type { Point, Stretch } from "./mapdata.ts";
 import type { Measure } from "./text.ts";
 
@@ -11,6 +11,7 @@ export interface End {
   mark: readonly [Point, Point];
   lines: readonly { text: string; at: Point }[];
   box: Box;
+  taken: Box[]; // what it covers, without the empty corners of its box
 }
 
 const minus = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1]];
@@ -64,13 +65,19 @@ export function ends({ line, starts, ends: finish }: Stretch, measure: Measure):
     const across: Point = [-along[1] * up, along[0] * up];
     const foot: Point = [at[0] - across[0] * 150, at[1] - across[1] * 150];
     const top: Point = [at[0] + across[0] * 230, at[1] + across[1] * 230];
-    const words = `${next[0] > at[0] ? "starts" : "ends"}: ${street}`;
+    const title = `${next[0] > at[0] ? "starts" : "ends"}: ${street}`;
     const lines = [
       { text: "Temporal Separation", at: [top[0], top[1] - 90] as const },
-      { text: words, at: [top[0], top[1] - 22] as const },
+      { text: title, at: [top[0], top[1] - 22] as const },
     ].map(({ text, at: [x, y] }): { text: string; at: Point } => ({ text, at: [x, y] }));
     const half = Math.max(...lines.map(({ text }) => measure(text, SIZE))) / 2 + 20;
-    const box = bounds([foot, [top[0] - half, top[1] - 90 - SIZE], [top[0] + half, top[1]]]);
-    return [{ mark: [foot, top], lines, box }];
+    const words: Box = [top[0] - half, top[1] - 90 - SIZE, top[0] + half, top[1]];
+    const box = bounds([foot, [words[0], words[1]], [words[2], words[3]]]);
+    const steps = Array.from({ length: 20 }, (_, i): Box => {
+      const part = i / 19;
+      const x = foot[0] + (top[0] - foot[0]) * part;
+      return around([x, foot[1] + (top[1] - foot[1]) * part], 10);
+    });
+    return [{ mark: [foot, top], lines, box, taken: [words, ...steps] }];
   });
 }
