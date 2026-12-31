@@ -4,12 +4,16 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
+import pytest
 
+from ibx_deis.sheets import register
 from ibx_deis.sheets.catalog import Box, Sheet, load_catalog, sheets_of
 from ibx_deis.sheets.compose import Patch, Picture, Placed, bands, ownership
 from ibx_deis.sheets.extract import swap
+from ibx_deis.sheets.features import Features
 from ibx_deis.sheets.register import Pair, first_pass, ransac
 from ibx_deis.sheets.registration import Placement
+from ibx_deis.step import Inputs
 
 DATA = Path(__file__).parent.parent / "data"
 
@@ -68,6 +72,43 @@ def test_first_pass_drops_the_pair_that_disagrees() -> None:
     ]
     places = first_pass([*right, Pair(0, 1, a, a - [90, 0])], sheets)
     np.testing.assert_allclose(places, [[1, 0, 0], [1, 50, 0], [0.5, 10, 20]], atol=1e-6)
+
+
+@pytest.mark.parametrize("needs_retry", [False, True])
+def test_registration_uses_full_resolution_only_if_needed(
+    monkeypatch: pytest.MonkeyPatch, needs_retry: bool
+) -> None:
+    sheets = [sheet("11C", 5), sheet("11C", 6)]
+    points = np.random.default_rng(0).uniform(0, 100, (20, 2))
+    pair = Pair(0, 1, points, points - [50, 0])
+    half = Features(points, np.empty((20, 128), np.float32))
+    full = Features(points, np.empty((20, 128), np.float32))
+    color = np.zeros((100, 100, 3), np.uint8)
+    detected: list[int] = []
+
+    def find_full(_color: np.ndarray, _left: int, _top: int, *, shrink: int) -> Features:
+        detected.append(shrink)
+        return full
+
+    def read_detail(_inputs: Inputs, item: Sheet) -> register.Detail:
+        return register.Detail(item, None, half)
+
+    def read_color(_folder: Path, _frame: Box) -> np.ndarray:
+        return color
+
+    def match(details: Sequence[register.Detail], i: int, j: int) -> register.Match:
+        trusted = not needs_retry or details[i].features is full
+        candidates = pair if trusted else Pair(i, j, points[:0], points[:0])
+        return register.Match(candidates, pair if trusted else None)
+
+    monkeypatch.setattr(register, "read_detail", read_detail)
+    monkeypatch.setattr(register, "read_color", read_color)
+    monkeypatch.setattr(register, "find", find_full)
+    monkeypatch.setattr(register, "match", match)
+    places, _ = register.place({f"sheet-{item.name}": DATA for item in sheets}, sheets)
+
+    np.testing.assert_allclose(places, [[1, 0, 0], [1, 50, 0]], atol=1e-6)
+    assert detected == ([1, 1] if needs_retry else [])
 
 
 def test_every_pixel_is_drawn_once() -> None:

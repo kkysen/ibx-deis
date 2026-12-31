@@ -30,9 +30,9 @@ def registration(data: Path, documents: dict[str, Step]) -> Step:
             features.run,
             {"sheet": image},
             {"frame": appendix["frame"]},
-            memory=2400,
+            memory=750,
         )
-    return Step("registration", register.run, {"catalog": path, **pictures, **found})
+    return Step("registration", register.run, {"catalog": path, **pictures, **found}, memory=2700)
 
 
 def joined_map(data: Path, placed: Step) -> Step:

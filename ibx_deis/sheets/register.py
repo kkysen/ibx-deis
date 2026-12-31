@@ -15,8 +15,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ibx_deis.raster import Bytes
-from ibx_deis.sheets.catalog import IMAGE, Sheet, load_catalog, sheets_of
-from ibx_deis.sheets.features import Features, load_features
+from ibx_deis.sheets.catalog import IMAGE, Sheet, load_catalog, read_color, sheets_of
+from ibx_deis.sheets.features import Features, find, load_features
 from ibx_deis.sheets.registration import Placement, Registration, Seam
 from ibx_deis.step import Inputs
 
@@ -25,6 +25,10 @@ type Flags = NDArray[np.bool_]
 
 MARGIN = 60  # white space around the joined map
 WORKERS = 8  # OpenCV and NumPy release the GIL, so threads share the arrays and run in parallel
+
+
+class IncompleteRegistration(ValueError):
+    """The available matches cannot place every sheet."""
 
 
 @dataclass(frozen=True)
@@ -158,7 +162,7 @@ def solve(pairs: Sequence[Pair], sheets: Sequence[Sheet]) -> Floats:
         targets.append(np.zeros(1))
     x, _, rank, _ = np.linalg.lstsq(np.vstack(rows), np.concatenate(targets), rcond=None)
     if rank != width:
-        raise ValueError(f"some sheets aren't connected: rank {rank} of {width}")
+        raise IncompleteRegistration(f"some sheets aren't connected: rank {rank} of {width}")
     out = np.ones((n, 3))
     out[:, 1:] = x[: 2 * n].reshape(n, 2)
     for i, column in scale_column.items():
@@ -251,10 +255,7 @@ def read_detail(inputs: Inputs, sheet: Sheet) -> Detail:
     return Detail(sheet, gray.astype(np.uint8, copy=False), features)
 
 
-def run(inputs: Inputs, out: Path) -> None:
-    catalog = load_catalog(inputs["catalog"])
-    sheets = sheets_of(catalog)
-    details = [read_detail(inputs, sheet) for sheet in sheets]
+def align(sheets: Sequence[Sheet], details: Sequence[Detail]) -> tuple[Floats, list[Pair]]:
     n = len(sheets)
     todo = [(i, j) for i in range(n) for j in range(i + 1, n) if can_overlap(sheets[i], sheets[j])]
     with ThreadPoolExecutor(WORKERS) as pool:
@@ -266,5 +267,28 @@ def run(inputs: Inputs, out: Path) -> None:
     for _ in range(3):
         pairs = [p for m in matches if (p := agreeing(places, m.candidates))]
         places = solve(pairs, sheets)
+    return places, pairs
+
+
+def place(inputs: Inputs, sheets: Sequence[Sheet]) -> tuple[Floats, list[Pair]]:
+    details = [read_detail(inputs, sheet) for sheet in sheets]
+    try:
+        return align(sheets, details)
+    except IncompleteRegistration as error:
+        print(f"{error}; retrying sheet registration at full resolution", flush=True)
+
+    # Work on one image at a time and keep the grayscale images already loaded for overlap checks.
+    for i, detail in enumerate(details):
+        sheet = detail.sheet
+        frame = sheet.frame
+        full = find(read_color(inputs[f"sheet-{sheet.name}"], frame), *frame[:2], shrink=1)
+        details[i] = Detail(sheet, detail.gray, full)
+    return align(sheets, details)
+
+
+def run(inputs: Inputs, out: Path) -> None:
+    catalog = load_catalog(inputs["catalog"])
+    sheets = sheets_of(catalog)
+    places, pairs = place(inputs, sheets)
     found = registration(sheets, places, pairs, catalog["feet_per_pixel"])
     (out / "map-registration.json").write_text(json.dumps(found, indent=1) + "\n")

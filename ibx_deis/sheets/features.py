@@ -22,16 +22,23 @@ class Features(NamedTuple):
     descriptors: NDArray[np.float32]
 
 
-def find(color: Bytes, left: int, top: int) -> Features:
+def find(color: Bytes, left: int, top: int, *, shrink: int = 2) -> Features:
     gray = cv2.cvtColor(color, cv2.COLOR_RGB2GRAY)
     # The park stipple repeats and has the same print size at every map scale: skip it.
     green, blue = (color[..., i].astype(np.int16) for i in (1, 2))
     park = cv2.dilate(((green - blue) > 60).astype(np.uint8), np.ones((9, 9), np.uint8))
     finder = cv2.SIFT.create(nfeatures=15000, contrastThreshold=0.02)
-    keys, found = finder.detectAndCompute(gray, (1 - park).astype(np.uint8))
+    size = (gray.shape[1] // shrink, gray.shape[0] // shrink)
+    clear = (1 - park).astype(np.uint8)
+    if shrink != 1:
+        gray = cv2.resize(gray, size, interpolation=cv2.INTER_AREA)
+        clear = cv2.resize(clear, size, interpolation=cv2.INTER_NEAREST)
+    keys, found = finder.detectAndCompute(gray, clear)
     root = np.sqrt(found / found.sum(axis=1, keepdims=True)).astype(np.float32)
     # A keypoint coordinate refers to a pixel's center; the joined map uses pixel edges.
-    return Features(np.array([key.pt for key in keys]) + [left + 0.5, top + 0.5], root)
+    scale = np.array(color.shape[1::-1], np.float64) / size
+    points = np.array([key.pt for key in keys], np.float64)
+    return Features((points + 0.5) * scale + [left, top], root)
 
 
 def load_features(folder: Path) -> Features:
