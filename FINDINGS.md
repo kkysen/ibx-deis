@@ -523,6 +523,17 @@ Three stations are drawn differently from the scoping table:
 - Grand Ave: "S of and under Grand Ave" in the scoping table, but north of Grand in the noise map
   ([App. 11C, p. 21](https://www.mta.info/document/229991#page=21)).
 
+Myrtle Ave may be another such change.
+The scoping table lists side platforms south of Cypress Hills St.
+The noise maps draw no platform there,
+but they draw the two IBX tracks about 32 feet apart
+between Myrtle Ave and Cypress Hills St.
+Beside the middle of each center platform that they draw,
+the tracks are 32 to 38 feet apart,
+while beside side platforms they are 10 to 14 feet apart.
+Inference: this is a center platform,
+so our map shows one there, marked as a guess.
+
 We did not find any explanation of these changes in the DEIS.
 
 **Broadway Junction.**
@@ -745,7 +756,7 @@ show where both portals (tunnel entrances) and the tubes are.
 Just outside both portals, the DEIS map draws each track in line with a different tube:
 freight with the westernmost, one IBX track with the second, and the other IBX track with the easternmost.
 Inference: from west to east, the tubes would hold freight, an IBX track, an island platform, and the other IBX track.
-The platform's length of 313 feet and its exact place under the bus lot are our estimates.
+The platform's length of about 320 feet and its exact place under the bus lot are our estimates.
 We found no cross-section showing the IBX tracks, platform, freight track, and pipelines together.
 The tunnel is about 3,500 feet long
 ("approximately 3500 feet from East New York Avenue to Evergreen Avenue," according to Appendix 9).

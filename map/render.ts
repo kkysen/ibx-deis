@@ -36,6 +36,7 @@ import {
   type PlacedStop,
   placeNames,
   placeStops,
+  platformSize,
   platformStation,
   STOP_LINE,
   STOP_SIZE,
@@ -485,9 +486,12 @@ export function drawn(map: MapData, options: Options = {}): Drawn[] {
         if (from === "platforms") {
           all = all.map((platform) => {
             const station = platformStation(platform.d, map.stations);
-            return station && !platform.title
-              ? { ...platform, title: `IBX platform at ${station.name}` }
-              : platform;
+            if (!station || platform.title) return platform;
+            const { length, width } = platformSize(platform.d);
+            const long = 5 * Math.round((length * map.feet_per_pixel) / 5);
+            const wide = Math.round(width * map.feet_per_pixel);
+            const size = `~${long} ft long, ~${wide} ft wide`;
+            return { ...platform, title: `IBX platform at ${station.name} (${size})` };
           });
         }
         const shapes = options.joined ? tiled(all) : all;

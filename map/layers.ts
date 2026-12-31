@@ -159,9 +159,9 @@ const WALL_HOVER =
 const TUBE_HOVER = (whose: "IBX" | "freight"): string =>
   `${whose === "IBX" ? "IBX" : "Freight"} track in the tunnel. Approximate: the Draft EIS doesn't say which tubes ${whose} uses, so this follows where its map draws the tracks at both ends.`;
 const PLATFORM_HOVER =
-  "Atlantic Avenue station's island platform. The MTA's Final Scoping Document says it is a center platform inside the tunnel. The tube, the exact spot under the bus parking lot, and the length are estimates.";
+  "Atlantic Avenue station's island platform. The MTA's Final Scoping Document says it is a center platform inside the tunnel. We drew it 14 feet wide, the width of one tube of the tunnel, because we assume the platform fills one tube. The tube and the exact spot under the bus parking lot are estimates. The length, about 320 feet, is assumed from the other stations.";
 const MYRTLE_HOVER =
-  "Myrtle Avenue station's approximate platform. The Draft EIS maps don't draw one, but Chapter 8 puts it on the embankment north of Myrtle Avenue, with stairs and an elevator from Cypress Hills Street. The two tracks spread from about 14 to 31 feet apart there, so an island platform is inferred. Its length and exact spot are estimates.";
+  "This platform is our guess, not the MTA's design. The Draft EIS maps draw no platform at Myrtle Av, but they show the two tracks about 32 feet apart here. That fits the island platforms they do draw (32 to 38 feet) rather than the side platforms (10 to 14 feet), so we drew one platform between the tracks, about 24 feet wide, leaving the same gaps as at 4 Av. The MTA's earlier Final Scoping Document lists side platforms instead. The length, about 320 feet, is assumed from other stations.";
 const STUDY_HOVER =
   "The Draft EIS maps leave out IBX tracks here, so these come from the MTA's 2022 planning study. That study is older, so the Draft EIS design may differ. Position was lined up using property lines.";
 

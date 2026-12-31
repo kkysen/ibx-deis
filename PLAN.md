@@ -40,7 +40,6 @@ Everything asked for in this project that isn't finished yet.
 ## Analysis and findings
 
 - [ ] Update the radii in section 11 of `FINDINGS.md` to those that the map now measures.
-- [ ] Ask the MTA where the Myrtle Av platforms are, and whether they are side platforms or an island.
 - [ ] Update the README for the new way that the build reads OpenStreetMap, and for `--memory`.
 
 ## Repo and housekeeping

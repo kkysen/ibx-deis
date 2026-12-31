@@ -103,8 +103,11 @@ THIN = 1.0  # pixels: half the width of a line that is only a wall or an outline
 SPECK = 12.0  # square pixels: less ink than this is nothing
 REDRAWN = "redrawn.json"
 AROUND = (
-    "IBX alignment. This dashed stretch is an estimate: the Draft EIS maps draw this track "
-    "running through the platform, so we moved it to run beside it."
+    "This is the IBX's track, and the dashed stretch is our estimate. "
+    "The Draft EIS maps draw the track running through the station's platform, "
+    "which can't be right. "
+    "The MTA's Final Scoping Document describes a center platform here, between the two tracks, "
+    "so we moved this track to run beside it."
 )
 
 DASH = 45  # pixels: shorter pieces of an IBX track are dashes, where it is in a tunnel

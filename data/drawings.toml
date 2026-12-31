@@ -180,7 +180,7 @@ tunnel_width = 69
 # where the DEIS map draws the eastern IBX track.
 swing = 13.5  # how far it has moved at the portal: its bracket, less the 69 ft
 swing_length = 280  # the 1915 platform's length, scaled from the 3,530 ft tunnel
-platform_length = 313  # as long as the other platforms on the DEIS maps
+platform_length = 322  # as long as most of the platforms on the DEIS maps, and as `USUAL` in `platforms.py`
 bus_lot = "3015750001"  # the platform goes under this tax lot, a bus parking lot
 
 [temporal_separation]

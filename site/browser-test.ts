@@ -279,7 +279,9 @@ const checks: [string, () => Promise<void>][] = [
         [2097, 24698],
       ] as const) {
         await page.touchscreen.tap(x + (px - cx) * scale, y + (py - cy) * scale);
-        await page.getByText("IBX platform at Brooklyn Army Terminal", { exact: true }).waitFor();
+        await page
+          .getByText(/^IBX platform at Brooklyn Army Terminal \(~3\d\d ft long, ~\d\d ft wide\)$/)
+          .waitFor();
         await page.keyboard.press("Escape");
       }
       await page.close();

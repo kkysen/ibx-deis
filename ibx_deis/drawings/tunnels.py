@@ -37,7 +37,10 @@ FREIGHT = "Freight " + UNSTATED.format("freight", "uses")
 PLATFORM = (
     "Atlantic Avenue station's island platform. "
     "The MTA's Final Scoping Document says it is a center platform inside the tunnel. "
-    "The tube, the exact spot under the bus parking lot, and the length are estimates."
+    "We drew it 14 feet wide, the width of one tube of the tunnel, "
+    "because we assume the platform fills one tube. "
+    "The tube and the exact spot under the bus parking lot are estimates. "
+    "The length, about 320 feet, is assumed from the other stations."
 )
 STEP = 40  # feet between points along the tubes
 

@@ -176,7 +176,7 @@ describe("render()", () => {
     };
     const svg = render({ ...MAP, shapes }, { legends: false });
     expect(svg.indexOf('id="platforms"')).toBeGreaterThan(svg.indexOf('id="property-full"'));
-    expect(svg).toContain("<title>IBX platform at Here</title>");
+    expect(svg).toContain("<title>IBX platform at Here (~345 ft long, ~31 ft wide)</title>");
     expect(svg).toMatch(/id="platform-dots"[^>]*pointer-events="none"/);
   });
 

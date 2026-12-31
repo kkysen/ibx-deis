@@ -183,6 +183,22 @@ export function platformStation(path: string, stations: readonly Station[]): Sta
   return matches.length === 1 ? matches[0] : undefined;
 }
 
+/** About how long and wide a platform is, along its middle and across it, from its outline. */
+export function platformSize(path: string): { length: number; width: number } {
+  const [ring = []] = rings(path);
+  let around = 0;
+  let twice = 0;
+  ring.forEach(([x, y], i) => {
+    const [a, b] = ring[(i + 1) % ring.length] ?? [x, y];
+    around += Math.hypot(a - x, b - y);
+    twice += x * b - a * y;
+  });
+  // The length and width of a strip, even a bent one, add up to half its outline and multiply to its area.
+  const half = around / 2;
+  const length = (half + Math.sqrt(Math.max(0, half ** 2 - 2 * Math.abs(twice)))) / 2;
+  return { length, width: half - length };
+}
+
 export const STOP_SIZE = 60;
 export const STOP_LINE = STOP_SIZE * 1.15; // from one line of a name to the next
 export const BULLET = 30; // radius
