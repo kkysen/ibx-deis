@@ -1,6 +1,7 @@
-"""The picture that shows beside a link to the page: the title, and the line with its stations."""
+"""The pictures that show beside a link to the page: the title, and the line with its stations."""
 
 import base64
+from dataclasses import dataclass
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -16,11 +17,8 @@ from ibx_deis.step import Inputs
 
 type Box = tuple[float, float, float, float]
 
-SIZE = (1200, 630)  # what sites that show previews ask for
 TITLE = ("IBX DEIS", "Map")  # as `TITLE` and `AUTHOR` in `site/strings.ts`
 AUTHOR = "by Khyber Sen (ETA)"
-TALL = 560  # pixels: how tall the map's page is in it
-LEFT, TOP = 625, 38  # where the page's corner is
 PINK = "#f04e98"  # as `IBX_PINK` in `map/layers.ts`
 INK = "#19243a"
 ROUTE: tuple[ShapeLayer, ...] = ("ibx-tracks", "ibx-tracks-under", "study-tracks", "eny-tracks")
@@ -30,79 +28,111 @@ THICK = 4.0  # half of the line's width
 GAP = 11.0  # from the middle of a station to its name
 
 
+@dataclass(frozen=True)
+class Layout:
+    """Where everything goes, in pixels."""
+
+    size: tuple[int, int]
+    tall: float  # how tall the map's page is
+    corner: Point  # where the page's corner is
+    words: Point  # the corner of the symbol, which the title is under
+    words_size: float  # times the size of the symbol, the title, and the author
+    line_size: float  # times the size of the line, its stations, and their names
+
+
+LAYOUTS = {
+    # What sites that show previews ask for.
+    # Some, such as WhatsApp, show only a square from the middle, so the title is there.
+    "preview.png": Layout((1200, 630), 560, (625, 38), (300, 112), 1, 1),
+    "preview-square.png": Layout((1200, 1200), 1010, (150, 110), (72, 88), 1.35, 1.7),
+}
+
+
 def overlaps(a: Box, b: Box) -> bool:
     return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
-def placed(stops: list[tuple[str, Point]], line: Floats, font: Path) -> list[tuple[str, Point]]:
+def placed(
+    stops: list[tuple[str, Point]], line: Floats, font: Path, layout: Layout
+) -> list[tuple[str, Point]]:
     """Where each name starts, off the line and the other names.
 
     The longest go first, since they are the hardest to fit.
     """
-    letters = ImageFont.truetype(font, NAME)
-    taken: list[Box] = [(x - DOT, y - DOT, x + DOT, y + DOT) for _, (x, y) in stops]
-    taken += [(x - THICK, y - THICK, x + THICK, y + THICK) for x, y in line.tolist()]
+    name_size, dot, thick, gap = (layout.line_size * n for n in (NAME, DOT, THICK, GAP))
+    letters = ImageFont.truetype(font, name_size)
+    taken: list[Box] = [(x - dot, y - dot, x + dot, y + dot) for _, (x, y) in stops]
+    taken += [(x - thick, y - thick, x + thick, y + thick) for x, y in line.tolist()]
     out: list[tuple[str, Point]] = []
     for name, (x, y) in sorted(stops, key=lambda stop: -len(stop[0])):
-        wide, half = letters.getlength(name), NAME * 0.6
+        wide, half = letters.getlength(name), name_size * 0.6
         for left, middle in (
-            (x - GAP - wide, y),
-            (x + GAP, y),
-            (x - wide / 2, y + GAP + half),
-            (x - wide / 2, y - GAP - half),
-            (x - wide * 0.7, y - GAP - half),
-            (x + GAP * 0.6, y + GAP * 1.4),
-            (x - GAP * 0.6 - wide, y - GAP * 1.4),
-            (x + GAP * 0.6, y - GAP * 1.4),
-            (x - GAP * 0.6 - wide, y + GAP * 1.4),
+            (x - gap - wide, y),
+            (x + gap, y),
+            (x - wide / 2, y + gap + half),
+            (x - wide / 2, y - gap - half),
+            (x - wide * 0.7, y - gap - half),
+            (x + gap * 0.6, y + gap * 1.4),
+            (x - gap * 0.6 - wide, y - gap * 1.4),
+            (x + gap * 0.6, y - gap * 1.4),
+            (x - gap * 0.6 - wide, y + gap * 1.4),
         ):
             spot = (left, middle - half, left + wide, middle + half)
-            fits = spot[0] > 0 and spot[2] < SIZE[0] - 8
+            fits = spot[0] > 0 and spot[2] < layout.size[0] - 8
             if fits and not any(overlaps(spot, other) for other in taken):
                 taken.append(spot)
-                out.append((name, (left, middle + NAME * 0.36)))
+                out.append((name, (left, middle + name_size * 0.36)))
                 break
     return out
 
 
-def svg(data: MapData, streets: Path, icon: str, font: Path) -> str:
-    scale = TALL / data["height"]
+def heading(icon: str, layout: Layout) -> str:
+    """The symbol, the title, and the author."""
+    x, y = layout.words
+    badge = base64.b64encode(icon.encode()).decode()
+    title = "".join(
+        f'<text y="{218 + i * 88}" font-size="84">{line}</text>' for i, line in enumerate(TITLE)
+    )
+    return (
+        f'<g transform="translate({x} {y}) scale({layout.words_size})">'
+        f'<image width="120" height="120" href="data:image/svg+xml;base64,{badge}"/>{title}'
+        f'<text x="2" y="366" font-size="32" font-weight="normal">{escape(AUTHOR)}</text></g>'
+    )
+
+
+def svg(data: MapData, streets: Path, icon: str, font: Path, layout: Layout) -> str:
+    scale = layout.tall / data["height"]
+    left, top = layout.corner
+    size = layout.line_size
     stops = [
-        (each["name"], (LEFT + each["at"][0] * scale, TOP + each["at"][1] * scale))
+        (each["name"], (left + each["at"][0] * scale, top + each["at"][1] * scale))
         for each in sorted(data["stations"], key=lambda each: each["at"][1])
     ]
     route = "".join(shape["d"] for name in ROUTE for shape in data["shapes"][name])
-    corner = np.array([LEFT, TOP], float)
+    corner = np.array(layout.corner, float)
     spots: Floats = np.vstack([dense(ring, 5 / scale) for ring in rings(route)]) * scale + corner
-    line = f'<path d="{route}" transform="translate({LEFT} {TOP}) scale({scale})" fill="none"'
+    line = f'<path d="{route}" transform="translate({left} {top}) scale({scale})" fill="none"'
     round_ends = 'stroke-linejoin="round" stroke-linecap="round"'
     wide = (data["width"] + 2 * MARGIN) * scale
     tall = (data["height"] + 2 * MARGIN) * scale
     names = "".join(
-        f'<text x="{x:.1f}" y="{y:.1f}" font-size="{NAME}">{escape(name)}</text>'
-        for name, (x, y) in placed(stops, spots, font)
+        f'<text x="{x:.1f}" y="{y:.1f}" font-size="{NAME * size}">{escape(name)}</text>'
+        for name, (x, y) in placed(stops, spots, font, layout)
     )
-    dots = "".join(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{DOT}"/>' for _, (x, y) in stops)
+    dots = "".join(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{DOT * size}"/>' for _, (x, y) in stops)
     picture = base64.b64encode(streets.read_bytes()).decode()
-    badge = base64.b64encode(icon.encode()).decode()
-    title = "".join(
-        f'<text x="64" y="{330 + i * 88}" font-size="84">{line}</text>'
-        for i, line in enumerate(TITLE)
-    )
+    across, down = layout.size
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SIZE[0]} {SIZE[1]}" '
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {across} {down}" '
         f'font-family="Open Sans" font-weight="bold" fill="{INK}">'
-        '<path d="M0 0h1200v630H0z" fill="#e9eef3"/>'
-        f'<image x="{LEFT - MARGIN * scale}" y="{TOP - MARGIN * scale}" width="{wide}" '
+        f'<path d="M0 0h{across}v{down}H0z" fill="#e9eef3"/>'
+        f'<image x="{left - MARGIN * scale}" y="{top - MARGIN * scale}" width="{wide}" '
         f'height="{tall}" href="data:image/png;base64,{picture}"/>'
-        f'{line} stroke="#fff" stroke-width="{13 / scale}" {round_ends}/>'
-        f'{line} stroke="{PINK}" stroke-width="{8 / scale}" {round_ends}/>'
-        f'<g fill="#fff" stroke="{PINK}" stroke-width="3.5">{dots}</g>'
-        '<g stroke="#fff" stroke-width="5" stroke-linejoin="round" paint-order="stroke">'
-        f"{names}</g>"
-        f'<image x="64" y="112" width="120" height="120" href="data:image/svg+xml;base64,{badge}"/>'
-        f'{title}<text x="66" y="478" font-size="32" font-weight="normal">{escape(AUTHOR)}</text>'
-        "</svg>"
+        f'{line} stroke="#fff" stroke-width="{13 * size / scale}" {round_ends}/>'
+        f'{line} stroke="{PINK}" stroke-width="{8 * size / scale}" {round_ends}/>'
+        f'<g fill="#fff" stroke="{PINK}" stroke-width="{3.5 * size}">{dots}</g>'
+        f'<g stroke="#fff" stroke-width="{5 * size}" stroke-linejoin="round" paint-order="stroke">'
+        f"{names}</g>{heading(icon, layout)}</svg>"
     )
 
 
@@ -113,6 +143,8 @@ def run(inputs: Inputs, out: Path) -> None:
         image.save(streets)
     [bold] = inputs["bold"].glob("*.ttf")
     data = load_json(inputs["map"] / "map.json", MapData)
-    drawn = draw(svg(data, streets, inputs["icon"].read_text(), bold), fonts, SIZE[0])
+    icon = inputs["icon"].read_text()
+    for name, layout in LAYOUTS.items():
+        drawn = draw(svg(data, streets, icon, bold, layout), fonts, layout.size[0])
+        Image.fromarray(drawn).save(out / name, optimize=True)
     streets.unlink()
-    Image.fromarray(drawn).save(out / "preview.png", optimize=True)

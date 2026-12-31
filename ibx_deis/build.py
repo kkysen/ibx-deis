@@ -28,7 +28,7 @@ class Outputs:
     png: Step  # `ibx-map.png`
     small: Step  # `overview.webp`, and the page's icons
     context: Step  # `context.webp`
-    preview: Step  # `preview.png`
+    preview: Step  # `preview.png` and `preview-square.png`
 
 
 def outputs(root: Path) -> Outputs:
@@ -82,7 +82,7 @@ def build(root: Path, *, prune: bool, memory: int) -> list[Path]:
         "ibx-map.svg": steps.svg,
         "ibx-map.png": steps.png,
         "context.webp": steps.context,
-        "preview.png": steps.preview,
+        **dict.fromkeys(preview.LAYOUTS, steps.preview),
         **dict.fromkeys(("overview.webp", *render.ICONS), steps.small),
     }
     # Flushed, so that a log shows each step when it finishes.
