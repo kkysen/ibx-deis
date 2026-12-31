@@ -116,8 +116,9 @@ but are copied from the tables on the study's track plans.
 The DEIS does not say which tubes of the East New York Tunnel the IBX uses.
 The DEIS maps leave out the tracks in a few places, so the map takes those from the older 2022 study.
 The longest is under the decking between 2nd Avenue and 4th Avenue in Brooklyn,
-where the DEIS draws one dotted line for all the tracks;
+where the DEIS's noise maps draw one dotted line for all the tracks;
 there the map shows both IBX tracks and the freight track.
+The DEIS's Figure 6-1 draws the IBX tracks in about the same place.
 We drew the curves that join them to the DEIS's own tracks at each end.
 All of these are marked as approximate in their hover text.
 For anything official, use the DEIS.

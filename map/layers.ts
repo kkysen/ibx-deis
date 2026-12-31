@@ -171,7 +171,11 @@ const TUNNEL_HOVER =
 const WALL_HOVER =
   "Dividing wall between two tubes of the tunnel. The position is approximate, worked out from the tube widths.";
 const TUBE_HOVER = (whose: "IBX" | "freight"): string =>
-  `${whose === "IBX" ? "IBX" : "Freight"} track in the tunnel. Approximate: the Draft EIS doesn't say which tubes ${whose} uses, so this follows where its map draws the tracks at both ends.`;
+  `${whose === "IBX" ? "IBX" : "Freight"} track in the tunnel. Approximate: the Draft EIS doesn't say which tubes ${whose} uses, so this follows where its map draws the tracks at both ends.${
+    whose === "IBX"
+      ? " Figure 6-6 of the Draft EIS shows all but the tunnel's north end, and draws the tracks within about 5 feet of ours."
+      : ""
+  }`;
 const PLATFORM_HOVER =
   "Atlantic Avenue station's island platform. The MTA's Final Scoping Document says it is a center platform inside the tunnel. We drew it 14 feet wide, the width of one tube of the tunnel, because we assume the platform fills one tube. The tube and the exact spot under the bus parking lot are estimates. The length, about 320 feet, is assumed from the other stations.";
 const MYRTLE_HOVER =

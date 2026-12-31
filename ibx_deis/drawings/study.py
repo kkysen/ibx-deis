@@ -25,6 +25,14 @@ TITLE = (
     "Position was lined up using property lines."
 )
 FREIGHT_TITLE = TITLE.replace("IBX tracks", "the freight track").replace("these come", "this comes")
+DECK_TITLE = (
+    "The Draft EIS's noise maps draw one dotted line for all the tracks here, "
+    "so this position comes from the MTA's 2022 planning study, lined up using property lines. "
+    "Figure 6-1 of the Draft EIS draws the IBX tracks in the same place, within about 8 feet. "
+    "Approximate."
+)
+# Where Figure 6-1 in Chapter 6 shows tracks: its inset covers them east of here. In map pixels.
+FIGURE_6_1: Box = (1480, 25400, 2400, 26140)
 # For each layer: the study's tracks in it, their hover text, and the DEIS layers with the same.
 TRACKS: dict[ShapeLayer, tuple[tuple[str, ...], str, tuple[ShapeLayer, ...]]] = {
     "study-tracks": (("ibx", "ibx2"), TITLE, ("ibx-tracks", "ibx-tracks-under")),
@@ -185,6 +193,7 @@ def run(inputs: Inputs, out: Path) -> None:
     sheets = [fit.load(path) for name, path in sorted(inputs.items()) if name.startswith("study-")]
     layers: Layers = {"shapes": {}, "marks": {}}
     for layer, (tracks, title, sources) in TRACKS.items():
+        deck_title = DECK_TITLE if layer == "study-tracks" else title
         drawn = [
             np.array(LineString(ring).segmentize(STEP).coords)
             for name in sources
@@ -199,7 +208,8 @@ def run(inputs: Inputs, out: Path) -> None:
         under = [part for part in parts if within(part, dotted)]
         others = [part for part in parts if not within(part, dotted)]
         layers["shapes"][layer] = [
-            {**shape_of(line, title), "approximate": True}
+            {**shape_of(line, text), "approximate": True}
             for line in [*others, *linked(under, drawn)]
+            for text in [deck_title if within(line, [FIGURE_6_1]) else title]
         ]
     (out / "layers.json").write_text(json.dumps(layers))

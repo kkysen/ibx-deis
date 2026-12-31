@@ -39,15 +39,20 @@ export const GROUP_SOURCES: Readonly<Partial<Record<GroupId, readonly Citation[]
 
 export const LAYER_SOURCES: Readonly<Partial<Record<SwitchId, readonly Citation[]>>> = {
   "speed-limit": [cited("230061", 33)],
-  "study-tracks": [cited(STUDY, 993)],
+  "study-tracks": [cited(STUDY, 993), cited("229756", 37)], // Figure 6-1
   pel: [cited(STUDY, 992)],
   "temporal-separation": [cited("229706", 39)],
   staging: [cited("229816", 7)], // Figures 17-2 to 17-4
   "eny-tunnel": [cited(STUDY, 1009)],
-  "eny-tracks": [cited("229991", 15), cited(STUDY, 1009)],
+  "eny-tracks": [cited("229991", 15), cited("229756", 42), cited(STUDY, 1009)], // Figure 6-6
   // Atlantic Av's is in the scoping document's table of stations.
-  // Myrtle Av's is a guess, from where Chapter 8 puts the station and how the noise maps draw its tracks.
-  "estimated-platforms": [cited("229686", 26), cited("229766", 30), cited("229991")],
+  // Myrtle Av's is a guess, from where Chapter 8 puts the station and how the noise maps and Figure 6-8 draw its tracks.
+  "estimated-platforms": [
+    cited("229686", 26),
+    cited("229766", 30),
+    cited("229991"),
+    cited("229756", 44),
+  ],
   "bus-routes": [cited(TRANSIT, 6)], // Table 5D-1
   "freight-customers": [cited(STUDY, 64)], // Table 12
 };
