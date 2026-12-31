@@ -18,6 +18,7 @@ export interface Actions {
   simple: (simple: boolean) => void;
   save: (format: Format, longSide: number) => Promise<string>;
   opened: (section: Section) => void;
+  changed: () => void; // another section shows, or none does
   when: (when: When) => void;
 }
 
@@ -67,6 +68,7 @@ export class Panel {
         about: this.#aboutPart(),
       },
       this.actions.opened,
+      this.actions.changed,
     );
   }
 

@@ -683,6 +683,75 @@ const checks: [string, () => Promise<void>][] = [
     },
   ],
   [
+    "the panel shows the forecasts of what's pointed at, and then goes back",
+    async () => {
+      const wilson = map.forecasts.stations.find(({ name }) => name === "Wilson Av");
+      const doorway = wilson?.doorways[0];
+      assert.ok(doorway);
+      const link = `#view=${doorway.at.map(Math.round).join(",")},500`;
+      const page = await open(1300, 850, link);
+      const { x, y } = await middle(page);
+      const tables = page.locator("#ridership");
+      const tooltip = page.locator("#tooltip");
+      const point = () => page.mouse.move(x, y, { steps: 3 });
+      const away = () => page.mouse.move(100, 700);
+      await point();
+      await tables.getByRole("heading", { name: words.THIS_ENTRANCE }).waitFor();
+      assert.equal(await tooltip.getByText(words.CLICK_FOR_FORECASTS).count(), 0);
+      assert.ok(!hash(page).includes("selected"), "pointing isn't choosing");
+      await away();
+      await tables
+        .getByRole("heading", { name: words.THIS_ENTRANCE })
+        .waitFor({ state: "detached" });
+      await page.close();
+
+      // With a station chosen, that's what the panel goes back to.
+      const chosen = await open(1300, 850, `${link}&station=${station("Atlantic").id}`);
+      const shown = chosen.locator("#ridership h2").first();
+      await shown.filter({ hasText: "Atlantic Av" }).waitFor();
+      await chosen.mouse.move(x, y, { steps: 3 });
+      await shown.filter({ hasText: "Wilson Av" }).waitFor();
+      await shot(chosen, "preview");
+      await chosen.mouse.move(100, 700);
+      await shown.filter({ hasText: "Atlantic Av" }).waitFor();
+
+      // Other sections stay, so the hover text says that there's more.
+      await chosen.getByRole("button", { name: words.LAYERS, exact: true }).click();
+      await chosen.mouse.move(x, y, { steps: 3 });
+      await chosen.locator("#tooltip").getByText(words.CLICK_FOR_FORECASTS).waitFor();
+      await shot(chosen, "preview-hint");
+      assert.ok(await chosen.locator("#section-layers").isVisible());
+      await chosen.close();
+    },
+  ],
+  [
+    "forecasts can be opened again after the panel is closed",
+    async () => {
+      const wilson = map.forecasts.stations.find(({ name }) => name === "Wilson Av");
+      const doorway = wilson?.doorways[0];
+      assert.ok(doorway);
+      const page = await open(390, 844, `#view=${doorway.at.map(Math.round).join(",")},500`);
+      const { x, y } = await middle(page);
+      await page.touchscreen.tap(x, y);
+      const heading = page.getByRole("heading", { name: words.THIS_ENTRANCE });
+      await heading.waitFor();
+      const again = page.getByRole("button", { name: words.SEE_FORECASTS });
+      assert.equal(await again.count(), 0);
+      await page.getByRole("button", { name: words.CLOSE_PANEL }).tap();
+      await again.waitFor();
+      await settle(page);
+      const link = hash(page);
+      assert.match(link, /selected=/);
+      await shot(page, "see-forecasts");
+      await again.tap();
+      await heading.waitFor();
+      await settle(page);
+      assert.ok(await heading.isVisible());
+      assert.equal(/selected=[^&]*/.exec(hash(page))?.[0], /selected=[^&]*/.exec(link)?.[0]);
+      await page.close();
+    },
+  ],
+  [
     "only the station itself shows all of its forecasts, and an entrance without any shows none",
     async () => {
       const at = map.marks["existing-entrances"]?.find(({ title }) =>

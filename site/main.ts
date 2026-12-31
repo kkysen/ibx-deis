@@ -16,7 +16,7 @@ import {
 } from "./analytics.ts";
 import { button, iconButton, make } from "./dom.ts";
 import { file, newerFiles, switchTo } from "./files.ts";
-import { busesOf, type Street, type Subject, subjectOf } from "./forecasts.ts";
+import { busesOf, mayHaveTables, type Street, type Subject, subjectOf } from "./forecasts.ts";
 import { Overview } from "./overview.ts";
 import type { Found, Outlined } from "./painter.ts";
 import { type Format, Panel } from "./panel.ts";
@@ -45,6 +45,9 @@ import { Viewer } from "./viewer.ts";
 
 const STATION_FEET = 1600; // across the shorter side, when a station is chosen
 const NEAR_FEET = 5280; // across the shorter side, up to which the map is zoomed in on a station
+
+/** How long the pointer has to stay on a thing before its tables show, in milliseconds. */
+const PREVIEW_AFTER = 150;
 
 /** The map itself, which only saving a picture needs. */
 async function wholeMap(): Promise<MapData> {
@@ -143,14 +146,38 @@ function start(
     buses = paths;
     outline();
   };
+  /** What's pointed at, if it has tables. They show in place of the others for as long as it is. */
+  let preview: Subject | undefined;
+  let waiting = 0;
+  const keyOf = (subject: Subject | undefined) =>
+    JSON.stringify(
+      subject && [subject.kind, subject.name, subject.kind === "entrance" && subject.way.code],
+    );
+  /** Waits a moment, so that what the pointer only passes over doesn't flash by. */
+  const previewSoon = (subject: Subject | undefined) => {
+    clearTimeout(waiting);
+    waiting = window.setTimeout(() => {
+      const next = panel.navigation.shows("stations") ? subject : undefined;
+      if (keyOf(next) === keyOf(preview)) return;
+      preview = next;
+      void showTables();
+    }, PREVIEW_AFTER);
+  };
+  const endPreview = () => {
+    clearTimeout(waiting);
+    preview = undefined;
+  };
   let tables = 0;
   let about = "";
+  let counted = "";
+  let hasTables = false; // whether what's selected does
   /** Shows the tables of what's selected, or else of the station that's chosen. Says if there are any. */
   const showTables = async (): Promise<boolean> => {
     const now = ++tables;
     const thing = selected;
     const station = stationNow();
-    if (!thing && !station) {
+    if (!thing && !station && !preview) {
+      hasTables = false;
       about = "";
       panel.ridership.clear();
       void outlineBuses([]);
@@ -161,21 +188,25 @@ function start(
       if (now !== tables) return false;
       const own = thing && subjectOf(thing, thing.spot, all, stations);
       const chosen: Subject | undefined = station && { kind: "ibx", name: station.name };
-      const subject = own === undefined ? chosen : own;
+      const subject = preview ?? (own === undefined ? chosen : own);
+      hasTables = Boolean(own);
+      follow();
       void outlineBuses(subject ? busesOf(all, subject) : []);
       if (!subject) {
         about = "";
         panel.ridership.clear();
         return false;
       }
-      const entrance = subject.kind === "entrance";
-      const next = JSON.stringify([subject.kind, subject.name, entrance && subject.way.code]);
+      const next = keyOf(subject);
       if (next !== about) {
         about = next;
         panel.ridership.show(all, subject);
-        capture("ridership_shown", { about: subject.name, entrance });
       }
-      return subject === own;
+      if (next !== counted && !preview) {
+        counted = next;
+        capture("ridership_shown", { about: subject.name, entrance: subject.kind === "entrance" });
+      }
+      return hasTables;
     } catch {
       if (now === tables) {
         about = "";
@@ -186,24 +217,39 @@ function start(
   };
 
   let asked = 0;
+  let pointing = 0;
   /** What was clicked, and where on the map. It stays until something else is, or it's dismissed. */
   let selected: (Pick<Found, "title" | "layers" | "routes"> & { spot: Point }) | undefined;
   let selecting = false; // while what was clicked isn't known yet
   /** Shows what's at a point of the window, unless the pointer has moved on by the time that's known. */
   const point = async (at: Point) => {
-    const ask = ++asked;
-    const found = await tiles.hover(viewer.toMap(at), 5 / viewer.scale);
-    if (ask !== asked) return;
+    const [ask, before] = [++pointing, asked];
+    const isOld = () => ask !== pointing || before !== asked;
+    const spot = viewer.toMap(at);
+    const found = await tiles.hover(spot, 5 / viewer.scale);
+    if (isOld()) return;
     if (!found?.title) {
-      hideTooltip();
+      previewSoon(undefined);
+      if (!selected) hideTooltip();
       return;
     }
-    outline(found.shapes);
-    tooltip.show(found.title, at, found.routes);
+    const { title, routes, layers } = found;
+    if (!selected) {
+      outline(found.shapes);
+      tooltip.show(title, at, { routes });
+    }
+    const all = mayHaveTables(layers) ? await loadForecasts().catch(() => undefined) : undefined;
+    if (isOld()) return;
+    const subject = all && subjectOf(found, spot, all, stations);
+    previewSoon(subject ?? undefined);
+    if (subject && !selected) tooltip.show(title, at, { routes, forecasts: clickHint() });
   };
+  /** Says that a click shows forecasts, unless the panel shows them already. */
+  const clickHint = () => (panel.navigation.shows("stations") ? undefined : "click");
   /** Selects what's at a spot of the map, and gives its title. */
   const select = async (spot: Selected, otherwise?: string) => {
     const ask = ++asked;
+    endPreview();
     selecting = true;
     const found = await tiles.hover(spot.at, spot.reach);
     if (ask !== asked) return found?.title;
@@ -239,13 +285,21 @@ function start(
     if (!selected) return;
     const [x, y] = viewer.toScreen(selected.spot);
     if (x < 0 || y < 0 || x > box.clientWidth || y > box.clientHeight) tooltip.hide();
-    else tooltip.show(selected.title, [x, y], selected.routes);
+    else {
+      const { title, routes, spot } = selected;
+      const hides = hasTables && !panel.navigation.shows("stations");
+      tooltip.show(title, [x, y], {
+        routes,
+        forecasts: hides ? () => openTables(spot) : undefined,
+      });
+    }
   };
   const hideTooltip = () => {
     asked++;
     selecting = false;
     if (selected) {
       selected = undefined;
+      hasTables = false;
       const { selected: _, ...rest } = state;
       state = rest;
       write();
@@ -287,12 +341,16 @@ function start(
     hover: (at) => {
       const station = at && overview.stationAt(at, viewer.camera);
       box.classList.toggle("over-station", station !== undefined);
-      if (selected || selecting) return;
-      if (station) {
-        hideTooltip();
-        tooltip.show(station.name, at);
-      } else if (at) void point(at);
-      else hideTooltip();
+      if (selecting) return;
+      if (at && !station) {
+        void point(at);
+        return;
+      }
+      pointing++;
+      previewSoon(station && { kind: "ibx", name: station.name });
+      if (selected) return;
+      hideTooltip();
+      if (station) tooltip.show(station.name, at, { forecasts: clickHint() });
     },
     enter: () => void select(under(viewer.middle, 16), words.NOTHING_HERE),
     whole: () => wholeLine(),
@@ -378,6 +436,7 @@ function start(
   };
   const choose = (station: string, from: "map" | "panel") => {
     capture("station_chosen", { station, from });
+    endPreview();
     hideTooltip(); // or the tables would still be about what's selected
     change({ station });
     viewer.resize();
@@ -405,6 +464,7 @@ function start(
     },
     save,
     opened: (section) => capture("section_opened", { section }),
+    changed: () => follow(),
     when: (when) => capture("ridership_changed", { ...when }),
   });
 

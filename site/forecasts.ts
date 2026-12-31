@@ -57,6 +57,10 @@ export interface Street {
   routes: string[];
 }
 
+/** Whether something in these layers could have tables. */
+export const mayHaveTables = (layers: readonly LayerId[]): boolean =>
+  layers.some((id) => IBX.has(id) || SUBWAY.has(id) || ENTRANCES.has(id) || id === "bus-routes");
+
 /** The bus routes to highlight for what the tables are about. */
 export function busesOf({ near }: Pick<Forecasts, "near">, subject: Subject): readonly string[] {
   if (subject.kind === "ibx") return near[subject.name] ?? [];

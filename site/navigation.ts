@@ -44,6 +44,7 @@ export class Navigation {
   constructor(
     private readonly sections: Record<Section, HTMLElement>,
     opened: (section: Section) => void,
+    private readonly changed: () => void, // whenever another section shows, or none does
   ) {
     this.#open.id = "open";
     this.#open.replaceChildren(bullet());
@@ -131,6 +132,7 @@ export class Navigation {
       this.sections[key].hidden = id !== key;
       tab.setAttribute("aria-expanded", String(id === key));
     }
+    this.changed();
   }
 
   close(focus = true): void {
@@ -140,6 +142,7 @@ export class Navigation {
     this.element.hidden = true;
     this.#open.hidden = !SIDE.matches;
     if (focus) (SIDE.matches ? this.#open : tab)?.focus({ preventScroll: true });
+    this.changed();
   }
 
   #expand(expanded: boolean): void {

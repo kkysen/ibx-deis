@@ -186,6 +186,8 @@ export const Q35_NOTE =
 export const NO_FORECASTS = "The DEIS has no forecast of subway transfers at this station.";
 export const CLICK_HINT =
   'Choose a station, subway entrance, or bus route near the IBX to see the DEIS\'s ridership forecasts for it. To choose a bus route, first turn on bus routes in the "Layers" section.';
+export const CLICK_FOR_FORECASTS = "Click to see ridership forecasts";
+export const SEE_FORECASTS = "See forecasts";
 export const RIDERSHIP_FAILED =
   "The forecasts didn't load. Please check your connection and try again.";
 export const WEEKDAY = (riders: number): string =>
