@@ -309,19 +309,22 @@ export function outline(
   canvas.save();
   canvas.lineJoin = "round";
   canvas.lineCap = "round";
-  for (const { path, at, line } of shapes) {
-    const shape = new Path2D(path);
-    const [x, y] = [at[0] - left, at[1] - top];
-    canvas.setTransform(scale, 0, 0, scale, x * scale, y * scale);
-    const stroke = (color: string, width: number) => {
-      canvas.strokeStyle = color;
-      canvas.lineWidth = width;
-      canvas.stroke(shape);
-    };
-    const own = line?.width ?? 0;
-    stroke(EDGE.dark, own + EDGE.wide * near);
-    stroke(EDGE.light, own + EDGE.narrow * near);
-    if (line) stroke(line.color, Math.max(own, 2 * near));
+  // All of the edges go under all of the lines, so that lines that meet look like one.
+  const strokes = [
+    ({ line }: Outlined) => [EDGE.dark, (line?.width ?? 0) + EDGE.wide * near] as const,
+    ({ line }: Outlined) => [EDGE.light, (line?.width ?? 0) + EDGE.narrow * near] as const,
+    ({ line }: Outlined) => line && ([line.color, Math.max(line.width, 2 * near)] as const),
+  ];
+  const paths = shapes.map((shape) => ({ shape, path: new Path2D(shape.path) }));
+  for (const strokeOf of strokes) {
+    for (const { shape, path } of paths) {
+      const stroke = strokeOf(shape);
+      if (!stroke) continue;
+      const [x, y] = [shape.at[0] - left, shape.at[1] - top];
+      canvas.setTransform(scale, 0, 0, scale, x * scale, y * scale);
+      [canvas.strokeStyle, canvas.lineWidth] = stroke;
+      canvas.stroke(path);
+    }
   }
   canvas.restore();
 }

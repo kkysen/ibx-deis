@@ -52,7 +52,8 @@ const IBX = "#e60000";
 export const IBX_PINK = "#f04e98";
 const PURPLE = "#a03cc8";
 const AMBER = "#ffaa00";
-const BUS = "#0092c8";
+/** How the streets that buses run on are drawn, and highlighted. */
+export const BUS = { color: "#0092c8", width: 18 };
 export const SIDING = "#5f6b00";
 
 const solid = (color: string, stroke = 1): Attributes => ({
@@ -441,15 +442,19 @@ const TABLE = [
     id: "bus-routes",
     name: "Bus routes",
     group: "existing",
-    style: { "font-weight": "bold", "font-size": PLACE_NAME, fill: BUS },
+    style: { "font-weight": "bold", "font-size": PLACE_NAME, fill: BUS.color },
     parts: [
       {
         from: "bus-routes",
-        style: { ...line(BUS, 18), "stroke-linecap": "round", "stroke-linejoin": "round" },
+        style: {
+          ...line(BUS.color, BUS.width),
+          "stroke-linecap": "round",
+          "stroke-linejoin": "round",
+        },
       },
     ],
     off: true,
-    symbol: swatch(BUS, "", 30),
+    symbol: swatch(BUS.color, "", 30),
     legend: project(33, "Bus routes with ridership forecasts (hidden at first)"),
   },
   {

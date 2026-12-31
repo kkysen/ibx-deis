@@ -54,6 +54,18 @@ const nearest = <Thing>(things: readonly Thing[], distance: (thing: Thing) => nu
 const isIn = (title: string, name: string): boolean =>
   title === name || [":", " -", "/"].some((next) => title.startsWith(name + next));
 
+/** A street that buses run on, or several with the same ones. */
+export interface Street {
+  path: string;
+  routes: string[];
+}
+
+/** The bus routes to highlight for what the tables are about. */
+export function busesOf({ near }: Pick<Forecasts, "near">, subject: Subject): readonly string[] {
+  if (subject.kind === "ibx") return near[subject.name] ?? [];
+  return subject.kind === "buses" ? subject.routes : [];
+}
+
 /** The routes in a street's hover text, such as `B6 and B44+ buses`. */
 export const routesIn = (title: string): string[] => title.match(/[A-Z]+\d+\+?/g) ?? [];
 

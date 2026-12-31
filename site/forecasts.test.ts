@@ -1,7 +1,15 @@
 import { expect, test } from "bun:test";
 import type { LayerId } from "../map/layers.ts";
 import type { Forecasts, Load, Point, Station, Studied, Way } from "../map/mapdata.ts";
-import { busesNear, changesAt, fullness, loadsOf, pagesOf, subjectOf } from "./forecasts.ts";
+import {
+  busesNear,
+  busesOf,
+  changesAt,
+  fullness,
+  loadsOf,
+  pagesOf,
+  subjectOf,
+} from "./forecasts.ts";
 import { LEADS, WAY } from "./strings.ts";
 
 const way = (code: string): Way => ({
@@ -78,6 +86,12 @@ test("a street has all of its buses", () => {
     "B11",
     "B70",
   ]);
+});
+
+test("an IBX station has the buses near it highlighted, and a street its own", () => {
+  expect(busesOf(FORECASTS, { kind: "ibx", name: "Here" })).toEqual(["B11", "B6"]);
+  expect(busesOf(FORECASTS, { kind: "ibx", name: "There" })).toEqual([]);
+  expect(busesOf(FORECASTS, { kind: "buses", name: "B70 bus", routes: ["B70"] })).toEqual(["B70"]);
 });
 
 test("buses are in the order of their numbers", () => {

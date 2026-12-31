@@ -1,6 +1,6 @@
 import { type Box, shared, touches } from "../map/boxes.ts";
 import type { Header } from "../map/ink.ts";
-import type { LayerId, SwitchId } from "../map/layers.ts";
+import { BUS, type LayerId, type SwitchId } from "../map/layers.ts";
 import type { Forecasts, MapData, Point } from "../map/mapdata.ts";
 import { render } from "../map/render.ts";
 import { FONT } from "../map/text.ts";
@@ -16,8 +16,9 @@ import {
 } from "./analytics.ts";
 import { button, iconButton, make } from "./dom.ts";
 import { file, newerFiles, switchTo } from "./files.ts";
-import { type Subject, subjectOf } from "./forecasts.ts";
+import { busesOf, type Street, type Subject, subjectOf } from "./forecasts.ts";
 import { Overview } from "./overview.ts";
+import type { Outlined } from "./painter.ts";
 import { type Format, Panel } from "./panel.ts";
 import { download, FONTS, fontCss, svgBlob, toPng } from "./save.ts";
 import * as words from "./strings.ts";
@@ -115,6 +116,33 @@ function start(
     });
     return forecasts;
   };
+  let streets: Promise<Street[]> | undefined;
+  /** The whole paths of some bus routes, unless they're hidden. */
+  const pathsOf = async (routes: readonly string[]): Promise<Outlined[]> => {
+    if (!routes.length || state.hidden.has("bus-routes")) return [];
+    streets ??= file("buses.json").then((found) => found.json());
+    const all = await streets.catch((): Street[] => {
+      streets = undefined; // so that it's asked for again
+      return [];
+    });
+    return all
+      .filter((street) => street.routes.some((route) => routes.includes(route)))
+      .map(({ path }) => ({ path, at: [0, 0], line: BUS }));
+  };
+  let buses: readonly Outlined[] = [];
+  let pointed: readonly Outlined[] = [];
+  /** Outlines what's pointed at or selected, and the bus routes that the tables are about. */
+  const outline = (shapes = pointed) => {
+    pointed = shapes;
+    viewer.outline([...buses, ...pointed]);
+  };
+  const outlineBuses = async (routes: readonly string[]) => {
+    const now = tables;
+    const paths = await pathsOf(routes);
+    if (now !== tables) return;
+    buses = paths;
+    outline();
+  };
   let tables = 0;
   let about = "";
   /** Shows the tables of what's selected, or else of the station that's chosen. Says if there are any. */
@@ -125,6 +153,7 @@ function start(
     if (!thing && !station) {
       about = "";
       panel.ridership.clear();
+      void outlineBuses([]);
       return false;
     }
     try {
@@ -133,6 +162,7 @@ function start(
       const own = thing && subjectOf(thing, thing.spot, all, stations);
       const chosen: Subject | undefined = station && { kind: "ibx", name: station.name };
       const subject = own === undefined ? chosen : own;
+      void outlineBuses(subject ? busesOf(all, subject) : []);
       if (!subject) {
         about = "";
         panel.ridership.clear();
@@ -168,7 +198,7 @@ function start(
       hideTooltip();
       return;
     }
-    viewer.outline(found.shapes);
+    outline(found.shapes);
     tooltip.show(found.title, at);
   };
   /** Selects what's at a spot of the map, and gives its title. */
@@ -186,7 +216,7 @@ function start(
     selected = { title, layers, spot: spot.at };
     state = { ...state, selected: spot };
     write();
-    viewer.outline(found.shapes);
+    outline(found.shapes);
     follow();
     const own = asked;
     void showTables().then((any) => any && own === asked && openTables(spot.at));
@@ -222,7 +252,7 @@ function start(
       void showTables();
     }
     tooltip.hide();
-    viewer.outline([]);
+    outline([]);
   };
 
   const viewer = new Viewer(box, canvas, tiles, overview, [map.width, map.height], {

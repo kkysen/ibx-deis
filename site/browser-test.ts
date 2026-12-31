@@ -697,6 +697,22 @@ const checks: [string, () => Promise<void>][] = [
     },
   ],
   [
+    "a chosen station's bus routes are highlighted, if buses show at all",
+    async () => {
+      for (const show of ["", "&show=bus-routes"]) {
+        const page = await open(1300, 850, `#station=${station("Flatbush").id}${show}`);
+        await page.getByRole("table", { name: words.BUSES }).waitFor();
+        await settle(page);
+        const asked = await page.evaluate(() =>
+          performance.getEntriesByType("resource").some(({ name }) => name.includes("buses.json")),
+        );
+        assert.equal(asked, show !== "");
+        if (show) await shot(page, "station-buses");
+        await page.close();
+      }
+    },
+  ],
+  [
     "a chosen IBX station shows its transfers and buses",
     async () => {
       const page = await open(1300, 850, `#station=${station("Flatbush").id}`);

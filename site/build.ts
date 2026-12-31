@@ -14,6 +14,7 @@ import { basename, join } from "node:path";
 import { ink } from "../map/ink.ts";
 import type { MapData } from "../map/mapdata.ts";
 import { escapeXml } from "../map/svg.ts";
+import { routesIn, type Street } from "./forecasts.ts";
 import * as words from "./strings.ts";
 
 const SITE = "https://kkysen.github.io/ibx-deis/";
@@ -86,6 +87,10 @@ for (const file of [from, ...others, join(here, "icon.svg")]) {
 await Bun.write(join(inside, "beyond.json"), JSON.stringify(beyond));
 // The page only needs this part of the map's data, and only once there's a station to show.
 await Bun.write(join(inside, "forecasts.json"), JSON.stringify(map.forecasts));
+const buses = (map.shapes["bus-routes"] ?? []).map(
+  ({ d, title = "" }): Street => ({ path: d, routes: routesIn(title) }),
+);
+await Bun.write(join(inside, "buses.json"), JSON.stringify(buses));
 const hash = new Bun.CryptoHasher("sha256").update(page);
 for (const name of (await readdir(inside, { recursive: true })).sort()) {
   const file = Bun.file(join(inside, name));
