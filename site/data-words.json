@@ -1,0 +1,194 @@
+{
+  "about": "This is the data behind a map of the Interborough Express (IBX), made from the MTA's Draft EIS of December 30, 2026. It is unofficial, and the MTA did not make or endorse it.",
+  "accuracy": "The Draft EIS maps were lined up with OpenStreetMap's streets, and the median difference between the two is {feet} feet. This shows how well the streets line up, not how exact the design in the Draft EIS is.",
+  "unknownLicense": "The source of this data states no license, so the terms for reusing it are unknown.",
+  "zones": "NYCEDC says its zones are for reference only.",
+  "panel": "About the data and how to use it",
+  "files": {
+    "ibx-stations.geojson": {
+      "title": "Proposed IBX stations",
+      "description": "The 19 proposed IBX stations as points, with their names. Each one says whether it is optional, and only Queens Blvd is.",
+      "processing": "Each station was placed by hand at the middle of its station marker on the Draft EIS maps."
+    },
+    "ibx-tracks.geojson": {
+      "title": "IBX and freight tracks",
+      "description": "The IBX and freight tracks as lines, where the track property says ibx or freight. In the East New York Tunnel, which tubes the tracks use is a guess, and those are marked approximate.",
+      "processing": "The tracks were traced from the noise maps in the Draft EIS (Appendices 11C and 11E), with some smoothed or entered by hand where lettering covers them. Where those maps have no tracks, they come from the MTA's 2022 study."
+    },
+    "ibx-platforms.geojson": {
+      "title": "Proposed IBX platforms",
+      "description": "The proposed IBX platforms. The ones at Myrtle Av and Atlantic Av are estimates, marked approximate.",
+      "processing": "The platforms were traced from the noise maps in the Draft EIS."
+    },
+    "ibx-facilities.geojson": {
+      "title": "Train yard and other facilities",
+      "description": "The train yard, ventilation buildings, and power substations.",
+      "processing": "These were traced from the noise maps in the Draft EIS."
+    },
+    "curves.geojson": {
+      "title": "Track curves and estimated radii",
+      "description": "14 curves in the tracks, each with an estimated radius in feet. The Draft EIS gives no radii.",
+      "processing": "This project fitted circles to the tracks on the noise maps in the Draft EIS."
+    },
+    "speed-limit.geojson": {
+      "title": "50 mph speed limit stretches",
+      "description": "The stretches of track with a 50 mph speed limit.",
+      "processing": "These come from the noise abatement figures in the Draft EIS (Appendix 11E)."
+    },
+    "temporal-separation.geojson": {
+      "title": "Temporal Separation Alternative stretch",
+      "description": "The stretch, from New Utrecht Av to E 16 St, that the Temporal Separation Alternative covers.",
+      "processing": "The line follows the middle of the freight line's tracks in OpenStreetMap, between the ends that the Draft EIS gives."
+    },
+    "tunnels.geojson": {
+      "title": "Tunnel outlines and walls",
+      "description": "The outline and walls of the East New York Tunnel, and the walls, tracks, and affected buildings of the Metropolitan Avenue tunnel.",
+      "processing": "East New York comes from drawings in the MTA's 2022 study, and Metropolitan Avenue from a 2023 drawing in Appendix 2A of the Draft EIS. Both were lined up with tax lots."
+    },
+    "noise-impacts.geojson": {
+      "title": "Noise and vibration impacts",
+      "description": "The places studied for noise, as points with no, moderate, severe, or indoor impact, and areas with groundborne noise or vibration impact. All show impacts before any noise reduction.",
+      "processing": "These were traced from the noise maps in the Draft EIS. Each area is what the maps' hatching covers, so its edges are approximate."
+    },
+    "noise-walls.geojson": {
+      "title": "Proposed noise walls and decks",
+      "description": "The noise walls and decks in Options 1 and 2 of the Draft EIS, and points with their names.",
+      "processing": "These were traced from the noise abatement figures in the Draft EIS (Appendix 11E)."
+    },
+    "property.geojson": {
+      "title": "Affected tax lots",
+      "description": "43 tax lots that the project would buy, lease, or need rights to, with each lot's address, borough, block, and lot number.",
+      "processing": "The list is Table 6-21 in Chapter 6 of the Draft EIS. The shapes come from NYC's MapPLUTO tax lots."
+    },
+    "staging.geojson": {
+      "title": "Possible construction staging areas",
+      "description": "77 possible construction staging areas, as points. Their positions are only approximate.",
+      "processing": "These were read from Figures 17-2 to 17-4 in Chapter 17 of the Draft EIS."
+    },
+    "bridges.geojson": {
+      "title": "Bridges and planned work",
+      "description": "The bridges in Table 17-3 of the Draft EIS as points, with the table's number, name, and planned work. Bridge 2 is left out, because the table doesn't say where it is.",
+      "processing": "Most are placed where the street crosses the freight line in OpenStreetMap. The spots of the others were found from track crossings there."
+    },
+    "bridge-outlines.geojson": {
+      "title": "Outlines of existing bridges",
+      "description": "Outlines of the existing bridges listed in Table 17-3 of the Draft EIS.",
+      "processing": "The bridges in the table were matched to the outlines in nyc-bridges.geojson."
+    },
+    "study-2022.geojson": {
+      "title": "Tracks and platforms in 2022",
+      "description": "The IBX tracks and platforms as the MTA's 2022 study planned them, before the Draft EIS.",
+      "processing": "These were taken from the study's track plans and lined up with tax lots."
+    },
+    "base-map.geojson": {
+      "title": "Background of the noise maps",
+      "description": "What is behind the noise maps in the Draft EIS: ground, streets, parks, the study area boundary, and the frame of each of the 18 map sheets.",
+      "processing": "These were traced from the noise maps in the Draft EIS."
+    },
+    "labels.geojson": {
+      "title": "Street and station name labels",
+      "description": "Street and station names printed on the Draft EIS maps, as points at the left end of each name, with the angle in degrees clockwise.",
+      "processing": "The names were read by text recognition and checked against street names in OpenStreetMap."
+    },
+    "forecasts.json": {
+      "title": "Ridership forecasts",
+      "description": "Forecasts from the Draft EIS for 2035 and 2050, in the morning and evening peak hours, with and without the IBX: bus loads, subway loads, transfers, and how crowded stairs and turnstiles are. Points are given as longitude and latitude.",
+      "processing": "The numbers were read from the tables in Appendix 5D of the Draft EIS, with the PDF page of each. This project matched stairs to entrances, and the certain property says whether a match is sure."
+    },
+    "forecasts.csv": {
+      "title": "Ridership forecasts as a table",
+      "description": "The same forecast numbers as forecasts.json, with one number in each row. A crowding ratio's letter grade is in the same row.",
+      "processing": "The numbers were read from the tables in Appendix 5D of the Draft EIS, with the PDF page of each."
+    },
+    "app-station-outlines.geojson": {
+      "title": "Subway station outlines",
+      "description": "Outlines of 232 subway stations.",
+      "processing": "These come from the map in the MTA app, and were joined from map tiles in December 2026."
+    },
+    "app-platforms.geojson": {
+      "title": "Subway platforms",
+      "description": "442 subway platforms, with their names.",
+      "processing": "These come from the map in the MTA app, and were joined from map tiles in December 2026."
+    },
+    "app-tracks.geojson": {
+      "title": "Subway tracks near stations",
+      "description": "Subway tracks near stations, with the app's track names. The app has no tracks far from stations.",
+      "processing": "These come from the map in the MTA app, and were joined from map tiles in December 2026."
+    },
+    "app-entrances.geojson": {
+      "title": "Subway entrances from MTA app",
+      "description": "Subway entrances, with the corner and streets where they are known.",
+      "processing": "These come from the map in the MTA app, and were joined from map tiles in December 2026."
+    },
+    "subway-stations.geojson": {
+      "title": "Existing subway stations",
+      "description": "The existing subway stations on the map, with their daytime routes.",
+      "processing": "These come from the MTA's station data, keeping only what is on the map."
+    },
+    "subway-entrances.geojson": {
+      "title": "Subway entrances and elevators",
+      "description": "The entrances and elevators of the existing subway stations on the map.",
+      "processing": "These come from the MTA's entrance data, and the corner of each comes from the map in the MTA app."
+    },
+    "bus-routes.geojson": {
+      "title": "Forecast bus route paths",
+      "description": "The paths of the bus routes that the Draft EIS has forecasts for. A street with several routes is one feature.",
+      "processing": "These come from the MTA's bus routes data, simplified to about 3 feet, and kept only near the map."
+    },
+    "bus-stops.geojson": {
+      "title": "Bus stops near the IBX",
+      "description": "Bus stops near the IBX, with one point for each route at each stop.",
+      "processing": "These come from the MTA's bus stops data, rounded to about 3 feet."
+    },
+    "nyc-bridges.geojson": {
+      "title": "Bridge outlines along the IBX",
+      "description": "Outlines of bridges and similar structures along the IBX, without names.",
+      "processing": "These come from NYC's planimetric database (its detailed survey of physical features), simplified to about 1 foot."
+    },
+    "industrial-zones.geojson": {
+      "title": "Industrial Business Zones",
+      "description": "6 of NYC's Industrial Business Zones within a mile of the line. NYCEDC says its zones are for reference only.",
+      "processing": "These come from NYCEDC and are cut off at the map's edge."
+    },
+    "shore.geojson": {
+      "title": "Land near the IBX",
+      "description": "Land near the IBX by borough or county, up to the shore.",
+      "processing": "This comes from NYC's borough boundaries and, for New Jersey, the Census Bureau's counties, simplified to about 3 feet."
+    },
+    "land.geojson": {
+      "title": "Land around New York Harbor",
+      "description": "All the land around New York Harbor by borough or county, in less detail than shore.geojson.",
+      "processing": "This comes from NYC's borough boundaries and, for New Jersey, the Census Bureau's counties, simplified to about 60 feet."
+    },
+    "water.geojson": {
+      "title": "Water on the map",
+      "description": "The water shown on the map.",
+      "processing": "The water is the area that shore.geojson leaves uncovered."
+    },
+    "osm-rail.geojson": {
+      "title": "LIRR and subway rail",
+      "description": "LIRR tracks and stations, and subway tracks and platforms that the MTA app's map lacks, with the trains that use each track.",
+      "processing": "These come from OpenStreetMap as of November 2026, smoothed slightly."
+    },
+    "osm-streets.geojson": {
+      "title": "Streets around the maps",
+      "description": "Streets around the area that the Draft EIS maps cover.",
+      "processing": "These come from OpenStreetMap."
+    },
+    "osm-buildings.geojson": {
+      "title": "Buildings on the maps",
+      "description": "The buildings on the Draft EIS maps.",
+      "processing": "Buildings traced from the Draft EIS maps were replaced by their footprints in OpenStreetMap. The few with no footprint there keep their traced outlines."
+    },
+    "osm-freight.geojson": {
+      "title": "Freight customers and sidings",
+      "description": "Freight customers in 2020 and their sidings (the side tracks that serve them).",
+      "processing": "The list is Table 12 of the MTA's 2022 study. The positions and tracks come from OpenStreetMap."
+    },
+    "osm-places.geojson": {
+      "title": "Places near the line",
+      "description": "Ferry landings, hospitals, colleges, libraries, museums, and shopping centers within a mile of the line.",
+      "processing": "These come from OpenStreetMap."
+    }
+  }
+}

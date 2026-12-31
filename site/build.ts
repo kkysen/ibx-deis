@@ -1,6 +1,7 @@
 /**
  * `bun site/build.ts map.json [file ...]` builds the page into `site/dist/`,
  * next to copies of the files and the favicon.
+ * The files `geo.json`, `forecasts.json`, and `forecasts.csv` become those in `data/`: see `data.ts`.
  * What the page itself loads, such as the map split into cells, is in a folder named by its contents.
  *
  * Bun can't draw SVG, so PNG favicons are drawn elsewhere from `site/icon.svg`
@@ -14,6 +15,7 @@ import { basename, join } from "node:path";
 import { type Ink, ink } from "../map/ink.ts";
 import type { MapData } from "../map/mapdata.ts";
 import { escapeXml } from "../map/svg.ts";
+import { type Documents, type Geo, writeData } from "./data.ts";
 import type { Network } from "./forecasts.ts";
 import * as words from "./strings.ts";
 
@@ -68,6 +70,8 @@ const PNG_ICONS = {
   "icon-32.png": 'rel="icon" sizes="32x32"',
   "apple-touch-icon.png": 'rel="apple-touch-icon"',
 };
+/** For other programs, rather than the page. */
+const DATA = new Set(["geo.json", "forecasts.json", "forecasts.csv"]);
 const given = new Set(others.map((file) => basename(file)));
 const icons = Object.entries(PNG_ICONS)
   .filter(([name]) => given.has(name))
@@ -81,8 +85,28 @@ for (const [i, cell] of cells.entries()) {
   await Bun.write(join(inside, "cells", `${i}.json`), JSON.stringify(cell));
 }
 for (const file of [from, ...others, join(here, "icon.svg")]) {
+  if (DATA.has(basename(file))) continue;
   const folder = LOADED.has(basename(file)) ? inside : out;
   await Bun.write(join(folder, basename(file)), Bun.file(file));
+}
+const forData = others.filter((file) => DATA.has(basename(file)));
+if (forData.length) {
+  const read = new Map<string, Uint8Array>();
+  for (const file of forData) read.set(basename(file), await Bun.file(file).bytes());
+  const missing = [...DATA].filter((name) => !read.has(name));
+  if (missing.length) throw new Error(`the data also needs ${missing.join(" and ")}`);
+  const geo: Geo = JSON.parse(new TextDecoder().decode(read.get("geo.json")));
+  read.delete("geo.json");
+  const documents = Bun.TOML.parse(
+    await Bun.file(join(root, "data", "sources.toml")).text(),
+  ) as Documents;
+  await writeData(join(out, "data"), geo, read, documents, {
+    website: SITE,
+    version,
+    commit,
+    commit_date: commitDate,
+    modified,
+  });
 }
 await Bun.write(join(inside, "beyond.json"), JSON.stringify(beyond));
 // The page only needs this part of the map's data, and only once there's a station to show.

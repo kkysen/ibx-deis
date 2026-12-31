@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
-from ibx_deis import assemble, backdrop, preview, render, svg
+from ibx_deis import assemble, backdrop, preview, publish, render, svg
 from ibx_deis.cache import Build, at_once
 from ibx_deis.drawings.steps import drawings
 from ibx_deis.existing.steps import corridor, existing, forecasts
@@ -29,6 +29,7 @@ class Outputs:
     small: Step  # `overview.webp`, and the page's icons
     context: Step  # `context.webp`
     preview: Step  # `preview.png` and `preview-square.png`
+    published: Step  # `geo.json`, `forecasts.json`, and `forecasts.csv`
 
 
 def outputs(root: Path) -> Outputs:
@@ -91,6 +92,7 @@ def outputs(root: Path) -> Outputs:
                 **fonts(data),
             },
         ),
+        published=publish.step(data, whole, affine),
     )
 
 
@@ -106,6 +108,7 @@ def build(root: Path, *, prune: bool, memory: int) -> list[Path]:
         "context.webp": steps.context,
         **dict.fromkeys(preview.LAYOUTS, steps.preview),
         **dict.fromkeys(("overview.webp", *render.ICONS), steps.small),
+        **dict.fromkeys(("geo.json", "forecasts.json", "forecasts.csv"), steps.published),
     }
     # Flushed, so that a log shows each step when it finishes.
     with Build(root / ".cache" / "steps", partial(print, flush=True), memory=memory) as run:

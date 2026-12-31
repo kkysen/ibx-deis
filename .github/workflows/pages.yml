@@ -43,6 +43,10 @@ jobs:
       - name: build
         run: uv run python -m ibx_deis --prune
 
+      # They're skipped in `ci.yml`, which doesn't build the website.
+      - name: check the published data
+        run: uv run pytest tests/test_published.py
+
       # Saved even if the build failed, so that the next one starts from where it stopped.
       # The key is made from the hashes of every step's output,
       # so nothing is saved when nothing changed.
