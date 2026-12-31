@@ -16,6 +16,7 @@ from ibx_deis.geometry import Affine, Floats, load_affine, load_sheet_map, spot
 from ibx_deis.mapdata import (
     Doorway,
     Forecasts,
+    LirrRiders,
     Load,
     Peak,
     Point,
@@ -109,6 +110,7 @@ class StationFacts(TypedDict):
 
 class Facts(TypedDict):
     station: list[StationFacts]
+    lirr: list[LirrRiders]
 
 
 class Counted(NamedTuple):
@@ -356,7 +358,11 @@ def run(inputs: Inputs, out: Path) -> None:
     ibx = load_sheet_map(inputs["sheet_map"])["stations"]
     stops = load_json(inputs["stops"] / "stops.json", list[Stop])
     doors = inputs["entrances"] / "entrances.csv"
-    listed = load_toml(inputs["stations"], Facts)["station"]
+    facts = load_toml(inputs["stations"], Facts)
+    listed, lirr = facts["station"], facts["lirr"]
+    on_map = {stop["name"] for stop in stops if stop["system"] == "lirr"}
+    if lost := {each["name"] for each in lirr} - on_map:
+        raise ValueError(f"no LIRR station on the map is called {sorted(lost)}")
     changes, known = transfers(found), ways(found)
     buses = loads(found, BUSES)
     if lost := {row["station"] for row in changes} - {n for s in listed for n in s["transfers"]}:
@@ -371,6 +377,7 @@ def run(inputs: Inputs, out: Path) -> None:
     lines = {route for each in listed for route in each["routes"]}
     data: Forecasts = {
         "stations": [studied(each, stops, doors, affine, changes, known) for each in listed],
+        "lirr": lirr,
         "subway": [row for row in loads(found, SUBWAY) if row["route"] in lines],
         "buses": [row for row in buses if row["route"] in routes],
         "near": close,

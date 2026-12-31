@@ -15,7 +15,7 @@ export interface Extras {
 
 /** A button, whose presses aren't also the map's. */
 function opener(open: () => void): HTMLButtonElement {
-  const made = button(words.SEE_FORECASTS, open);
+  const made = button(words.SEE_RIDERSHIP, open);
   made.className = "opener";
   for (const kind of ["pointerdown", "pointerup", "click"] as const) {
     made.addEventListener(kind, (event) => event.stopPropagation());
@@ -41,7 +41,7 @@ export class Tooltip {
       element.replaceChildren(
         make("span", {}, text),
         ...(routes.length ? [bullets(routes)] : []),
-        ...(forecasts === "click" ? [make("small", {}, words.CLICK_FOR_FORECASTS)] : []),
+        ...(forecasts === "click" ? [make("small", {}, words.CLICK_FOR_RIDERSHIP)] : []),
         ...(typeof forecasts === "function" ? [opener(forecasts)] : []),
       );
     }

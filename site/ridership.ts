@@ -5,7 +5,7 @@ import { PEAKS, YEARS } from "../map/mapdata.ts";
 import { bullets } from "./bullets.ts";
 import { chart, count, crowd, fullMark, group, legend, NONE, row } from "./charts.ts";
 import { cite, sources } from "./cite.ts";
-import { TRANSIT, WEEKDAY_SOURCE } from "./documents.ts";
+import { LIRR_SOURCE, NO_LIRR_FORECASTS, TRANSIT, WEEKDAY_SOURCE } from "./documents.ts";
 import { button, make } from "./dom.ts";
 import {
   beside,
@@ -273,6 +273,12 @@ function ofSubway(all: Forecasts, studied: Studied, chosen: Chosen): Part[] {
   ];
 }
 
+const ofLirr = (riders: number): Part[] => [
+  { chart: [note(words.LIRR_TOTAL(riders)), sources([LIRR_SOURCE])], numbers: [] },
+  only(words.LIRR_TOTAL_NOTE),
+  { chart: [note(words.LIRR_NO_FORECAST), sources([NO_LIRR_FORECASTS])], numbers: [] },
+];
+
 export class Ridership {
   readonly element = make("div", { id: "ridership" });
   #chosen: Chosen = { years: ["2035"], peaks: ["am"] };
@@ -304,16 +310,18 @@ export class Ridership {
           ? ofEntrance(subject.way, subject.certain, this.#chosen)
           : subject.kind === "buses"
             ? ofBuses(all, subject.routes, this.#chosen)
-            : ofSubway(all, subject.studied, this.#chosen);
+            : subject.kind === "lirr"
+              ? ofLirr(subject.riders)
+              : ofSubway(all, subject.studied, this.#chosen);
     const title =
       subject.kind === "ibx"
         ? [words.IBX_STATION(subject.name)]
-        : subject.kind === "buses"
+        : subject.kind === "buses" || subject.kind === "lirr"
           ? [subject.name]
           : [`${subject.name} `, bullets(subject.studied.routes)];
     this.element.replaceChildren(
       make("h2", {}, ...title),
-      this.#choices(),
+      ...(subject.kind === "lirr" ? [] : [this.#choices()]), // which has no years to choose
       ...parts.flatMap(({ chart }) => chart),
     );
     const tables = parts.flatMap((part) => part.numbers);

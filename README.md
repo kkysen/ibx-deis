@@ -135,6 +135,8 @@ On it, you can:
 - Tap or hover over something to see what it is.
 - Click a station, a subway entrance, or a bus route to see its ridership forecasts
   for 2035, 2050, or both, and for the morning rush, the evening rush, or both.
+  The East New York and Woodside LIRR stations show their 2024 ridership instead,
+  because the DEIS has no forecasts for them.
 - Save the current view as an SVG or PNG.
 - Download the full map as an SVG or PNG.
 

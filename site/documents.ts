@@ -59,6 +59,9 @@ export const LAYER_SOURCES: Readonly<Partial<Record<SwitchId, readonly Citation[
 
 /** The average weekday riders of each station, in Table 5D-2. */
 export const WEEKDAY_SOURCE = cited("229741", 6);
+/** The riders of each LIRR station in 2024, in Table 5D-6, and why it has no forecasts. */
+export const LIRR_SOURCE = cited("229741", 9);
+export const NO_LIRR_FORECASTS = cited(TRANSIT, 14);
 
 const at = (page?: number) => (page === undefined ? "" : `#page=${page}`);
 

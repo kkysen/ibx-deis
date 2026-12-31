@@ -44,6 +44,7 @@ const FORECASTS: Forecasts = {
     studied("8 Av", [0, 0], { doorways: [{ at: [50, 0], code: "S2", certain: false }] }),
     studied("62 St/New Utrecht Av", [5000, 0], { names: ["62 St", "New Utrecht Av"] }),
   ],
+  lirr: [{ name: "East New York", riders: 305714 }],
   subway: [],
   buses: [load("B11", "W"), load("B6", "W"), load("B6", "E"), load("B70", "N")],
   near: { Here: ["B11", "B6"] },
@@ -73,6 +74,15 @@ test("a station is found by any of its names, but not by one that only starts th
   expect(find("8 Avenue", "existing-boxes", [0, 0])).toBeUndefined();
   expect(find("8 Av", "existing-boxes", [4000, 0])).toBeUndefined(); // another with the same name
   expect(find("8 Av", "streets", [0, 0])).toBeUndefined();
+});
+
+test("an LIRR station has its ridership, if the DEIS does", () => {
+  const found = { kind: "lirr" as const, name: "East New York (LIRR)", riders: 305714 };
+  for (const layer of ["existing-lirr-names", "existing-platforms"] as const) {
+    expect(find("East New York (LIRR)", layer, [0, 0])).toEqual(found);
+  }
+  expect(find("Nostrand Avenue (LIRR)", "existing-lirr-names", [0, 0])).toBeUndefined();
+  expect(find("LIRR Atlantic Branch", "existing-lirr-names", [0, 0])).toBeUndefined();
 });
 
 test("anything of an IBX station is about the nearest one", () => {

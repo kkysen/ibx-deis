@@ -14,14 +14,15 @@ import type {
   Way,
   Year,
 } from "../map/mapdata.ts";
-import { isIn } from "../map/place.ts";
+import { isIn, lirrTitle } from "../map/place.ts";
 import { routesIn } from "../map/tags.ts";
 import type { Sign } from "./painter.ts";
 
-/** What the tables are about: an IBX station, a subway station, only one entrance of it, or the buses on a street. */
+/** What the tables are about: an IBX station, a subway or LIRR station, only one entrance of it, or the buses on a street. */
 export type Subject =
   | { kind: "ibx"; name: string }
   | { kind: "subway"; name: string; studied: Studied }
+  | { kind: "lirr"; name: string; riders: number }
   | { kind: "buses"; name: string; routes: readonly string[] }
   | { kind: "entrance"; name: string; studied: Studied; way: Way; certain: boolean };
 
@@ -36,6 +37,7 @@ const SUBWAY: ReadonlySet<LayerId> = new Set<LayerId>([
   "existing-platforms",
   "existing-subway-names",
 ]);
+const LIRR: ReadonlySet<LayerId> = new Set<LayerId>(["existing-platforms", "existing-lirr-names"]);
 const ENTRANCES: ReadonlySet<LayerId> = new Set<LayerId>([
   "existing-entrances",
   "existing-elevators",
@@ -61,7 +63,10 @@ export interface Network {
 
 /** Whether something in these layers could have tables. */
 export const mayHaveTables = (layers: readonly LayerId[]): boolean =>
-  layers.some((id) => IBX.has(id) || SUBWAY.has(id) || ENTRANCES.has(id) || id === "bus-routes");
+  layers.some(
+    (id) =>
+      IBX.has(id) || SUBWAY.has(id) || LIRR.has(id) || ENTRANCES.has(id) || id === "bus-routes",
+  );
 
 /** The bus routes to highlight for what the tables are about. */
 export function busesOf({ near }: Pick<Forecasts, "near">, subject: Subject): readonly string[] {
@@ -76,7 +81,7 @@ export function busesOf({ near }: Pick<Forecasts, "near">, subject: Subject): re
 export function subjectOf(
   { title, layers }: { title: string; layers: readonly LayerId[] },
   spot: Point,
-  { stations }: Pick<Forecasts, "stations">,
+  { stations, lirr }: Pick<Forecasts, "stations" | "lirr">,
   ibx: readonly Station[],
 ): Subject | null | undefined {
   if (layers.some((id) => IBX.has(id))) {
@@ -84,6 +89,10 @@ export function subjectOf(
     return station && { kind: "ibx", name: station.name };
   }
   if (layers.includes("bus-routes")) return { kind: "buses", name: title, routes: routesIn(title) };
+  if (layers.some((id) => LIRR.has(id))) {
+    const found = lirr.find(({ name }) => title === lirrTitle(name));
+    if (found) return { kind: "lirr", name: title, riders: found.riders };
+  }
   const isEntrance = layers.some((id) => ENTRANCES.has(id));
   if (!isEntrance && !layers.some((id) => SUBWAY.has(id))) return undefined;
   const away = ({ at }: Studied) => Math.min(...at.map((each) => far(each, spot)));

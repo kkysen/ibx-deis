@@ -179,10 +179,18 @@ class Studied(TypedDict):
     doorways: list[Doorway]
 
 
+class LirrRiders(TypedDict):
+    """An LIRR station that the DEIS has ridership for, though no forecasts."""
+
+    name: str
+    riders: int  # in 2024, over a period that the DEIS doesn't say
+
+
 class Forecasts(TypedDict):
     """What the DEIS expects of buses and the subway, without the IBX and with it."""
 
     stations: list[Studied]
+    lirr: list[LirrRiders]
     subway: list[Load]
     buses: list[Load]
     near: dict[str, list[str]]  # the bus routes that stop near each IBX station

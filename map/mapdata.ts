@@ -235,9 +235,16 @@ export interface Studied {
   doorways: Doorway[];
 }
 
+/** An LIRR station that the DEIS has ridership for, though no forecasts. */
+export interface LirrRiders {
+  name: string;
+  riders: number;
+}
+
 /** What the DEIS expects of buses and the subway, without the IBX and with it. */
 export interface Forecasts {
   stations: Studied[];
+  lirr: LirrRiders[];
   subway: Load[];
   buses: Load[];
   near: Partial<Record<string, string[]>>;

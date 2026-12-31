@@ -1,4 +1,5 @@
-# The existing subway stations that the DEIS has forecasts for, and what each is called in its tables.
+# The existing subway stations that the DEIS has forecasts for, and what each is called in its tables,
+# and then the LIRR stations that it only has 2024 ridership for.
 # `name` is ours, and `names` is how the MTA's data writes it, which starts the hover text of what's in it.
 # `transfers` is its rows in Appendix Tables 5D-5 and 5D-6.
 # `stairs` is its titles in Appendix Tables 5D-9 to 5D-89, and `turnstiles` its names in Tables 5D-48 to 5D-92.
@@ -231,3 +232,13 @@ certain = false
 place = [40.635484, -74.0233079]  # NW corner of 4th Ave and 68th St
 code = "S3/P5"
 certain = false
+
+# From Table 5D-6 of Chapter 5D, which doesn't say what period `riders` is over.
+# `name` is how OpenStreetMap writes it.
+[[lirr]]
+name = "Woodside"
+riders = 1353290
+
+[[lirr]]
+name = "East New York"
+riders = 305714

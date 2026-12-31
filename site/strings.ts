@@ -207,13 +207,19 @@ export const Q35_NOTE =
   "The DEIS's 2050 numbers for the Q35 bus appear to have eastbound and westbound swapped. We show them as printed.";
 export const NO_FORECASTS = "The DEIS has no forecast of subway transfers at this station.";
 export const CLICK_HINT =
-  "Choose a station, subway entrance, or bus route near the IBX to see the DEIS's ridership forecasts for it.";
-export const CLICK_FOR_FORECASTS = "Click to see ridership forecasts";
-export const SEE_FORECASTS = "See forecasts";
+  "Choose a station, subway entrance, or bus route near the IBX to see the DEIS's ridership numbers for it.";
+export const CLICK_FOR_RIDERSHIP = "Click to see ridership";
+export const SEE_RIDERSHIP = "See ridership";
 export const RIDERSHIP_FAILED =
   "The forecasts didn't load. Please check your connection and try again.";
 export const WEEKDAY = (riders: number): string =>
   `Average weekday riders in 2024: ${riders.toLocaleString("en-US")}`;
+export const LIRR_TOTAL = (riders: number): string =>
+  `2024 annual ridership: ${riders.toLocaleString("en-US")}`;
+export const LIRR_TOTAL_NOTE =
+  "The DEIS doesn't say what period this number covers, but its size suggests that it is a total for the whole year. That means it can't be compared directly with the average weekday numbers shown for subway stations.";
+export const LIRR_NO_FORECAST =
+  'The DEIS doesn\'t forecast ridership for this station, with or without the IBX. It says LIRR stations "were not projected to exceed 200 passengers during the peak hour and were not analyzed".';
 export const PAGES = (count: number): string =>
   `Source: DEIS Appendix 5D, PDF page${count === 1 ? "" : "s"} `;
 export const TODAY = "Today";

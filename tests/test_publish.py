@@ -100,6 +100,7 @@ FORECASTS: Forecasts = {
             "doorways": [{"at": (3, 4), "code": "S1/M1", "certain": False}],
         }
     ],
+    "lirr": [],
     "subway": [],
     "buses": [
         {

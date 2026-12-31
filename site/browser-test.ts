@@ -651,6 +651,24 @@ const checks: [string, () => Promise<void>][] = [
     },
   ],
   [
+    "an LIRR station's name highlights its platforms, and a click shows its ridership",
+    async () => {
+      const at = (await nameOf("East New York (LIRR)")).map(Math.round);
+      const page = await open(1300, 850, `#view=${at.join(",")},1200`);
+      const { x, y } = await middle(page);
+      await differs(page, true);
+      await page.mouse.move(x, y);
+      const tooltip = page.locator("#tooltip");
+      await tooltip.filter({ hasText: "East New York (LIRR)" }).waitFor();
+      assert.ok(await differs(page), "there's no outline");
+      await page.mouse.click(x, y);
+      await page.locator("#ridership").getByText("305,714").waitFor();
+      await settle(page);
+      await shot(page, "lirr");
+      await page.close();
+    },
+  ],
+  [
     "what's clicked stays selected while the map moves",
     async () => {
       const page = await open(1300, 850, `#station=${station("Eliot").id}`);
@@ -777,7 +795,7 @@ const checks: [string, () => Promise<void>][] = [
       const away = () => page.mouse.move(100, 700);
       await point();
       await tables.getByRole("heading", { name: words.THIS_ENTRANCE }).waitFor();
-      assert.equal(await tooltip.getByText(words.CLICK_FOR_FORECASTS).count(), 0);
+      assert.equal(await tooltip.getByText(words.CLICK_FOR_RIDERSHIP).count(), 0);
       assert.ok(!hash(page).includes("selected"), "pointing isn't choosing");
       await away();
       await tables
@@ -798,7 +816,7 @@ const checks: [string, () => Promise<void>][] = [
       // Other sections stay, so the hover text says that there's more.
       await chosen.getByRole("button", { name: words.LAYERS, exact: true }).click();
       await chosen.mouse.move(x, y, { steps: 3 });
-      await chosen.locator("#tooltip").getByText(words.CLICK_FOR_FORECASTS).waitFor();
+      await chosen.locator("#tooltip").getByText(words.CLICK_FOR_RIDERSHIP).waitFor();
       await shot(chosen, "preview-hint");
       assert.ok(await chosen.locator("#section-layers").isVisible());
       await chosen.close();
@@ -815,7 +833,7 @@ const checks: [string, () => Promise<void>][] = [
       await page.touchscreen.tap(x, y);
       const heading = page.getByRole("heading", { name: words.THIS_ENTRANCE });
       await heading.waitFor();
-      const again = page.getByRole("button", { name: words.SEE_FORECASTS });
+      const again = page.getByRole("button", { name: words.SEE_RIDERSHIP });
       assert.equal(await again.count(), 0);
       await page.getByRole("button", { name: words.CLOSE_PANEL }).tap();
       await again.waitFor();
