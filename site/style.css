@@ -154,13 +154,41 @@ button:where(:active) {
   background: transparent;
 }
 
+/* On a phone, the title is a card in the map's emptiest corner, and shrinks to its bullet. */
 .brand {
-  grid-area: brand;
+  grid-area: map;
+  place-self: start;
   display: flex;
   align-items: center;
   gap: 0.5rem;
   z-index: 3;
-  padding-bottom: 0.75rem;
+  margin: max(0.5rem, env(safe-area-inset-top)) 0 0 max(0.5rem, env(safe-area-inset-left));
+  padding: 0.25rem 0.75rem 0.25rem 0.25rem;
+  border-radius: 1.5rem;
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  box-shadow: var(--shadow);
+}
+.brand.small {
+  padding: 0.25rem;
+}
+.brand.small > :not(.bullet) {
+  display: none;
+}
+.bullet {
+  flex: none;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+.bullet:disabled {
+  opacity: 1;
+}
+.bullet img,
+#open img {
+  display: block;
+  width: 2rem;
+  height: 2rem;
 }
 .brand > div {
   flex: 1;
@@ -550,6 +578,11 @@ input[type="checkbox"] {
     border-right: 1px solid var(--rule);
   }
   .brand {
+    grid-area: brand;
+    place-self: stretch;
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
     padding: calc(0.5rem + env(safe-area-inset-top)) 0.375rem 0.25rem var(--side);
     background: var(--paper);
   }
@@ -557,7 +590,7 @@ input[type="checkbox"] {
   .brand p {
     white-space: nowrap;
   }
-  .brand > img {
+  .bullet img {
     width: 1.75rem;
     height: 1.75rem;
   }

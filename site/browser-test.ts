@@ -294,6 +294,22 @@ const checks: [string, () => Promise<void>][] = [
     },
   ],
   [
+    "a phone's title card shrinks, and stays that way",
+    async () => {
+      const page = await open(390, 844);
+      const title = page.getByRole("heading", { name: words.TITLE });
+      assert.ok(await title.isVisible());
+      await page.getByRole("button", { name: words.HIDE_TITLE }).click();
+      assert.ok(!(await title.isVisible()));
+      await page.reload();
+      await settle(page);
+      assert.ok(!(await title.isVisible()));
+      await page.getByRole("button", { name: words.SHOW_TITLE }).click();
+      assert.ok(await title.isVisible());
+      await page.close();
+    },
+  ],
+  [
     "tapping a station on the whole line goes to it",
     async () => {
       const page = await open(390, 844);
