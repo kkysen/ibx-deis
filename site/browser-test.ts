@@ -229,6 +229,11 @@ const checks: [string, () => Promise<void>][] = [
         (await version.locator("summary").textContent()) ?? "",
         new RegExp(`^v\\d+\\.\\d+\\.${git("rev-list", "--count", "HEAD")}( \\(modified\\))?$`),
       );
+      const byline = page.locator(".brand p a");
+      assert.deepEqual(
+        await byline.evaluateAll((links) => links.map((a) => a.getAttribute("href"))),
+        ["https://www.etany.org/about-us#:~:text=Khyber%20Sen", "https://www.etany.org"],
+      );
       await version.locator("summary").click();
       const commit = git("rev-parse", "HEAD");
       assert.equal(

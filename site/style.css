@@ -198,6 +198,9 @@ button:where(:active) {
   font-size: 0.75rem;
   color: var(--quiet);
 }
+.brand p a {
+  color: inherit;
+}
 .brand .icon {
   display: none;
 }

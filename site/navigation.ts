@@ -1,10 +1,11 @@
 /** The map's side panel on a wide screen and bottom sheet on a phone. */
 
-import { icon, iconButton, make } from "./dom.ts";
+import { icon, iconButton, link, make } from "./dom.ts";
 import * as words from "./strings.ts";
 
 export const SIDE = matchMedia("(min-width: 48rem), (min-width: 34rem) and (max-height: 32rem)");
 /** Where the browser remembers that the title card was put away. */
+const ETA = "https://www.etany.org"; // the Effective Transit Alliance
 const TITLE_HIDDEN = "title-hidden";
 /** A phone on its side isn't. */
 const ROOMY = matchMedia("(min-height: 32rem)");
@@ -53,7 +54,23 @@ export class Navigation {
     const header = this.#brand;
     header.append(
       this.#bullet,
-      make("div", {}, make("h1", {}, words.TITLE), make("p", {}, words.AUTHOR)),
+      make(
+        "div",
+        {},
+        make("h1", {}, words.TITLE),
+        make(
+          "p",
+          {},
+          words.AUTHOR.before,
+          link(
+            words.AUTHOR.name,
+            `${ETA}/about-us#:~:text=${encodeURIComponent(words.AUTHOR.name)}`,
+          ),
+          " (",
+          link(words.AUTHOR.group, ETA),
+          ")",
+        ),
+      ),
     );
     const version = document.querySelector(".version");
     if (version) header.append(version);

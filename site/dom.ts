@@ -47,6 +47,8 @@ export function icon(name: Icon): SVGSVGElement {
   return svg;
 }
 
+export const link = (text: string, href: string) => make("a", { href }, text);
+
 /** A button with a symbol for a face, and words for screen readers and a tooltip. */
 export const iconButton = (symbol: Icon, words: string, onclick: () => void): HTMLButtonElement =>
   make(

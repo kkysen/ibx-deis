@@ -4,7 +4,7 @@ import type { GroupId, SwitchId } from "../map/layers.ts";
 import type { Load, Peak, Way } from "../map/mapdata.ts";
 
 export const TITLE = "IBX DEIS Map";
-export const AUTHOR = "by Khyber Sen (ETA)";
+export const AUTHOR = { before: "by ", name: "Khyber Sen", group: "ETA" };
 export const DESCRIPTION =
   "See the whole proposed Interborough Express on one map, built from the maps in the MTA's Draft Environmental Impact Statement.";
 /** For the picture that shows beside a link to the page. */

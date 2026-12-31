@@ -2,7 +2,7 @@
 
 import { DECK_PATTERN, type GroupId, SWITCHES, type SwitchId, symbolSize } from "../map/layers.ts";
 import type { Station } from "../map/mapdata.ts";
-import { button, iconButton, make, options } from "./dom.ts";
+import { button, iconButton, link, make, options } from "./dom.ts";
 import type { When } from "./forecasts.ts";
 import { Navigation, type Section } from "./navigation.ts";
 import { Ridership } from "./ridership.ts";
@@ -33,7 +33,6 @@ const MAPPLUTO =
   "https://www.nyc.gov/content/planning/pages/resources/datasets/mappluto-pluto-change";
 
 const heading = (text: string) => make("h2", {}, text);
-const link = (text: string, href: string) => make("a", { href }, text);
 
 function legendSymbol(symbol: string, [width, height]: readonly [number, number]): HTMLElement {
   const holder = make("span", { className: "symbol", aria: { hidden: "true" } });
