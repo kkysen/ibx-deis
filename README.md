@@ -184,6 +184,8 @@ Python (`ibx_deis/`) turns the documents into map data.
 TypeScript (`map/`) draws the map from that data, both for the SVG file and on the website (`site/`).
 The `data/` folder has the small tables that were entered or checked by hand,
 with where each value came from.
+`data/documents.json` lists the MTA documents that the website links to, with when each was archived.
+Given a new list of snapshots, `bun site/archived.ts archives.json` updates those dates.
 
 To set up the checks as git hooks, run `pre-commit install`.
 To run every check, run `pre-commit run --all-files`.
