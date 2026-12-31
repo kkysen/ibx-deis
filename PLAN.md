@@ -7,16 +7,13 @@ Everything asked for in this project that isn't finished yet.
 - [ ] Load in 0.25 s and always pan and zoom instantly.
   It opens in 135 to 331 ms, so some views still take longer,
   and there is no like-for-like comparison with the old page yet.
-- [ ] Show fewer things when zoomed out,
-  with the important ones (IBX tracks, stations, and names) bigger,
-  and more detail as you zoom in:
-  the route as a thick pink line, as on the MTA's route map.
-- [ ] Check the blank band above the map on a phone with the panel open.
+- [ ] Hide the smallest things when zoomed out.
+  The route now shows as a thick pink line with its stations and their names,
+  but tiny pieces of other layers still show as specks around it.
 
 ## Map
 
-- [ ] Move the staging squares and bridge diamonds that sit on platforms off to the side,
-  and draw the platforms above the shading, such as at Brooklyn Army Terminal.
+- [ ] Move the staging squares and bridge diamonds that sit on platforms off to the side.
 - [ ] Clear the last scraps of traced lettering:
   "ar" near Eliot Av, a speck at Brooklyn Army Terminal, pieces near Linden Blvd, and a few others.
 - [ ] Straighten the street edges that lettering hides for a whole block,
