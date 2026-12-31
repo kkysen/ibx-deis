@@ -25,6 +25,7 @@ export interface Outlined {
   path: string;
   at: readonly [number, number];
   line?: { color: string; width: number }; // if it's only a line, and not filled
+  over?: Box; // where it is, if it's a sign on lines, which they mustn't cover
 }
 
 /** What the pointer is on. */
@@ -263,7 +264,14 @@ export class Painter {
       hit.group === undefined
         ? [hit]
         : all.filter(({ group, layers }) => group === hit.group && shows[layers]);
-    const shapes = parts.flatMap((ink) => this.#outlined(ink, (path) => touched(ink, path)));
+    const own = parts.map((ink) => ({
+      box: ink.box,
+      outlined: this.#outlined(ink, (path) => touched(ink, path)),
+    }));
+    const hasLines = own.some(({ outlined }) => outlined.some(({ line }) => line));
+    const shapes = own.flatMap(({ box, outlined }) =>
+      outlined.map((each) => (hasLines && !each.line ? { ...each, over: box } : each)),
+    );
     // The words of a label are all in the same frame.
     const frames = new Set(
       parts.filter(({ hover }) => hover === "words").map(({ box }) => frame(box)),
@@ -295,7 +303,7 @@ export class Painter {
 }
 
 /** A path around a label. */
-const frame = ([left, top, right, bottom]: Box): string =>
+export const frame = ([left, top, right, bottom]: Box): string =>
   `M${left} ${top}L${right} ${top}L${right} ${bottom}L${left} ${bottom}z`;
 
 const size = ([left, top, right, bottom]: Box): number => (right - left) * (bottom - top);
@@ -318,16 +326,29 @@ export function outline(
     ({ line }: Outlined) => line && ([line.color, Math.max(line.width, 2 * near)] as const),
   ];
   const paths = shapes.map((shape) => ({ shape, path: new Path2D(shape.path) }));
-  for (const strokeOf of strokes) {
-    for (const { shape, path } of paths) {
-      const stroke = strokeOf(shape);
-      if (!stroke) continue;
-      const [x, y] = [shape.at[0] - left, shape.at[1] - top];
-      canvas.setTransform(scale, 0, 0, scale, x * scale, y * scale);
-      [canvas.strokeStyle, canvas.lineWidth] = stroke;
-      canvas.stroke(path);
+  const draw = (some: typeof paths) => {
+    for (const strokeOf of strokes) {
+      for (const { shape, path } of some) {
+        const stroke = strokeOf(shape);
+        if (!stroke) continue;
+        const [x, y] = [shape.at[0] - left, shape.at[1] - top];
+        canvas.setTransform(scale, 0, 0, scale, x * scale, y * scale);
+        [canvas.strokeStyle, canvas.lineWidth] = stroke;
+        canvas.stroke(path);
+      }
     }
+  };
+  draw(paths.filter(({ shape }) => !shape.line));
+  const { width, height } = canvas.canvas;
+  const seen: Box = [left, top, left + width / scale, top + height / scale];
+  canvas.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
+  for (const { over } of shapes) {
+    if (!over || !touches(over, seen)) continue;
+    const others = new Path2D(frame(seen));
+    others.addPath(new Path2D(frame(over)));
+    canvas.clip(others, "evenodd");
   }
+  draw(paths.filter(({ shape }) => shape.line));
   canvas.restore();
 }
 

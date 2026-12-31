@@ -87,8 +87,18 @@ for (const file of [from, ...others, join(here, "icon.svg")]) {
 await Bun.write(join(inside, "beyond.json"), JSON.stringify(beyond));
 // The page only needs this part of the map's data, and only once there's a station to show.
 await Bun.write(join(inside, "forecasts.json"), JSON.stringify(map.forecasts));
+const tags = cells
+  .flat()
+  .filter(
+    ({ layers, path, style }) =>
+      path && header.styles[style]?.fill && header.layers[layers]?.includes("bus-routes"),
+  );
 const buses = (map.shapes["bus-routes"] ?? []).map(
-  ({ d, title = "" }): Street => ({ path: d, routes: routesIn(title) }),
+  ({ d, title = "" }): Street => ({
+    path: d,
+    routes: routesIn(title),
+    tags: tags.filter((tag) => tag.title === title).map(({ box }) => box),
+  }),
 );
 await Bun.write(join(inside, "buses.json"), JSON.stringify(buses));
 const hash = new Bun.CryptoHasher("sha256").update(page);

@@ -18,7 +18,7 @@ import { button, iconButton, make } from "./dom.ts";
 import { file, newerFiles, switchTo } from "./files.ts";
 import { busesOf, mayHaveTables, type Street, type Subject, subjectOf } from "./forecasts.ts";
 import { Overview } from "./overview.ts";
-import type { Found, Outlined } from "./painter.ts";
+import { type Found, frame, type Outlined } from "./painter.ts";
 import { type Format, Panel } from "./panel.ts";
 import { download, FONTS, fontCss, svgBlob, toPng } from "./save.ts";
 import * as words from "./strings.ts";
@@ -130,7 +130,10 @@ function start(
     });
     return all
       .filter((street) => street.routes.some((route) => routes.includes(route)))
-      .map(({ path }) => ({ path, at: [0, 0], line: BUS }));
+      .flatMap(({ path, tags }): Outlined[] => [
+        { path, at: [0, 0], line: BUS },
+        ...tags.map((over): Outlined => ({ path: frame(over), at: [0, 0], over })),
+      ]);
   };
   let buses: readonly Outlined[] = [];
   let pointed: readonly Outlined[] = [];

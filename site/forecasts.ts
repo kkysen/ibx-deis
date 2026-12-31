@@ -1,5 +1,6 @@
 /** Finds what the DEIS forecasts for a thing on the map. */
 
+import type { Box } from "../map/boxes.ts";
 import type { LayerId } from "../map/layers.ts";
 import type {
   Doorway,
@@ -55,6 +56,7 @@ const nearest = <Thing>(things: readonly Thing[], distance: (thing: Thing) => nu
 export interface Street {
   path: string;
   routes: string[];
+  tags: Box[]; // the signs with its routes
 }
 
 /** Whether something in these layers could have tables. */
