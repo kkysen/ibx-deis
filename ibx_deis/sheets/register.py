@@ -13,6 +13,7 @@ from typing import NamedTuple
 import cv2
 import numpy as np
 from numpy.typing import NDArray
+from scipy.spatial import cKDTree
 
 from ibx_deis.raster import Bytes
 from ibx_deis.sheets.catalog import IMAGE, Sheet, load_catalog, read_color, sheets_of
@@ -24,6 +25,9 @@ type Floats = NDArray[np.float64]
 type Flags = NDArray[np.bool_]
 
 MARGIN = 60  # white space around the joined map
+ENOUGH = 15  # points that two 11C sheets have to share
+NEAR = 2.5  # pixels between the same point on two sheets, once those are lined up
+ALIKE = 0.7  # how different the descriptors of the same point can be: unrelated ones are about 1
 WORKERS = 8  # OpenCV and NumPy release the GIL, so threads share the arrays and run in parallel
 
 
@@ -98,6 +102,25 @@ def vote(i: Detail, j: Detail, a: Floats, b: Floats) -> tuple[Flags, float]:
     return best, best_score
 
 
+def partners(i: Features, j: Features, shift: Floats) -> tuple[Floats, Floats]:
+    """The points that two sheets of the same scale share, with sheet j moved by `shift`.
+
+    Knowing the shift finds many that aren't among the most similar on the whole sheet.
+    A thin overlap has few points, and which of those match varies between processors.
+    """
+    near = cKDTree(i.points).query_ball_point(j.points + shift, NEAR)
+    a: list[int] = []
+    b: list[int] = []
+    for point, others in enumerate(near):
+        if not others:
+            continue
+        gaps = np.linalg.norm(i.descriptors[others] - j.descriptors[point], axis=1)
+        if gaps.min() < ALIKE:
+            a.append(others[int(gaps.argmin())])
+            b.append(point)
+    return i.points[a], j.points[b]
+
+
 def can_overlap(i: Sheet, j: Sheet) -> bool:
     if i.appendix != j.appendix:
         first, last = j.overlaps_11c
@@ -119,7 +142,13 @@ def match(details: Sequence[Detail], i: int, j: int) -> Match:
     if one.sheet.appendix == two.sheet.appendix == "11C":
         agree, score = vote(one, two, a, b)
         # Chance alignments score about 0.07; label placement lowers thin true overlaps to 0.28.
-        accept = score > 0.2 and agree.sum() >= 15
+        accept = score > 0.2
+        if accept and agree.sum() < ENOUGH:
+            shift = np.median((a - b)[agree], axis=0)
+            a, b = partners(one.features, two.features, shift)
+            candidates = Pair(i, j, a, b)
+            agree = np.ones(len(a), np.bool_)
+            accept = len(a) >= ENOUGH
     elif one.sheet.appendix == two.sheet.appendix:
         # These join only in the second pass, once 11C has placed every 11E sheet.
         return Match(candidates, None)

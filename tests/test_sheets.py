@@ -11,7 +11,7 @@ from ibx_deis.sheets.catalog import Box, Sheet, load_catalog, sheets_of
 from ibx_deis.sheets.compose import Patch, Picture, Placed, bands, ownership
 from ibx_deis.sheets.extract import swap
 from ibx_deis.sheets.features import Features
-from ibx_deis.sheets.register import Pair, first_pass, ransac
+from ibx_deis.sheets.register import Pair, first_pass, partners, ransac
 from ibx_deis.sheets.registration import Placement
 from ibx_deis.step import Inputs
 
@@ -60,6 +60,18 @@ def test_ransac_ignores_wrong_matches() -> None:
     b = a * 0.5 + [30, 40]
     b[:20] += 200 + 10 * np.arange(20)[:, None]
     np.testing.assert_array_equal(ransac(a, b, (0.4, 0.6), 2), np.arange(60) >= 20)
+
+
+def test_partners_are_near_and_alike() -> None:
+    there = np.array([[10.0, 10], [50, 10], [90, 10]])
+    looks = np.eye(4, dtype=np.float32)
+    here = np.array([[-39.0, 5], [1, 5], [40, 5], [300, 5]])
+    # The third looks unlike the one that it's near, and the last is near none.
+    a, b = partners(
+        Features(there, looks[:3]), Features(here, looks[[0, 1, 0, 2]]), np.array([50.0, 5])
+    )
+    np.testing.assert_array_equal(a, there[:2])
+    np.testing.assert_array_equal(b, here[:2])
 
 
 def test_first_pass_drops_the_pair_that_disagrees() -> None:
