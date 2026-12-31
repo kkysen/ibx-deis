@@ -395,13 +395,6 @@ const TABLE = [
     legend: deis(1, 0, "Study Area"),
   },
   {
-    id: "other-lines",
-    name: "Map lettering and other lines",
-    group: "base",
-    style: INK,
-    symbol: swatch("#000", "", 6),
-  },
-  {
     id: "freight-tracks",
     name: "Freight alignment",
     group: "line",

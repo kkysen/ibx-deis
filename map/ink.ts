@@ -74,7 +74,6 @@ const UNDER_THE_POINTER: ReadonlySet<LayerId> = new Set<LayerId>([
   "ground",
   "streets",
   "buildings",
-  "other-lines",
   "existing-subway-names",
   "existing-lirr-names",
 ]);

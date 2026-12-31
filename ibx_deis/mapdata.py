@@ -14,7 +14,7 @@ type ShapeLayer = Literal[
     # The DEIS maps' own base map.
     "ground", "streets", "parks", "yard", "buildings", "platforms", "platforms-estimated",
     # The DEIS maps' own symbols. An `-under` layer is where something else covers the tracks.
-    "park-dots", "vibration-impacts", "noise-impacts", "study-area", "other-lines",
+    "park-dots", "vibration-impacts", "noise-impacts", "study-area",
     "freight-tracks", "freight-tracks-under", "ibx-tracks", "ibx-tracks-under",
     "platform-dots", "ventilation",
     "substations", "no-impact", "moderate", "severe", "indoor",

@@ -32,8 +32,10 @@ class Layers(TypedDict):
     marks: dict[MarkLayer, list[Mark]]
 
 
-# The black outlines of symbols, traced by themselves. The map draws each as its symbol's own edge.
+# The black outlines of symbols, traced by themselves, which the map draws as their own edges,
+# and everything else that is black, such as lettering, which it leaves out.
 type EdgeLayer = Literal[
+    "other-lines",
     "substations-edge", "moderate-edge", "severe-edge", "indoor-edge",
     "ibx-stations", "ibx-stations-edge",
 ]  # fmt: skip

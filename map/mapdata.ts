@@ -21,7 +21,6 @@ export const SHAPE_LAYERS = [
   "vibration-impacts",
   "noise-impacts",
   "study-area",
-  "other-lines",
   "freight-tracks",
   "freight-tracks-under",
   "ibx-tracks",

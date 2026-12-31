@@ -80,7 +80,6 @@ export const SWITCHES: Record<SwitchId, string> = {
   "vibration-impacts": "Groundborne noise and vibration impact",
   "noise-impacts": "Groundborne noise impact",
   "study-area": "Study area",
-  "other-lines": "Other lines and text from the DEIS maps",
   "freight-tracks": "Freight tracks",
   "ibx-tracks": "IBX tracks",
   ventilation: "Ventilation buildings",

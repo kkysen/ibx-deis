@@ -14,11 +14,8 @@ Everything asked for in this project that isn't finished yet.
 ## Map
 
 - [ ] Move the staging squares and bridge diamonds that sit on platforms off to the side.
-- [ ] Clear the last scraps of traced lettering:
-  "ar" near Eliot Av, pieces near Linden Blvd, and a few others.
 - [ ] Straighten the street edges that lettering hides for a whole block,
   such as on Clinton, Borden, and Putnam Avenues, from OpenStreetMap's street lines.
-- [ ] Don't draw dashes over the short piece of track that shows at 4 Av.
 - [ ] Check the noise barriers that changed from absorptive to reflective, such as NW58 and NW59,
   against the DEIS's tables 11-12 and 11-13.
 
