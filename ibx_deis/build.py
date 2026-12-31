@@ -39,7 +39,7 @@ def outputs(root: Path) -> Outputs:
     freight_line = corridor(fetched.osm, affine)
     text = labels(data, joined, HEIGHT, affine, fetched.osm)
     traced = sheet_map(data, joined, HEIGHT, text, freight_line)
-    today = existing(data, fetched.osm, fetched.stations, placed, affine)
+    today = existing(data, fetched, placed, affine, freight_line)
     tracks = redrawn(data, traced, text, fetched.osm, affine)
     drawn = drawings(data, fetched.documents, fetched.osm, placed, affine, tracks)
     parts = {

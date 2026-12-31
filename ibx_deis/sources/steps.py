@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import TypedDict
 
 from ibx_deis.files import load_toml
-from ibx_deis.sources import fetch, osm, stations, text
+from ibx_deis.sources import fetch, osm, places, stations, text, zones
 from ibx_deis.sources.fetch import Pinned
 from ibx_deis.step import Step
 
@@ -28,6 +28,8 @@ class Sources:
     documents: dict[str, Step]  # by the number in the MTA's link
     extract: Step  # OpenStreetMap, as downloaded
     osm: Step
+    places: Step  # `places.json`
+    zones: Step  # `zones.json`
     stations: Step
 
 
@@ -57,5 +59,7 @@ def sources(data: Path) -> Sources:
         documents={each["id"]: document(each) for each in listed["document"]},
         extract=extract,
         osm=Step("osm", osm.run, {"extract": extract}),
+        places=Step("places", places.run, {"extract": extract}, memory=450),
+        zones=Step("zones", zones.run),
         stations=Step("stations", stations.run, tables),
     )

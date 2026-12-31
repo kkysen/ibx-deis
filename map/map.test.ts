@@ -11,7 +11,16 @@ import {
   type Station,
   type Stop,
 } from "./mapdata.ts";
-import { edges, isStationName, place, placeStops, STOP_LINE, spread } from "./place.ts";
+import {
+  edges,
+  isStationName,
+  PLACE_REACH,
+  place,
+  placeNames,
+  placeStops,
+  STOP_LINE,
+  spread,
+} from "./place.ts";
 import { render } from "./render.ts";
 import { ends, outline, simplify } from "./temporal.ts";
 import { boldWidth } from "./text.ts";
@@ -80,7 +89,7 @@ describe("the layer table", () => {
         legend.box === "deis" ? `deis ${legend.column} ${legend.row}` : `project ${legend.row}`,
       ];
     });
-    expect(places.length).toBe(22 + 25);
+    expect(places.length).toBe(22 + 33);
     expect(new Set(places).size).toBe(places.length);
   });
 });
@@ -96,6 +105,25 @@ describe("placement", () => {
     }));
     const placed = spread(names, [[0, 0]], boldWidth);
     expect(apart([[-24, -24, 24, 24], ...placed.map(({ box }) => box)])).toBe(true);
+  });
+
+  test("keeps the names of places off their signs, each other, and what's taken", () => {
+    const signs: [number, number][] = [
+      [1000, 1000],
+      [1060, 1010],
+    ];
+    const marks = signs.map((at, i): Mark => ({ at, title: `Hospital ${i}` }));
+    const taken: Box[] = [[1040, 900, 1400, 1100]];
+    const placed = placeNames(MAP, [marks], { signs, taken }, boldWidth).flat();
+    expect(placed.map(({ text }) => text)).toEqual(["Hospital 0", "Hospital 1"]);
+    const reach = signs.map(
+      ([x, y]): Box => [x - PLACE_REACH, y - PLACE_REACH, x + PLACE_REACH, y + PLACE_REACH],
+    );
+    const names = placed.map(({ box }) => box);
+    expect(apart(names)).toBe(true);
+    for (const name of names) {
+      expect([...reach, ...taken].some((other) => touches(name, other))).toBe(false);
+    }
   });
 
   test("spread() leaves a name with room where it is", () => {

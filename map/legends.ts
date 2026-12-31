@@ -17,7 +17,7 @@ import { escapeXml } from "./svg.ts";
 // The page's two emptiest spots.
 // Both legends are one design, sized by their type: everything in them is in ems of `size`.
 const DEIS = { left: 21700, top: 26450, width: 6900, size: 108 };
-const PROJECT = { left: 25480, top: 23960, width: 3180, height: 2420, size: 72 };
+const PROJECT = { left: 25480, top: 23180, width: 3180, height: 3200, size: 72 };
 
 type Shows = (layer: LayerId) => boolean;
 interface Entry {

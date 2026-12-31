@@ -63,6 +63,7 @@ export const SHAPE_LAYERS = [
   "existing-subway-under",
   "existing-lirr",
   "existing-lirr-under",
+  "industrial-zones",
 ] as const;
 export type ShapeLayer = (typeof SHAPE_LAYERS)[number];
 
@@ -79,8 +80,25 @@ export const MARK_LAYERS = [
   "speed-limit",
   "existing-entrances",
   "existing-elevators",
+  "freight-customers",
+  "places-ferry",
+  "places-hospital",
+  "places-college",
+  "places-library",
+  "places-museum",
+  "places-shopping",
 ] as const;
 export type MarkLayer = (typeof MARK_LAYERS)[number];
+
+export const PLACE_KINDS = [
+  "ferry",
+  "hospital",
+  "college",
+  "library",
+  "museum",
+  "shopping",
+] as const;
+export type PlaceKind = (typeof PLACE_KINDS)[number];
 
 /** A shape or line, as SVG path data. Holes count as holes (`fill-rule="evenodd"`). */
 export interface Shape {

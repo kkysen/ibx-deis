@@ -3,18 +3,23 @@
 import { around, type Box, bounds, inside, overlap, pathBox, touches } from "./boxes.ts";
 import {
   DECK_PATTERN,
+  FREIGHT_SIGN,
   IBX_PINK,
   type KnownLayer,
   LAYERS,
   type LayerId,
   OFF_AT_FIRST,
   type Part,
+  PLACE_BACK,
+  PLACE_NAME,
+  PLACES,
 } from "./layers.ts";
 import { LEGEND_BOXES, legends } from "./legends.ts";
 import {
   type MapData,
   type Mark,
   type MarkLayer,
+  type PlaceKind,
   type Point,
   SHAPE_LAYERS,
   type Stretch,
@@ -23,7 +28,10 @@ import {
   BULLET,
   BULLET_STEP,
   isStationName,
+  PLACE_REACH,
+  type PlacedName,
   type PlacedStop,
+  placeNames,
   placeStops,
   platformStation,
   STOP_LINE,
@@ -139,6 +147,51 @@ function bridge({ at, label = "", title, approximate }: Mark): Item {
     box: () => around(at, 26),
   };
 }
+
+/** A freight customer's sign, with its number in the study's table. */
+function customer({ at, label = "", title, approximate }: Mark): Item {
+  const sign: Attributes = {
+    d: FREIGHT_SIGN,
+    stroke: "#fff",
+    "stroke-width": 4,
+    ...(approximate && { "stroke-dasharray": "9 6" }),
+  };
+  return {
+    element: {
+      tag: "g",
+      attributes: { transform: `translate(${at.map((n) => fixed(n)).join(" ")})` },
+      title,
+      children: [
+        { tag: "path", attributes: sign },
+        { tag: "text", attributes: { y: 21, fill: "#fff" }, text: label },
+      ],
+    },
+    box: () => around(at, 36),
+  };
+}
+
+const placeSign = (kind: PlaceKind, { at, title }: Mark): Item => ({
+  element: {
+    tag: "g",
+    attributes: { transform: `translate(${at.map((n) => fixed(n)).join(" ")})` },
+    title,
+    children: [
+      { tag: "path", attributes: { d: PLACE_BACK, stroke: "#fff", "stroke-width": 5 } },
+      { tag: "path", attributes: { d: PLACES[kind].picture, fill: "#fff" } },
+    ],
+  },
+  box: () => around(at, PLACE_REACH),
+});
+
+const placeName = ({ text: words, box }: PlacedName): Item =>
+  label(
+    text(words, [box[0], box[1] + PLACE_NAME * 0.95], {
+      textLength: fixed(box[2] - box[0]),
+      lengthAdjust: "spacingAndGlyphs",
+      ...HALO,
+    }),
+    box,
+  );
 
 function wallNames(map: MapData, layer: "option-1-names" | "option-2-names", measure: Measure) {
   const bridges = (
@@ -309,6 +362,24 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
     reserved,
     measure,
   );
+  const kinds = Object.keys(PLACES) as PlaceKind[];
+  const near = kinds.map((kind) => ({
+    kind,
+    places: marks(`places-${kind}`).filter(({ at }) => !covered(at)),
+  }));
+  const signs = near.flatMap(({ places }) => places.map(({ at }) => at));
+  // Libraries are many, and their names mostly only say that they're libraries.
+  const named = near.filter(({ kind }) => kind !== "library");
+  const placed = placeNames(
+    { ...map, labels },
+    named.map(({ places }) => places),
+    { signs, taken: [...reserved, ...stops.map(({ box }) => box)] },
+    measure,
+  );
+  const placeItems = (kind: PlaceKind): Item[] => [
+    ...(near.find((each) => each.kind === kind)?.places ?? []).map((mark) => placeSign(kind, mark)),
+    ...(placed[named.findIndex((each) => each.kind === kind)] ?? []).map(placeName),
+  ];
   const names = (system: PlacedStop["system"]) =>
     stops.filter((stop) => stop.system === system).map(stopName);
   const items: Partial<Record<LayerId, Item[]>> = {
@@ -332,6 +403,13 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
     "option-2-names": wallNames(map, "option-2-names", measure),
     "temporal-separation": temporal(map, measure),
     "curve-radii": curved.flatMap((curve) => curve.items),
+    "freight-customers": marks("freight-customers").map(customer),
+    "places-ferry": placeItems("ferry"),
+    "places-hospital": placeItems("hospital"),
+    "places-college": placeItems("college"),
+    "places-library": placeItems("library"),
+    "places-museum": placeItems("museum"),
+    "places-shopping": placeItems("shopping"),
     staging: marks("staging").map((mark) => square(mark, 24)),
     "bridges-new": marks("bridges-new").map(bridge),
     "bridges-replace": marks("bridges-replace").map(bridge),

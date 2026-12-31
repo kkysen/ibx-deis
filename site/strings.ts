@@ -6,7 +6,6 @@ export const TITLE = "IBX DEIS Map";
 export const AUTHOR = "by Khyber Sen (ETA)";
 export const DESCRIPTION =
   "See the whole proposed Interborough Express on one map, built from the maps in the MTA's Draft Environmental Impact Statement.";
-
 export const LOAD_FAILED = "The map didn't load. Check your connection and reload the page.";
 export const NO_SCRIPT = "This map needs JavaScript. You can open the full map as an SVG instead.";
 
@@ -49,6 +48,8 @@ export const GROUPS: Record<GroupId, string> = {
   construction: "Bridges and construction",
   tunnels: "Tunnels",
   existing: "Existing subway and LIRR",
+  places: "Places near the line",
+  industry: "Industry and freight",
   base: "Streets and surroundings",
 };
 
@@ -104,6 +105,14 @@ export const SWITCHES: Record<SwitchId, string> = {
   "bridges-replace": "Bridge to be replaced",
   "bridges-parallel": "Partial demolition or new parallel bridge",
   "bridges-modify": "Bridge to be modified",
+  "industrial-zones": "Industrial Business Zones (IBZs)",
+  "freight-customers": "Freight customers, 2020 (approximate)",
+  "places-ferry": "Ferry landings",
+  "places-hospital": "Hospitals",
+  "places-college": "Colleges and universities",
+  "places-library": "Libraries",
+  "places-museum": "Museums",
+  "places-shopping": "Malls and shopping centers",
 };
 
 export const SAVE = "Save";
@@ -134,7 +143,9 @@ export const SOURCE_MTA = {
 };
 export const SOURCE_OSM = "© OpenStreetMap contributors";
 export const SOURCE_PLUTO = "New York City: MapPLUTO tax lot data";
+export const SOURCE_EDC =
+  "New York City Economic Development Corporation: Industrial Business Zones";
 export const CODE = "Code on GitHub";
 
 export const EXPORT_CREDIT =
-  "Unofficial. Data: MTA IBX DEIS and PEL study, © OpenStreetMap contributors, NYC MapPLUTO";
+  "Unofficial. Data: MTA IBX DEIS and PEL study, © OpenStreetMap contributors, NYC MapPLUTO, NYCEDC";

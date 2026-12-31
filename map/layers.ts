@@ -3,11 +3,20 @@
  * The drawing, its legends, and the page's list of layers all come from this table.
  */
 
-import type { ShapeLayer } from "./mapdata.ts";
+import type { PlaceKind, ShapeLayer } from "./mapdata.ts";
 import type { Attributes } from "./svg.ts";
 
 export type GroupId =
-  "line" | "noise" | "abatement" | "property" | "construction" | "tunnels" | "existing" | "base";
+  | "line"
+  | "noise"
+  | "abatement"
+  | "property"
+  | "construction"
+  | "tunnels"
+  | "existing"
+  | "places"
+  | "industry"
+  | "base";
 
 /** Shapes drawn in a layer: `from` names them in the map data. */
 export interface Part {
@@ -63,6 +72,8 @@ const rail = (color: string, dash = ""): Attributes => ({
   ...line(color, 4.5, dash),
   "stroke-linejoin": "round",
 });
+/** The size of the names of points of interest. */
+export const PLACE_NAME = 44;
 const LABEL: Attributes = { "font-weight": "bold", "text-anchor": "middle" };
 const NAMES: Attributes = {
   "font-weight": "bold",
@@ -93,6 +104,44 @@ const deis = (column: 0 | 1 | 2, row: number, text: string): LegendRow => ({
   text,
 });
 const project = (row: number, text: string): LegendRow => ({ box: "project", row, text });
+
+/** Each kind of place's color, and its white picture, from -30 to 30 each way. */
+export const PLACES: Readonly<Record<PlaceKind, { color: string; picture: string }>> = {
+  ferry: {
+    color: "#00718f",
+    picture: "M-21 5h42l-9 15h-24zM-14 1v-11h28v11zM-4-13v-9h8v9z",
+  },
+  hospital: { color: "#c2185b", picture: "M-7-21h14v14h14v14h-14v14h-14v-14h-14v-14h14z" },
+  college: {
+    color: "#5b3a8c",
+    picture: "M0-18 25-6 0 6-25-6zM-14 3 0 10 14 3v10q-14 9-28 0zM20-3h4v18h-4z",
+  },
+  library: {
+    color: "#8a5a00",
+    picture: "M-2-13q-9-6-20-5v29q11-1 20 5zM2-13q9-6 20-5v29q-11-1-20 5z",
+  },
+  museum: {
+    color: "#46606e",
+    picture: "M0-22 22-9v4h-44v-4zM-17-2h6v14h-6zM-3-2h6v14h-6zM11-2h6v14h-6zM-22 15h44v6h-44z",
+  },
+  shopping: {
+    color: "#2e7d32",
+    picture: "M-18-8h36l3 29h-42zM-10-10q0-13 10-13t10 13h-5q0-8-5-8t-5 8z",
+  },
+};
+export const PLACE_BACK = "M-24-32h48q8 0 8 8v48q0 8-8 8h-48q-8 0-8-8v-48q0-8 8-8z";
+export const FREIGHT_SIGN = "M0-34 36 28h-72z";
+
+const placeLayer = <K extends PlaceKind>(kind: K, name: string, row: number) =>
+  ({
+    id: `places-${kind}`,
+    name,
+    group: "places",
+    style: { fill: PLACES[kind].color, "font-weight": "bold", "font-size": PLACE_NAME },
+    parts: [],
+    symbol: `<path d="${PLACE_BACK}" fill="${PLACES[kind].color}"/><path d="${PLACES[kind].picture}" fill="#fff"/>`,
+    legend: project(row, name),
+  }) as const;
 
 const REFLECTIVE = line("#00c2a0", 8);
 const ABSORPTIVE = line("#00c2a0", 8, "26 8 5 8");
@@ -151,6 +200,22 @@ const TABLE = [
     style: { fill: "#fff3e6", stroke: "#828282", "stroke-width": 1.5 },
     symbol: '<path d="M-300-130h600v260h-600z" fill="#fff3e6" stroke="#828282" stroke-width="15"/>',
     legend: deis(2, 2, "Model Building"),
+  },
+  {
+    id: "industrial-zones",
+    name: "Industrial Business Zones",
+    group: "industry",
+    style: {
+      fill: "#6a5acd",
+      "fill-opacity": 0.13,
+      stroke: "#6a5acd",
+      "stroke-width": 7,
+      "stroke-dasharray": "40 14",
+      "fill-rule": "evenodd",
+    },
+    symbol:
+      '<path d="M-90-34h180v68h-180z" fill="#6a5acd" fill-opacity=".13" stroke="#6a5acd" stroke-width="10" stroke-dasharray="34 12"/>',
+    legend: project(32, "Industrial Business Zones (IBZs)"),
   },
   {
     id: "property",
@@ -698,6 +763,21 @@ const TABLE = [
     symbol: swatch("#0046c8", "", 24),
     legend: project(8, "Curve with estimated radius"),
   },
+  {
+    id: "freight-customers",
+    name: "Existing freight customers",
+    group: "industry",
+    style: { ...LABEL, "font-size": 26, fill: "#222" },
+    parts: [],
+    symbol: `<path d="${FREIGHT_SIGN}" transform="scale(1.3)" fill="#222"/>`,
+    legend: project(31, "Freight customers, 2020, approximate (2022 study, Table 12)"),
+  },
+  placeLayer("shopping", "Malls and shopping centers", 30),
+  placeLayer("museum", "Museums", 29),
+  placeLayer("library", "Libraries", 28),
+  placeLayer("college", "Colleges and universities", 27),
+  placeLayer("hospital", "Hospitals", 26),
+  placeLayer("ferry", "Ferry landings", 25),
   {
     id: "staging",
     name: "Potential construction staging areas",

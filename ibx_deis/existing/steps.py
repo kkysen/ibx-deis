@@ -3,7 +3,8 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from ibx_deis.existing import rail, stops, tracks
+from ibx_deis.existing import freight, places, rail, stops, tracks, zones
+from ibx_deis.sources.steps import Sources
 from ibx_deis.step import Step
 
 
@@ -18,7 +19,11 @@ class Existing:
     layers: dict[str, Step]  # each a `layers.json`
 
 
-def existing(data: Path, osm: Step, stations: Step, registration: Step, affine: Step) -> Existing:
+def existing(
+    data: Path, fetched: Sources, registration: Step, affine: Step, line: Step
+) -> Existing:
+    """`line` is the `corridor` step."""
+    osm, stations = fetched.osm, fetched.stations
     placed = {"registration": registration, "affine": affine}
     app = data / "app-stations.json"
     doors = {"stations": stations, "app": app, **placed}
@@ -27,5 +32,16 @@ def existing(data: Path, osm: Step, stations: Step, registration: Step, affine: 
         layers={
             "tracks": Step("existing-tracks", tracks.run, {"osm": osm, "app": app, **placed}),
             "entrances": Step("entrances", stops.run_entrances, doors),
+            "freight-customers": Step(
+                "freight-customers",
+                freight.run,
+                {"customers": data / "freight-customers.toml", "osm": osm, "affine": affine},
+            ),
+            "places": Step(
+                "places-near", places.run, {"places": fetched.places, "corridor": line, **placed}
+            ),
+            "zones": Step(
+                "zones-near", zones.run, {"zones": fetched.zones, "corridor": line, **placed}
+            ),
         },
     )

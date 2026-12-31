@@ -1,31 +1,20 @@
 """Shapes of tax lots from the city's public MapPLUTO service, in EPSG:2263 feet."""
 
 import json
-import time
 from pathlib import Path
 from typing import NotRequired, TypedDict
 from urllib.parse import urlencode
-from urllib.request import urlopen
 
 from pydantic import TypeAdapter
 
 from ibx_deis.files import load_json
-from ibx_deis.mapdata import Point
+from ibx_deis.sources.arcgis import Geometry, Ring, ask
 from ibx_deis.step import Inputs
 
 SERVICE = (
     "https://services5.arcgis.com/GfwWNkhOj9bNBqoJ/arcgis/rest/services/MAPPLUTO"
     "/FeatureServer/0/query"
 )
-
-TRIES = 5
-WAIT = 2  # seconds before trying again, doubling each time
-
-type Ring = list[Point]
-
-
-class Geometry(TypedDict):
-    rings: list[Ring]
 
 
 class Attributes(TypedDict):
@@ -38,7 +27,7 @@ class Feature(TypedDict):
 
 
 class Answer(TypedDict):
-    features: NotRequired[list[Feature]]  # missing if the service failed
+    features: list[Feature]
     exceededTransferLimit: NotRequired[bool]
 
 
@@ -51,31 +40,20 @@ class Area(TypedDict):
     lots: tuple[float, float, float, float]  # west, south, east, north
 
 
-def ask(link: str) -> tuple[list[Feature], bool]:
-    """What the service sends, and whether there is more. It fails now and then, so try again."""
-    text = b""
-    for attempt in range(TRIES):
-        with urlopen(link, timeout=60) as reply:
-            text = reply.read()
-        answer = TypeAdapter(Answer).validate_json(text)
-        if "features" in answer:
-            return answer["features"], answer.get("exceededTransferLimit", False)
-        time.sleep(WAIT * 2**attempt)
-    raise RuntimeError(f"{link}: {text.decode()}")
-
-
 def download(where: dict[str, str]) -> list[Lot]:
     """Every lot that a query matches. The service sends at most 2,000 at a time."""
     query = {"outFields": "BBL", "outSR": "2263", "orderByFields": "BBL", "f": "json", **where}
     out: list[Lot] = []
     more = True
     while more:
-        found, more = ask(f"{SERVICE}?{urlencode({**query, 'resultOffset': str(len(out))})}")
+        link = f"{SERVICE}?{urlencode({**query, 'resultOffset': str(len(out))})}"
+        answer = TypeAdapter(Answer).validate_json(ask(link))
+        found = answer["features"]
         out += [
             {"bbl": str(int(f["attributes"]["BBL"])), "rings": f["geometry"]["rings"]}
             for f in found
         ]
-        more = more and bool(found)
+        more = answer.get("exceededTransferLimit", False) and bool(found)
     if not out:
         raise RuntimeError(f"no lots for {where}")
     return out

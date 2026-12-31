@@ -2,6 +2,7 @@
 
 import { around, away, type Box, bounds, inside, overlap, touches } from "./boxes.ts";
 import { rings } from "./cut.ts";
+import { PLACE_NAME } from "./layers.ts";
 import type { Label, MapData, Mark, Point, ShapeLayer, Station } from "./mapdata.ts";
 import type { Measure } from "./text.ts";
 
@@ -292,4 +293,41 @@ export function placeStops(map: MapData, reserved: readonly Box[], measure: Meas
     taken.push(box);
     return { lines, system, routes, box };
   });
+}
+
+export const PLACE_REACH = 34; // from the middle of a point of interest's sign to its edge
+
+export interface PlacedName {
+  text: string;
+  box: Box;
+}
+
+/** Room for the names of points of interest: `kinds` has the marks of each kind. */
+export function placeNames(
+  map: MapData,
+  kinds: readonly (readonly Mark[])[],
+  { signs, taken: already }: { signs: readonly Point[]; taken: readonly Box[] },
+  measure: Measure,
+): PlacedName[][] {
+  const page: Box = [0, 0, map.width, map.height];
+  const important = [...signs.map((at) => around(at, PLACE_REACH)), ...already];
+  const labels = map.labels.map(({ at: [x, y], angle, length }): Box => {
+    const turn = (angle * Math.PI) / 180;
+    const [left, top, right, bottom] = bounds([
+      [x, y],
+      [x + length * Math.cos(turn), y + length * Math.sin(turn)],
+    ]);
+    return [left - 10, top - 30, right + 10, bottom + 10];
+  });
+  const taken = [...already, ...labels];
+  return kinds.map((marks) =>
+    marks.map(({ at, title: text = "" }) => {
+      const size: Point = [measure(text, PLACE_NAME), PLACE_NAME * 1.2];
+      const others = signs.filter((sign) => sign !== at);
+      const box = place(at, size, { page, taken, dots: map.corridor, others, important });
+      taken.push(box);
+      important.push(box);
+      return { text, box };
+    }),
+  );
 }

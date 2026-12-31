@@ -1,0 +1,78 @@
+# The freight customers and sidings in Table 12 of the MTA's 2022 planning study (PDF pages 64 and 65).
+# The study gives 2020 as the date of what it says about them.
+# `along` is in feet from the street, or from halfway between two, toward Fresh Pond.
+# `side` is the side of the line, facing Fresh Pond.
+
+[[customer]]
+number = 1
+title = "1. Glenwood Mason Supply: As of 2020, a siding on the north side of the line, about 250 feet east of Albany Avenue. The IBX Draft EIS also lists it as a current customer and says the siding would move permanently to the south side."
+streets = ["Albany Avenue"]
+along = 250
+side = "left"
+
+[[customer]]
+number = 2
+title = "2. Favorite Plastics: As of 2020, a siding on the south side of the line, about 200 feet west of Kings Highway."
+streets = ["Kings Highway"]
+along = -200
+side = "right"
+
+[[customer]]
+# Its siding goes from one street to the other.
+number = 3
+title = "3. Brooklyn Resource Recovery: As of 2020, a siding on the south side of the line, connected at both ends, running from Kings Highway to East 83rd Street."
+streets = ["Kings Highway", "East 83rd Street"]
+along = 0
+side = "right"
+
+[[customer]]
+number = 4
+title = "4. Manhattan Beer: As of 2020, a siding on the north side of the line, about 800 feet east of Kings Highway. The study lists it as inactive."
+streets = ["Kings Highway"]
+along = 800
+side = "left"
+
+[[customer]]
+number = 5
+title = "5. Brooklyn Terminal Market: As of 2020, a siding on the south side of the line, about 200 feet east of Remsen Avenue."
+streets = ["Remsen Avenue"]
+along = 200
+side = "right"
+
+[[customer]]
+# Milepost 8.1, just past the bridge.
+number = 6
+title = "6. New York City Transit's Linden Shop and Yard: As of 2020, a subway maintenance shop and yard, reached by a switch just east of Linden Boulevard."
+streets = ["Linden Boulevard"]
+along = 100
+side = "right"
+
+[[customer]]
+# Milepost 8.3, which is 0.2 miles past the switch to the yard.
+number = 7
+title = "7. Heritage Storage Track: As of 2020, a track about 1,000 feet long near the Linden Yard, used to store rail cars. It is not a freight customer."
+streets = ["Linden Boulevard"]
+along = 1056
+side = "right"
+
+[[customer]]
+# The middle of a 700-foot siding that starts 60 feet from the street.
+number = 8
+title = "8. Gershow Recycling: As of 2020, a siding about 700 feet long on the west side of the line, starting about 60 feet north of Glenmore Avenue."
+streets = ["Glenmore Avenue"]
+along = 410
+side = "left"
+
+[[customer]]
+number = 9
+title = "9. CBS Foods: As of 2020, a siding on the west side of the line, about 500 feet south of Central Avenue."
+streets = ["Central Avenue"]
+along = -500
+side = "left"
+
+[[customer]]
+number = 10
+title = "10. Fresh Pond Terminal Zone: As of 2020, not a customer. It is the four-track stretch from Cooper Avenue to Myrtle Avenue, plus interchange tracks where railroads hand cars to each other."
+streets = ["Cooper Avenue", "Myrtle Avenue"]
+along = 0
+side = "on"
