@@ -153,7 +153,7 @@ appendix = "11C"
 page = 22
 text = "{} (probably a switch)"
 size = 60
-offset = [-560, 60]
+offset = [-600, -265] # above the 69 St station
 lines = [
     { track = "right", from = [1041.1, 396.2], to = [1053.1, 429.9] },
 ]
