@@ -15,6 +15,7 @@ import type { MapData } from "../map/mapdata.ts";
 import { escapeXml } from "../map/svg.ts";
 import * as words from "./strings.ts";
 
+const SITE = "https://kkysen.github.io/ibx-deis/";
 const here = import.meta.dir;
 const root = join(here, "..");
 const git = (...args: string[]) =>
@@ -42,6 +43,8 @@ await Bun.build({
   naming: { entry: "[name].[ext]", asset: "[name].[ext]" },
 });
 const fill = {
+  SITE, // previews of links need whole addresses
+  PREVIEW: words.PREVIEW,
   TITLE: words.TITLE,
   DESCRIPTION: words.DESCRIPTION,
   NO_SCRIPT: words.NO_SCRIPT,

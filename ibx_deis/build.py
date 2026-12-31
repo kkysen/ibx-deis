@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
-from ibx_deis import assemble, context, render, svg
+from ibx_deis import assemble, context, preview, render, svg
 from ibx_deis.cache import Build, at_once
 from ibx_deis.drawings.steps import drawings
 from ibx_deis.existing.steps import corridor, existing
@@ -28,6 +28,7 @@ class Outputs:
     png: Step  # `ibx-map.png`
     small: Step  # `overview.webp`, and the page's icons
     context: Step  # `context.webp`
+    preview: Step  # `preview.png`
 
 
 def outputs(root: Path) -> Outputs:
@@ -56,15 +57,17 @@ def outputs(root: Path) -> Outputs:
     picture = Step("svg", svg.run, {"map": whole, "drawer": root / "map"})
     inputs = {"svg": picture, **fonts(data)}
     icon = root / "site" / "icon.svg"
+    backdrop = Step(
+        "context", context.run, {"osm": fetched.osm, "registration": placed, "affine": affine}
+    )
     return Outputs(
         map=whole,
         svg=picture,
         png=Step("png", render.run, inputs),
         small=Step("small-pictures", render.run_small, {**inputs, "icon": icon}),
-        context=Step(
-            "context",
-            context.run,
-            {"osm": fetched.osm, "registration": placed, "affine": affine},
+        context=backdrop,
+        preview=Step(
+            "preview", preview.run, {"map": whole, "context": backdrop, "icon": icon, **fonts(data)}
         ),
     )
 
@@ -79,6 +82,7 @@ def build(root: Path, *, prune: bool, memory: int) -> list[Path]:
         "ibx-map.svg": steps.svg,
         "ibx-map.png": steps.png,
         "context.webp": steps.context,
+        "preview.png": steps.preview,
         **dict.fromkeys(("overview.webp", *render.ICONS), steps.small),
     }
     # Flushed, so that a log shows each step when it finishes.

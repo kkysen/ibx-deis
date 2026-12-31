@@ -6,6 +6,10 @@ export const TITLE = "IBX DEIS Map";
 export const AUTHOR = "by Khyber Sen (ETA)";
 export const DESCRIPTION =
   "See the whole proposed Interborough Express on one map, built from the maps in the MTA's Draft Environmental Impact Statement.";
+/** For the picture that shows beside a link to the page. */
+export const PREVIEW =
+  "Map of the proposed Interborough Express as a thick pink line with station names, from Brooklyn Army Terminal to Roosevelt Avenue";
+
 export const LOAD_FAILED = "The map didn't load. Check your connection and reload the page.";
 export const NO_SCRIPT = "This map needs JavaScript. You can open the full map as an SVG instead.";
 
