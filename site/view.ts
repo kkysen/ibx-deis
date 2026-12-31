@@ -81,6 +81,20 @@ export function alongLine(stations: readonly Station[]): Station[] {
   return ordered.reverse();
 }
 
+/** The station nearest to the middle of a view that's zoomed in, if any station is on the screen. */
+export function stationInView(
+  { at: [x, y], span }: View,
+  area: Box,
+  stations: readonly Station[],
+  widest: number, // map pixels across the shorter side that still count as zoomed in
+): Station | undefined {
+  if (span > widest) return undefined;
+  const far = ({ at }: Station) => Math.hypot(at[0] - x, at[1] - y);
+  return stations
+    .filter(({ at }) => inside([...at, ...at], area))
+    .reduce<Station | undefined>((a, b) => (a && far(a) <= far(b) ? a : b), undefined);
+}
+
 const middleOf = ([left, top, right, bottom]: Box): Point => [
   (left + right) / 2,
   (top + bottom) / 2,

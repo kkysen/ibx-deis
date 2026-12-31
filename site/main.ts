@@ -4,7 +4,16 @@ import type { SwitchId } from "../map/layers.ts";
 import type { MapData, Point } from "../map/mapdata.ts";
 import { render } from "../map/render.ts";
 import { FONT } from "../map/text.ts";
-import { capture, drawn, layersChanged, mapClicked, startAnalytics, zoomed } from "./analytics.ts";
+import {
+  capture,
+  drawn,
+  layersChanged,
+  mapClicked,
+  startAnalytics,
+  stationInMiddle,
+  stationSelected,
+  zoomed,
+} from "./analytics.ts";
 import { button, iconButton, make } from "./dom.ts";
 import { FILES, newerFiles, switchTo } from "./files.ts";
 import { Overview } from "./overview.ts";
@@ -23,6 +32,7 @@ import {
   scaleBar,
   sheetOf,
   slug,
+  stationInView,
   toHash,
   toPixels,
   viewOf,
@@ -30,6 +40,7 @@ import {
 import { Viewer } from "./viewer.ts";
 
 const STATION_FEET = 1600; // across the shorter side, when a station is chosen
+const NEAR_FEET = 5280; // across the shorter side, up to which the map is zoomed in on a station
 
 /** The map itself, which only saving a picture needs. */
 async function wholeMap(): Promise<MapData> {
@@ -145,6 +156,9 @@ function start(
       panel.sizes((longSide) => pictureSize(onScreen(), longSide));
       drawBar();
       zoomed(map.feet_per_pixel / viewer.scale);
+      const widest = toPixels(map, NEAR_FEET);
+      const middle = stationInView(viewer.view, viewer.area, stations, widest);
+      stationInMiddle(middle && slug(middle.name));
       clearTimeout(written);
       // Safari refuses more than 100 changes to the address in 30 seconds.
       written = window.setTimeout(() => history.replaceState(null, "", `#${toHash(state)}`), 300);
@@ -181,6 +195,7 @@ function start(
     const next = { ...state, ...changes };
     for (const key of gone) delete next[key];
     state = next;
+    stationSelected(state.station);
     panel.update(state);
     const shown = { hidden: hiddenLayers(state.hidden), within: within() };
     const simple = !state.detailed;

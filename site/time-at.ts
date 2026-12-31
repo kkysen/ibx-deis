@@ -1,4 +1,4 @@
-/** How long the map is looked at, and at which zoom levels. Each change of scale only costs a sum. */
+/** How long the map is looked at, at which zoom levels, and at which stations. Each change only costs a sum. */
 
 const IDLE = 30_000; // ms: how long after the last touch, key, or movement someone still counts as looking
 
@@ -15,18 +15,39 @@ export interface Spent {
   zoom_most?: string;
 }
 
+/** The active seconds that had to do with a station. */
+export interface StationTime {
+  station: string;
+  /** While it was the one chosen, even if the map was moved away from it. */
+  selected_seconds: number;
+  /** While it was the nearest to the middle of a map that was zoomed in. */
+  middle_seconds: number;
+}
+
+/** What's being looked at. */
+export interface Looking {
+  level?: string | undefined;
+  selected?: string | undefined;
+  middle?: string | undefined;
+}
+
 const seconds = (ms: number): number => Math.round(ms / 100) / 10;
 
 export class TimeAt {
   #last: number;
   #used: number;
   #visible = 0;
-  #active = new Map<string, number>();
+  #active = 0;
+  #spent = {
+    level: new Map<string, number>(),
+    selected: new Map<string, number>(),
+    middle: new Map<string, number>(),
+  };
 
   constructor(
     now: number,
     private showing: boolean,
-    private level?: string,
+    private looking: Looking = {},
   ) {
     this.#last = now;
     this.#used = now;
@@ -38,10 +59,10 @@ export class TimeAt {
     this.#used = now;
   }
 
-  zoomed(now: number, level: string): void {
-    if (level === this.level) return;
+  /** Something else is being looked at. What isn't given stays the same. */
+  looks(now: number, changes: Looking): void {
     this.#add(now);
-    this.level = level;
+    this.looking = { ...this.looking, ...changes };
   }
 
   shown(now: number, showing: boolean): void {
@@ -51,27 +72,39 @@ export class TimeAt {
   }
 
   /** What was spent since this was last asked, or nothing if nobody was looking. */
-  take(now: number): Spent | undefined {
+  take(now: number): { spent: Spent; stations: StationTime[] } | undefined {
     this.#add(now);
-    if (!this.#active.size) return undefined;
-    const most = [...this.#active].reduce((a, b) => (b[1] > a[1] ? b : a));
+    const { level, selected, middle } = this.#spent;
+    if (!level.size) return undefined;
+    const most = [...level].reduce((a, b) => (b[1] > a[1] ? b : a));
     const spent: Spent = {
       visible_seconds: seconds(this.#visible),
-      active_seconds: seconds([...this.#active.values()].reduce((a, b) => a + b)),
-      zoom_seconds: Object.fromEntries([...this.#active].map(([at, ms]) => [at, seconds(ms)])),
+      active_seconds: seconds(this.#active),
+      zoom_seconds: Object.fromEntries([...level].map(([at, ms]) => [at, seconds(ms)])),
       zoom_most: most[0],
     };
+    const stations = [...new Set([...selected.keys(), ...middle.keys()])].map((station) => ({
+      station,
+      selected_seconds: seconds(selected.get(station) ?? 0),
+      middle_seconds: seconds(middle.get(station) ?? 0),
+    }));
     this.#visible = 0;
-    this.#active.clear();
-    return spent;
+    this.#active = 0;
+    for (const each of [level, selected, middle]) each.clear();
+    return { spent, stations };
   }
 
   #add(now: number): void {
     const active = Math.min(now, this.#used + IDLE) - this.#last;
     if (this.showing) {
       this.#visible += now - this.#last;
-      if (active > 0 && this.level !== undefined) {
-        this.#active.set(this.level, (this.#active.get(this.level) ?? 0) + active);
+      if (active > 0 && this.looking.level !== undefined) {
+        this.#active += active;
+        for (const kind of ["level", "selected", "middle"] as const) {
+          const at = this.looking[kind];
+          const spent = this.#spent[kind];
+          if (at !== undefined) spent.set(at, (spent.get(at) ?? 0) + active);
+        }
       }
     }
     this.#last = now;

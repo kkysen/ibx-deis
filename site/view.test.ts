@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import type { Box } from "../map/boxes.ts";
 import type { Station } from "../map/mapdata.ts";
 import {
   alongLine,
@@ -8,6 +9,7 @@ import {
   type State,
   scaleBar,
   sheetOf,
+  stationInView,
   toHash,
   viewOf,
 } from "./view.ts";
@@ -58,4 +60,13 @@ test("the scale bar is a round length that fits", () => {
   expect(scaleBar(1, 140)).toEqual({ feet: 100 });
   expect(scaleBar(4, 140)).toEqual({ feet: 500 });
   expect(scaleBar(100, 140)).toEqual({ feet: 10560, miles: 2 });
+});
+
+test("the station in the middle is the nearest one on the screen of a map that's zoomed in", () => {
+  const found = (span: number, area: Box) =>
+    stationInView({ at: [140, 350], span }, area, STATIONS, 1000)?.name;
+  expect(found(600, [-160, 50, 440, 650])).toBe("Middle");
+  expect(found(600, [150, 50, 440, 650])).toBe("Queens Blvd");
+  expect(found(100, [90, 300, 190, 400])).toBeUndefined();
+  expect(found(2000, [-860, -650, 1140, 1350])).toBeUndefined();
 });

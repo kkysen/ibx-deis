@@ -4,7 +4,7 @@
  * Each browser gets a random ID, to count visitors and who comes back, and each time the page loads gets one too.
  */
 
-import { type Spent, TimeAt, zoomLevel } from "./time-at.ts";
+import { type Spent, type StationTime, TimeAt, zoomLevel } from "./time-at.ts";
 
 const ENDPOINT = "https://us.i.posthog.com/batch/";
 /** This is public, since it can only send events. Other sites use the same project, so `site` tells them apart. */
@@ -49,6 +49,8 @@ export interface Events {
   picture_saved: { format: string; long_side: number | undefined; ok: boolean; ms: number };
   link_clicked: { href: string };
   time_spent: Spent & Partial<Loads>;
+  /** One for each station, as PostHog can add up a number by station but not the parts of a list. */
+  station_time: StationTime;
 }
 
 export type Control = "zoom_in" | "zoom_out" | "whole_line" | "sheet_only" | "simplified";
@@ -132,7 +134,17 @@ export function capture<Name extends keyof Events>(event: Name, properties: Even
 export function zoomed(feetPerPixel: number): void {
   if (!allowed) return;
   level = zoomLevel(feetPerPixel);
-  time.zoomed(performance.now(), level);
+  time.looks(performance.now(), { level });
+}
+
+/** This is the station that's chosen now, if any is. */
+export function stationSelected(selected: string | undefined): void {
+  if (allowed) time.looks(performance.now(), { selected });
+}
+
+/** This is the station in the middle of the map now, if it's zoomed in on one. */
+export function stationInMiddle(middle: string | undefined): void {
+  if (allowed) time.looks(performance.now(), { middle });
 }
 
 /** The map took this long to be sharp after it last moved. */
@@ -170,8 +182,9 @@ export function layersChanged(before: ReadonlySet<string>, after: ReadonlySet<st
 }
 
 function report(): void {
-  const spent = time.take(performance.now());
-  if (!spent) return;
+  const taken = time.take(performance.now());
+  if (!taken) return;
+  const { spent, stations } = taken;
   const total = loads.reduce((a, b) => a + b, 0);
   capture("time_spent", {
     ...spent,
@@ -181,6 +194,7 @@ function report(): void {
       load_max_ms: Math.round(Math.max(...loads)),
     }),
   });
+  for (const each of stations) capture("station_time", each);
   loads = [];
 }
 

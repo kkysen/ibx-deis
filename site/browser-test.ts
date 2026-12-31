@@ -645,6 +645,9 @@ const checks: [string, () => Promise<void>][] = [
       assert.ok(Number(spent?.active_seconds) > 3);
       assert.ok(Object.keys(spent?.zoom_seconds ?? {}).length >= 2, "only one zoom level");
       assert.ok(Number(spent?.loads) > 0);
+      const wilson = events("station_time").find(({ station: id }) => id === station("Wilson").id);
+      assert.ok(Number(wilson?.selected_seconds) > 3, "no time with the station chosen");
+      assert.ok(Number(wilson?.middle_seconds) > 3, "no time with the station in the middle");
       if (process.env.VERBOSE) console.log(JSON.stringify(sent, undefined, 1));
       await page.close();
 
