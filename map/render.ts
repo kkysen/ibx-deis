@@ -459,6 +459,7 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
     return found;
   };
   const customerNames = beside(customers);
+  const own = deisLabels({ ...map, labels });
   const streets = map.shapes["bus-routes"] ?? [];
   const tracks = [...(map.shapes["ibx-tracks"] ?? []), ...(map.shapes["ibx-tracks-under"] ?? [])];
   const signsTaken = [...signs, ...customers.map(({ at }) => at)].map((at) =>
@@ -466,7 +467,11 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
   );
   const tags = busTags(
     streets,
-    { tracks, taken: [...taken, ...signsTaken], page: [map.width, map.height] },
+    {
+      tracks,
+      taken: [...taken, ...signsTaken, ...own.map(({ box }) => box())],
+      page: [map.width, map.height],
+    },
     measure,
   );
   const placeItems = (kind: PlaceKind): Item[] => [
@@ -482,7 +487,7 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
   const items: Partial<Record<LayerId, Item[]>> = {
     moderate: marks("moderate").map((mark) => dot(mark)),
     severe: marks("severe").map((mark) => dot(mark)),
-    labels: deisLabels({ ...map, labels }),
+    labels: own,
     "existing-entrances": marks("existing-entrances").map(entrance),
     "existing-elevators": marks("existing-elevators").map((mark) =>
       door(mark, { d: LIFT, fill: "#fff", stroke: "none" }),
