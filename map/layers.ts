@@ -818,7 +818,7 @@ const TABLE = [
     id: "freight-customers",
     name: "Existing freight customers",
     group: "industry",
-    style: { ...LABEL, "font-size": PLACE_NAME, fill: SIDING },
+    style: { "font-weight": "bold", "font-size": PLACE_NAME, fill: SIDING },
     parts: [],
     symbol: swatch(SIDING, "", 30),
     legend: project(31, "Freight customers and sidings, 2020 (MTA 2022 study, Table 12)"),
