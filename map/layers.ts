@@ -84,6 +84,12 @@ const NAMES: Attributes = {
   "paint-order": "stroke",
 };
 const lot = (color: string): Attributes => ({ fill: color, stroke: color });
+const outlined = (color: string): Attributes => ({
+  "fill-opacity": 0.35,
+  stroke: color,
+  "stroke-width": 4,
+  "fill-rule": "evenodd",
+});
 const DECK: Attributes = { fill: "url(#deck)", stroke: "#ff8c00", "stroke-width": 5 };
 
 /** Signs for the ways into a station, from -10 to 10 each way. */
@@ -849,7 +855,7 @@ const TABLE = [
     group: "construction",
     parent: "bridges",
     style: { fill: "#d62828" },
-    parts: [],
+    parts: [{ from: "bridges-replace", style: outlined("#d62828") }],
     symbol: diamond("#d62828"),
     legend: project(17, "Bridge to be replaced"),
   },
@@ -859,7 +865,7 @@ const TABLE = [
     group: "construction",
     parent: "bridges",
     style: { fill: "#f77f00" },
-    parts: [],
+    parts: [{ from: "bridges-parallel", style: outlined("#f77f00") }],
     symbol: diamond("#f77f00"),
     legend: project(18, "Partial demolition or new parallel bridge"),
   },
@@ -869,7 +875,7 @@ const TABLE = [
     group: "construction",
     parent: "bridges",
     style: { fill: "#577590" },
-    parts: [],
+    parts: [{ from: "bridges-modify", style: outlined("#577590") }],
     symbol: diamond("#577590"),
     legend: project(19, "Bridge to be modified"),
   },

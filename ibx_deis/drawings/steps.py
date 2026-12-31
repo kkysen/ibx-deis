@@ -198,7 +198,13 @@ def drawings(
                 {"dotted": dotted_boxes(data)},
             ),
             "bridges": Step(
-                "bridges", bridges.run, {"bridges": data / "bridges.toml", **on_ground}
+                "bridges",
+                bridges.run,
+                {
+                    "bridges": data / "bridges.toml",
+                    "outlines": data / "bridge-outlines.json",
+                    **on_ground,
+                },
             ),
             "staging": Step(
                 "staging",

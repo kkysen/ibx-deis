@@ -27,6 +27,7 @@ const REPO = "https://github.com/kkysen/ibx-deis";
 const DEIS = "https://ibx.mta.info/deis/";
 const PEL = "https://www.mta.info/document/114891";
 const ZONES = "https://edc.nyc/industrial-business-zones";
+const BRIDGES = "https://data.cityofnewyork.us/d/r9cu-9r7b";
 const MAPPLUTO =
   "https://www.nyc.gov/content/planning/pages/resources/datasets/mappluto-pluto-change";
 
@@ -234,6 +235,7 @@ export class Panel {
         ),
         make("li", {}, link(words.SOURCE_OSM, "https://www.openstreetmap.org/copyright")),
         make("li", {}, link(words.SOURCE_PLUTO, MAPPLUTO)),
+        make("li", {}, link(words.SOURCE_BRIDGES, BRIDGES)),
         make("li", {}, link(words.SOURCE_EDC, ZONES)),
       ),
     );

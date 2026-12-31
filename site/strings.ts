@@ -152,6 +152,7 @@ export const SOURCE_MTA = {
 };
 export const SOURCE_OSM = "© OpenStreetMap contributors";
 export const SOURCE_PLUTO = "NYC: MapPLUTO tax lot data";
+export const SOURCE_BRIDGES = "NYC: outlines of bridges, from its planimetric database";
 export const SOURCE_EDC = "NYC Economic Development Corporation: Industrial Business Zones";
 export const CODE = "Code on GitHub";
 

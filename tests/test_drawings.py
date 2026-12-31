@@ -6,7 +6,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 import pytest
-from shapely import LineString
+from shapely import LineString, box
 
 from ibx_deis.drawings import abatement, bridges, curves, fit, property, study, tunnels
 from ibx_deis.drawings.abatement import Named, Settings, Traced
@@ -272,6 +272,14 @@ def test_data_files() -> None:
     assert len(curves.load_catalog(DATA / "curves.toml")) == 13
     facts = load_toml(DATA / "drawings.toml", Facts)
     assert all("lot" in sheet["lines"] for sheet in facts["sheet"])
+
+
+def test_a_bridge_is_the_smallest_outline_at_its_spot() -> None:
+    viaduct, lead = box(0, 0, 100, 100), box(40, 40, 60, 60)
+    assert bridges.outline([viaduct, lead], (50, 50)) == lead
+    assert bridges.outline([viaduct, lead], (10, 10)) == viaduct
+    assert bridges.outline([viaduct, lead], (200, 200)) is None
+    assert bridges.path(lead).count("M") == 1
 
 
 def test_study_tracks_bend_gently_into_the_deis_tracks() -> None:

@@ -27,6 +27,8 @@ type ShapeLayer = Literal[
     "speed-limit", "curve-radii",
     "option-1-deck", "option-1-reflective", "option-1-absorptive", "option-1-cantilever",
     "option-2-deck", "option-2-reflective", "option-2-absorptive", "option-2-cantilever",
+    # The bridges in the DEIS's table that are there today.
+    "bridges-replace", "bridges-parallel", "bridges-modify",
     # What is there today.
     "existing-boxes", "existing-platforms",
     "existing-subway", "existing-subway-under", "existing-lirr", "existing-lirr-under",

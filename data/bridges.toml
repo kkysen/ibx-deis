@@ -3,6 +3,8 @@
 # `street` puts a bridge where the freight line crosses that street in OpenStreetMap.
 # `at` is a spot in EPSG:2263 feet, found from track crossings in OpenStreetMap.
 # `approximate` marks a spot the table only describes.
+# `outline = false` marks a bridge that `bridge-outlines.json` doesn't have:
+# for the two subway structures, it only has the street's bridge below.
 # `east_of` and `west_of` pick between two streets with one name.
 
 # The table doesn't say where bridge 2, "Proposed BAT - Overbuild Access", would be.
@@ -44,6 +46,7 @@ number = 7
 name = "New Utrecht Avenue Subway Over Top"
 kind = "modify"
 at = [985116, 167542]
+outline = false
 
 [[bridge]]
 number = 8
@@ -99,6 +102,7 @@ number = 16
 name = "McDonald Avenue Subway Over Top"
 kind = "modify"
 at = [990773, 167820]
+outline = false
 
 [[bridge]]
 number = 17
@@ -111,6 +115,7 @@ number = 18
 name = "Ocean Parkway"
 kind = "replace"
 street = "Ocean Parkway"
+outline = false
 
 [[bridge]]
 number = 19
@@ -284,6 +289,7 @@ number = 46
 name = "Juniper Boulevard South"
 kind = "parallel"
 street = "Juniper Boulevard South"
+outline = false
 
 [[bridge]]
 number = 47

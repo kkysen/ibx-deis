@@ -464,6 +464,19 @@ describe("a label and what it names", () => {
     expect(bullets.map(({ hover }) => hover)).toEqual(["none", "none"]);
   });
 
+  test("a bridge and its diamond are one thing", () => {
+    const title = "5. 14th Avenue: bridge to be replaced";
+    const bridge = "M600 2000L700 2000L700 2060L600 2060z";
+    const { cells } = ink({
+      ...map,
+      shapes: { "bridges-replace": [{ d: bridge, title }] },
+      marks: { "bridges-replace": [{ at: [650, 2030], label: "5", title }] },
+    });
+    const parts = cells.flat().filter((each) => each.title === title);
+    expect(parts.length).toBeGreaterThan(1);
+    expect(new Set(parts.map(({ group }) => group)).size).toBe(1);
+  });
+
   test("a label whose thing isn't on the map can't be hit", () => {
     const { cells } = ink({ ...map, shapes: {} });
     const name = cells.flat().find((each) => each.words?.text === "36 St");

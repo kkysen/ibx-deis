@@ -458,9 +458,9 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
     "places-shopping": placeItems("shopping"),
     staging: marks("staging").map((mark) => square(mark, 24)),
     "bridges-new": marks("bridges-new").map(bridge),
-    "bridges-replace": marks("bridges-replace").map(bridge),
-    "bridges-parallel": marks("bridges-parallel").map(bridge),
-    "bridges-modify": marks("bridges-modify").map(bridge),
+    "bridges-replace": marks("bridges-replace").map((mark) => tied(bridge(mark), ties.get(mark))),
+    "bridges-parallel": marks("bridges-parallel").map((mark) => tied(bridge(mark), ties.get(mark))),
+    "bridges-modify": marks("bridges-modify").map((mark) => tied(bridge(mark), ties.get(mark))),
   };
   return { items, ties };
 }

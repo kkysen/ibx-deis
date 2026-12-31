@@ -88,6 +88,7 @@ The build runs through these steps in order.
 - The MTA's IBX DEIS and its 2022 Planning and Environmental Linkages (PEL) study.
 - OpenStreetMap, © OpenStreetMap contributors, available under the Open Database License (ODbL) (https://www.openstreetmap.org/copyright).
 - NYC's MapPLUTO tax lot data.
+- Outlines of bridges from NYC's planimetric database (https://data.cityofnewyork.us/d/r9cu-9r7b).
 - Industrial Business Zone boundaries from NYCEDC, which says they are for reference only.
 - Station data from https://github.com/kkysen/mta-od-data.
 - Station outlines processed from the map in the MTA app.
