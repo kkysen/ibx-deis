@@ -1,0 +1,24 @@
+# Track centerlines in finished map pixels where the printed lines merge under other ink.
+# A box replaces just the IBX tracks inside it. At its edges the lines join the automatic trace.
+
+[[detail]]
+# Brooklyn Army Terminal, Appendix 11C page 5, and Appendix 11E page 5 south of the station marker.
+# The lettering and triangle obscure the two tracks beside the platform and the switch into the loop.
+# The yard lead follows the southeast edge of the narrow yellow building.
+box = [1620, 24485, 2300, 25000]
+seen = [
+    [[2077.6, 24485], [2064.5, 24509.6], [2054.5, 24531], [2042, 24550.7],
+     [2028.9, 24570.4], [2004.3, 24599.9], [1973.9, 24639.3], [1840, 24807]],
+    [[1702.4, 24981.3], [1687.6, 25000]],
+    [[2249.5, 24485], [2247.3, 24500], [2245.1, 24509.6], [2240.6, 24519.5],
+     [2234.5, 24529.3], [2223.8, 24540.8], [2212.8, 24550.7], [2199.6, 24560.5],
+     [2187.3, 24570.4]],
+    [[2187.3, 24570.4], [2174, 24580.2], [2163.5, 24590], [2155.4, 24599.9],
+     [2124.1, 24639.3], [2045.2, 24739.9], [1837.6, 25000]],
+    [[2187.3, 24570.4], [2178.9, 24580.2], [2172.8, 24590], [2165.2, 24599.9],
+     [2133.1, 24639.3], [2055, 24739.9], [1847.3, 25000]],
+]
+# The yellow yard covers this stretch. The visible lead lines up on both sides.
+[[detail.inferred]]
+line = [[1840, 24807], [1702.4, 24981.3]]
+title = "Brooklyn Army Terminal yard lead track. The dashed segment is an estimate of the straight line joining the visible ends where the DEIS maps' yellow yard symbol hides it."

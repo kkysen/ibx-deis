@@ -10,6 +10,7 @@ from shapely import LineString, Point, Polygon, STRtree, get_coordinates, prepar
 from shapely import box as area_of
 from shapely.geometry.base import BaseGeometry
 
+from ibx_deis.files import load_toml
 from ibx_deis.geometry import Floats, path_data, rings
 from ibx_deis.mapdata import Shape
 from ibx_deis.raster import Raster, open_raster, write_raster
@@ -19,7 +20,7 @@ from ibx_deis.trace.forms import form
 from ibx_deis.trace.hatching import hatched
 from ibx_deis.trace.platforms import island, platforms_of
 from ibx_deis.trace.signs import center_of, circle, placed, rectangles, upright
-from ibx_deis.trace.smooth import Tracks, carried_across
+from ibx_deis.trace.smooth import TrackDetails, Tracks, carried_across, with_detail
 from ibx_deis.trace.sort import Sorted, sort
 from ibx_deis.trace.stations import Proposed, load_stations
 from ibx_deis.trace.straighten import completed, evened, without_chamfers, without_spikes
@@ -35,6 +36,22 @@ CORRIDOR = np.array([[x, 0.0] for x in range(0, 6000, 10)])
 
 def box(x: int, y: int, width: int, height: int) -> str:
     return f"M{x} {y}l{width} 0 0 {height} {-width} 0z"
+
+
+def test_brooklyn_army_terminal_switch_and_yard_lead() -> None:
+    detail = load_toml(DATA / "track_details.toml", TrackDetails)["detail"][0]
+    # The trace has a gap at the switch and a false break under the station marker.
+    loop = np.array([[2078, 24495], [2078, 24410], [2249, 24410], [2249, 24585]], float)
+    leads = [np.array([[x, 24990], [x, 25010]], float) for x in (1688, 1838, 1847)]
+    broken = np.array([[2087, 24692], [2060, 24731]], float)
+    fixed = with_detail(Tracks([loop, *leads], [broken]), detail)
+    assert not fixed.under
+    lines = [LineString(line) for line in fixed.seen]
+    lines.extend(LineString(each["line"]) for each in detail["inferred"])
+    # Each track joins the loop, with no loose ends between the three approaches.
+    assert unary_union(lines).boundary.equals(
+        unary_union([Point(x, 25010) for x in (1688, 1838, 1847)] + [Point(2187.3, 24570.4)])
+    )
 
 
 def sorted_from(found: dict[Group, list[str]], leftover: Sequence[Box] = ()) -> Sorted:

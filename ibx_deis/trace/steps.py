@@ -43,6 +43,11 @@ def redrawn(data: Path, sheet_map: Step, text: Step, osm: Step, affine: Step) ->
     return Step(
         "redrawn",
         smooth.run,
-        {"sheet_map": sheet_map, "text": text, "buildings": buildings},
+        {
+            "sheet_map": sheet_map,
+            "text": text,
+            "buildings": buildings,
+            "details": data / "track_details.toml",
+        },
         {"dotted": dotted_boxes(data), "unprinted": unprinted(data / "stations.toml")},
     )

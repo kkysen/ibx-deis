@@ -25,8 +25,8 @@ from shapely import (
 )
 from shapely.geometry.base import BaseGeometry
 
-from ibx_deis.files import load_json
-from ibx_deis.geometry import Floats, TracedLayer, load_sheet_map, path_data, rings
+from ibx_deis.files import load_json, load_toml
+from ibx_deis.geometry import Floats, TracedLayer, lines_in, load_sheet_map, path_data, rings
 from ibx_deis.labels.placed import Lettering, load_unread
 from ibx_deis.mapdata import Label, Shape, ShapeLayer
 from ibx_deis.mapdata import Point as Spot
@@ -172,7 +172,9 @@ def dashes(forms: Sequence[Form]) -> list[str]:
     return out
 
 
-def ibx_tracks(shapes: Iterable[Shape]) -> tuple[list[str], list[Floats]]:
+def ibx_tracks(
+    shapes: Iterable[Shape], dotted: Sequence[Box], replaced: Sequence[Box]
+) -> tuple[list[str], list[Floats]]:
     """The dashes of the IBX's tracks in tunnels, and the middles of the other tracks."""
     outlines = [shape["d"] for shape in shapes]
     forms = [form(data) for data in outlines]
@@ -184,7 +186,14 @@ def ibx_tracks(shapes: Iterable[Shape]) -> tuple[list[str], list[Floats]]:
         corner = np.floor(points.min(axis=0)) - 4
         wide, tall = (np.ceil(points.max(axis=0)) - corner + 5).astype(int).tolist()
         lines += [line + corner for line in tracks_of(ink_of(parts, corner, (wide, tall)))]
-    return dashes([each for each in forms if each.long < DASH]), lines
+    short = [
+        each
+        for each in forms
+        if each.long < DASH
+        and not in_any(each, replaced)
+        and (each.long >= DASH / 2 or not in_any(each, dotted))
+    ]
+    return dashes(short), lines
 
 
 def corners_of(lettering: Lettering) -> Floats:
@@ -220,15 +229,63 @@ def short_freight(tracks: Iterable[Shape], beside: Floats) -> list[Floats]:
     return [line for line in lines if runs_along(line, beside, near, PIECE)]
 
 
-def in_any(shape: Shape, boxes: Sequence[Box]) -> bool:
-    x, y = form(shape["d"]).middle
+def in_any(shape: Form, boxes: Sequence[Box]) -> bool:
+    x, y = shape.middle
     return any(left < x < right and top < y < bottom for left, top, right, bottom in boxes)
 
 
 @dataclass(frozen=True)
 class Tracks:
     seen: list[Floats]
-    under: list[Floats]  # the stretches under streets, which the DEIS leaves out
+    under: list[Floats]  # stretches covered by streets or platforms
+
+
+class InferredTrack(TypedDict):
+    line: list[Spot]
+    title: str
+
+
+class TrackDetail(TypedDict):
+    box: Box
+    seen: list[list[Spot]]
+    inferred: list[InferredTrack]
+
+
+class TrackDetails(TypedDict):
+    detail: list[TrackDetail]
+
+
+def with_detail(tracks: Tracks, detail: TrackDetail) -> Tracks:
+    """Replace an ambiguous stretch of tracks with the lines read off the original sheets."""
+    area = box(*detail["box"])
+    prepare(area)
+    ends: list[Floats] = []
+
+    def outside(lines: list[Floats]) -> list[Floats]:
+        kept: list[Floats] = []
+        for line in lines:
+            edge = LineString(line)
+            if not area.intersects(edge):
+                kept.append(line)
+                continue
+            for piece in lines_in(edge.difference(area)):
+                points = get_coordinates(piece)
+                kept.append(points)
+                ends.extend(point for point in points[[0, -1]] if area.covers(Point(point)))
+        return kept
+
+    seen, under = outside(tracks.seen), outside(tracks.under)
+    for points in detail["seen"]:
+        line = np.asarray(points, float)
+        for end in (0, -1):
+            if not area.boundary.covers(Point(line[end])):
+                continue
+            # A small change in sheet alignment can move the cut along the edge.
+            near = [point for point in ends if np.linalg.norm(point - line[end]) < NEAR]
+            if len(near) == 1:
+                line[end] = near[0]
+        seen.append(line)
+    return Tracks(seen, under)
 
 
 def bridged(lines: list[Floats], over: BaseGeometry, streets: BaseGeometry) -> Tracks:
@@ -470,11 +527,9 @@ def run(inputs: Inputs, out: Path) -> None:
     # One dotted line stands for all the tracks there, and other layers draw each of them.
     settings = load_json(inputs["settings"], Settings)
     dotted = settings["dotted"]
-    dashed, ibx = ibx_tracks(
-        shape
-        for shape in red_shapes
-        if form(shape["d"]).long >= DASH / 2 or not in_any(shape, dotted)
-    )
+    details = load_toml(inputs["details"], TrackDetails)["detail"]
+    replaced = [detail["box"] for detail in details]
+    dashed, ibx = ibx_tracks(red_shapes, dotted, replaced)
     beside = np.vstack([dense(line) for line in ibx])
     yard = [squared(shape) for shape in shapes["yard"]]
     streets = unary_union([polygon_of(shape["d"]) for shape in shapes["streets"]])
@@ -482,6 +537,8 @@ def run(inputs: Inputs, out: Path) -> None:
     outlines = [*black, *(shape["d"] for name in MARKED for shape in shapes.get(name, []))]
     platforms = platforms_of(outlines, [*red.seen, *red.under], unary_union(yard))
     red = carried_across(red, [each.outline() for each in platforms])
+    for detail in details:
+        red = with_detail(red, detail)
     blocks = [polygon_of(shape["d"]) for shape in buildings]
     walls = [each.boundary.buffer(NEAR) for each in blocks]
     edges = [each.boundary.buffer(NEAR + 1) for each in yard]
@@ -536,12 +593,18 @@ def run(inputs: Inputs, out: Path) -> None:
     prepare(unknown)
     tree = STRtree(blocks)
     gaps: list[Shape] = [{"d": outline_of(part)} for part in get_parts(fringe).tolist()]
+    under: list[Shape] = [{"d": path_data(line)} for line in red.under]
+    for detail in details:
+        for inferred in detail["inferred"]:
+            under.append(
+                {"d": path_data(inferred["line"]), "title": inferred["title"], "approximate": True}
+            )
     done: dict[ShapeLayer, list[Shape]] = {
         # Under the platforms too, whose white was traced as gaps in the ground.
         "ground": [*shapes["ground"], *gaps],
         "ibx-tracks": [{"d": data} for data in [*dashed, *map(path_data, red.seen)]],
         "freight-tracks": [{"d": path_data(line)} for line in dark.seen],
-        "ibx-tracks-under": [{"d": path_data(line)} for line in red.under],
+        "ibx-tracks-under": under,
         "freight-tracks-under": [{"d": path_data(line)} for line in dark.under],
         "study-area": [{"d": dash_of(form(shape["d"]))} for shape in shapes["study-area"]],
         "no-impact": [{"d": boxed(corner, side)} for corner, side in boxes],
