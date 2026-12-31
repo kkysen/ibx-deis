@@ -26,7 +26,14 @@ and turns it into a single SVG (a scalable vector image) with real text, separat
 - Bridges to be built, replaced, or changed.
 - Possible construction staging areas.
 - Points of interest within a mile of the line, from OpenStreetMap.
-- Freight customers and sidings as of 2020, from the MTA's 2022 study, at approximate spots.
+- Freight customers and the sidings they have as of 2020, from the MTA's 2022 study,
+  with the siding tracks drawn where OpenStreetMap has them.
+- Bus routes that the DEIS has ridership forecasts for.
+- Charts of the DEIS's ridership forecasts for 2035 and 2050,
+  for IBX stations, the subway stations and entrances near them, and bus routes.
+  They cover transfers, how crowded stairs and turnstiles would be, and how many riders are on trains and buses.
+- The tracks and platforms in the MTA's 2022 study, to compare with the DEIS's.
+  This layer is hidden at first.
 - NYC's Industrial Business Zones.
 - The Temporal Separation Alternative, a variation in which freight and IBX trains share part of the corridor by time of day.
 - Estimated curve radii.
@@ -89,6 +96,8 @@ The build runs through these steps in order.
 
 - The MTA's [IBX DEIS](https://ibx.mta.info/deis/) and its 2022 [Planning and Environmental Linkages (PEL) study](https://www.mta.info/document/114891).
 - [OpenStreetMap](https://www.openstreetmap.org), [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/).
+  Which trains use each existing track, and the freight sidings, also come from OpenStreetMap.
+- Bus routes from the MTA's [bus routes data](https://data.ny.gov/d/bzwk-3hb4).
 - NYC's [MapPLUTO](https://www.nyc.gov/content/planning/pages/resources/datasets/mappluto-pluto-change) tax lot data.
 - Outlines of bridges from NYC's [planimetric database](https://data.cityofnewyork.us/d/r9cu-9r7b).
 - [Industrial Business Zone](https://edc.nyc/industry/industrial/nyc-industrial-business-zones) boundaries from NYCEDC, which says they are for reference only.
@@ -120,6 +129,8 @@ On it, you can:
   (a rectangle covering the same area as the DEIS's own station sheet).
 - Turn layers on and off.
 - Tap or hover over something to see what it is.
+- Click a station, a subway entrance, or a bus route to see its ridership forecasts
+  for 2035, 2050, or both, and for the morning rush, the evening rush, or both.
 - Save the current view as an SVG or PNG.
 - Download the full map as an SVG or PNG.
 
