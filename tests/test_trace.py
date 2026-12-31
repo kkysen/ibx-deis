@@ -25,6 +25,7 @@ from ibx_deis.trace.smooth import (
     Tracks,
     border_dashes,
     carried_across,
+    ibx_tracks,
     with_detail,
 )
 from ibx_deis.trace.sort import Sorted, sort
@@ -345,3 +346,11 @@ def test_the_border_has_the_dashes_that_line_up_and_not_the_walls() -> None:
     joined_on: Shape = {"d": "M200 0L222 0L222 4L212 4L212 64L211 64L211 4L200 4z"}
     found = border_dashes([*dashes, *thin_dashes, wall], [joined_on, letter])
     assert len(found) == 10
+
+
+def test_a_scrap_of_a_dot_is_no_dash() -> None:
+    dash, dotted = box(0, 0, 25, 4), box(100, 0, 10, 10)
+    scrap = "M200 0l26 0 -8 15 -10 0z"
+    track = box(0, 100, 400, 4)
+    marks, _, _ = ibx_tracks([{"d": each} for each in (dash, dotted, scrap, track)], [], [])
+    assert len(marks) == 2

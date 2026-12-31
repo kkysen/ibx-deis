@@ -111,6 +111,8 @@ AROUND = (
 )
 
 DASH = 45  # pixels: shorter pieces of an IBX track are dashes, where it is in a tunnel
+SQUARE = 12  # pixels: the longest mark of a dotted line, which can be as wide as it is long
+WIDEST = 8  # pixels: wider than any longer mark
 SQUARISH = 1.6  # a dash shorter than this many times its width could point either way
 BESIDE = 130  # pixels: how far from the IBX's tracks the freight tracks can be
 SHORTEST = 48  # pixels: a shorter piece of freight track is something else, such as a letter
@@ -194,6 +196,11 @@ def dashes(forms: Sequence[Form]) -> list[str]:
     return out
 
 
+def is_scrap_of_dot(shape: Form) -> bool:
+    """Whether a red mark is what shows of a noise impact's dot under others, and not a dash."""
+    return shape.long > SQUARE and shape.wide > WIDEST
+
+
 def ibx_tracks(
     shapes: Iterable[Shape], dotted: Sequence[Box], replaced: Sequence[Box]
 ) -> tuple[list[str], list[Floats], list[Floats]]:
@@ -213,7 +220,7 @@ def ibx_tracks(
         lines += [line + corner for line in tracks_of(ink_of(parts, corner, (wide, tall)))]
     short = [each for each in forms if each.long < DASH and not in_any(each, replaced)]
     pieces = [each for each in short if each.long >= DASH / 2 and in_any(each, dotted)]
-    marks = [each for each in short if not in_any(each, dotted)]
+    marks = [each for each in short if not in_any(each, dotted) and not is_scrap_of_dot(each)]
     return dashes(marks), [rings(dash_of(each))[0] for each in pieces], lines
 
 
