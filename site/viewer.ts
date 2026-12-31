@@ -26,6 +26,23 @@ export interface Events {
   whole: () => void;
 }
 
+// How long after a tap its click can come, in milliseconds.
+const CLICK_AFTER = 500;
+
+/**
+ * Drops the click that a browser sends just after a tap, if it isn't on the map.
+ * What the tap opened can be under the finger by then, and would get the click.
+ */
+function keepClick(box: HTMLElement, tap: PointerEvent): void {
+  const drop = (click: MouseEvent) => {
+    if (click.timeStamp - tap.timeStamp > CLICK_AFTER) return;
+    if (click.target instanceof Node && box.contains(click.target)) return;
+    click.stopImmediatePropagation();
+    click.preventDefault();
+  };
+  window.addEventListener("click", drop, { capture: true, once: true });
+}
+
 export class Viewer {
   #camera: Camera = { left: 0, top: 0, scale: 1 };
   #sharp = 0; // the scale that there are tiles just for
@@ -317,6 +334,7 @@ export class Viewer {
       const pressed = this.#pressed;
       this.#pressed = undefined;
       if (event.type === "pointerup" && pressed && !pressed.moved) {
+        if (event.pointerType !== "mouse") keepClick(box, event);
         this.events.tap(this.#at(event), event.pointerType !== "mouse");
       }
     };

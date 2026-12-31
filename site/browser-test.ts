@@ -320,6 +320,43 @@ const checks: [string, () => Promise<void>][] = [
     },
   ],
   [
+    "a tap's own click doesn't press what the tap opened",
+    async () => {
+      const page = await open(390, 844, "#view=2018,24758,500");
+      const { x, y } = await middle(page);
+      const close = page.getByRole("button", { name: words.CLOSE_PANEL });
+      // The browser sends the click at once or a moment later, so this sends it at the worst time.
+      const late = (wait: number) =>
+        page.evaluate(
+          async ([x, y, wait]) => {
+            const touch = { bubbles: true, pointerId: 9, pointerType: "touch", isPrimary: true };
+            const at = { ...touch, clientX: x, clientY: y };
+            const canvas = document.elementFromPoint(x, y);
+            // Browsers refuse this for a finger that they don't know of.
+            Element.prototype.setPointerCapture = () => undefined;
+            canvas?.dispatchEvent(new PointerEvent("pointerdown", at));
+            canvas?.dispatchEvent(new PointerEvent("pointerup", at));
+            const panel = document.querySelector<HTMLElement>("#panel");
+            while (panel?.hidden) await new Promise(requestAnimationFrame);
+            await new Promise((done) => setTimeout(done, wait));
+            const tab = document.querySelector("nav button");
+            tab?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+          },
+          [x - 2.3, y + 34.3, wait] as const,
+        );
+      await late(0); // the first time, this also waits for the forecasts
+      if (await close.isVisible()) await close.tap();
+      await page.keyboard.press("Escape");
+      await settle(page);
+      await late(0);
+      assert.ok(await close.isVisible(), "the tap's own click closed the panel");
+      await page.waitForTimeout(600);
+      await page.getByRole("button", { name: "Stations" }).tap();
+      await close.waitFor({ state: "hidden" });
+      await page.close();
+    },
+  ],
+  [
     "the smallest of the areas on top of each other is the one that's clicked",
     async () => {
       const page = await open(1300, 850, "#view=1545,25015,1500");
