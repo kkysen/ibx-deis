@@ -3,7 +3,9 @@ import type { Header } from "../map/ink.ts";
 import type { SwitchId } from "../map/layers.ts";
 import type { MapData, Point } from "../map/mapdata.ts";
 import { render } from "../map/render.ts";
+import { FONT } from "../map/text.ts";
 import { iconButton, make } from "./dom.ts";
+import { Overview } from "./overview.ts";
 import { type Format, Panel } from "./panel.ts";
 import { download, FONTS, fontCss, svgBlob, toPng } from "./save.ts";
 import * as words from "./strings.ts";
@@ -43,6 +45,7 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
       status.hidden = false;
     },
   });
+  const overview = new Overview(map);
   const status = make("p", { id: "loading", role: "status", hidden: true }, words.LOAD_FAILED);
   const stations = alongLine(map.stations);
   const tooltip = new Tooltip(box);
@@ -88,7 +91,7 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
     viewer.outline([]);
   };
 
-  const viewer = new Viewer(box, canvas, tiles, [map.width, map.height], {
+  const viewer = new Viewer(box, canvas, tiles, overview, [map.width, map.height], {
     moved: () => {
       hideTooltip();
       drawBar();
@@ -101,9 +104,18 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
       // Safari refuses more than 100 changes to the address in 30 seconds.
       written = window.setTimeout(() => history.replaceState(null, "", `#${toHash(state)}`), 300);
     },
-    tap: (at, touch) => point(at, touch ? 16 : 5),
+    tap: (at, touch) => {
+      const station = overview.stationAt(at, viewer.camera);
+      if (station) choose(slug(station.name));
+      else point(at, touch ? 16 : 5);
+    },
     hover: (at) => {
-      if (at) point(at, 5);
+      const station = at && overview.stationAt(at, viewer.camera);
+      box.classList.toggle("over-station", station !== undefined);
+      if (station) {
+        hideTooltip();
+        tooltip.show(station.name, at);
+      } else if (at) point(at, 5);
       else hideTooltip();
     },
     enter: () => point(viewer.middle, 16, words.NOTHING_HERE),
@@ -122,7 +134,9 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
     if (now === showing) return;
     showing = now;
     tiles.show(shown);
-    if (now === AT_FIRST) void overview().then((image) => showing === now && tiles.whole(image));
+    overview.show(shown);
+    if (now === AT_FIRST)
+      void picture("overview.webp").then((image) => showing === now && tiles.whole(image));
     viewer.refresh();
   };
 
@@ -165,12 +179,15 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
     viewer.resize();
     viewer.show(viewer.whole);
   };
+  const choose = (station: string) => {
+    change({ station });
+    viewer.resize();
+    goToStation();
+  };
   const panel = new Panel(stations, {
     station: (station) => {
-      if (!station) return wholeLine();
-      change({ station });
-      viewer.resize();
-      goToStation();
+      if (station) choose(station);
+      else wholeLine();
     },
     sheet: (only) => {
       if (only) change({ sheet: true });
@@ -217,14 +234,19 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
     else if (!panel.navigation.element.hidden) panel.navigation.close();
   });
   follow(false);
+  void picture("context.webp").then((image) => {
+    overview.context = image;
+    viewer.redraw();
+  });
+  // Until then, the stations' names are in another font.
+  void document.fonts.load(`bold 1em ${FONT}`).then(() => viewer.redraw());
 }
 
 const AT_FIRST = JSON.stringify([[...hiddenLayers(HIDDEN_AT_FIRST)], undefined]);
 
-/** The finished picture of the whole map with the layers that show at first. */
-async function overview(): Promise<ImageBitmap> {
-  const found = await fetch("overview.webp");
-  if (!found.ok) throw new Error(`overview.webp: ${found.status}`);
+async function picture(file: string): Promise<ImageBitmap> {
+  const found = await fetch(file);
+  if (!found.ok) throw new Error(`${file}: ${found.status}`);
   return createImageBitmap(await found.blob());
 }
 

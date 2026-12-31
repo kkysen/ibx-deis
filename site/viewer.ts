@@ -6,21 +6,15 @@
 
 import type { Box } from "../map/boxes.ts";
 import type { Point } from "../map/mapdata.ts";
+import type { Overview } from "./overview.ts";
 import { type Outlined, outline } from "./painter.ts";
-import { type Tiles, WHOLE } from "./tiles.ts";
+import { type Camera, type Tiles, WHOLE } from "./tiles.ts";
 import type { View } from "./view.ts";
 
 const AHEAD = 0.5; // of the window: how far past its edges to have tiles ready
 const SETTLE = 100; // ms
 const MOST = 6; // screen pixels per map pixel
 const TAP = 8; // px
-
-/** Where the window's corner is on the map, and screen pixels per map pixel. */
-interface Camera {
-  left: number;
-  top: number;
-  scale: number;
-}
 
 export interface Events {
   moved: () => void; // on every frame of a gesture
@@ -49,6 +43,7 @@ export class Viewer {
     private readonly box: HTMLElement,
     canvas: HTMLCanvasElement,
     private readonly tiles: Tiles,
+    private readonly overview: Overview,
     private readonly page: Point,
     private readonly events: Events,
   ) {
@@ -74,6 +69,10 @@ export class Viewer {
 
   get scale(): number {
     return this.#camera.scale;
+  }
+
+  get camera(): Camera {
+    return this.#camera;
   }
 
   get view(): View {
@@ -189,7 +188,9 @@ export class Viewer {
     const { left, top, scale } = this.#camera;
     const device = scale * devicePixelRatio;
     const sharp = this.tiles.draw(this.#canvas, { left, top, scale: device });
+    this.overview.streets(this.#canvas, { left, top, scale: device });
     outline(this.#canvas, this.#outlined, { left, top, scale: device }, devicePixelRatio);
+    this.overview.line(this.#canvas, { left, top, scale: device }, devicePixelRatio);
     const busy = String(!sharp);
     if (this.box.ariaBusy !== busy) this.box.ariaBusy = busy;
     if (device === this.#sharp) return;

@@ -283,6 +283,22 @@ const checks: [string, () => Promise<void>][] = [
     },
   ],
   [
+    "tapping a station on the whole line goes to it",
+    async () => {
+      const page = await open(390, 844);
+      const { x, y } = await middle(page);
+      const [cx, cy, span] = view(page);
+      const { at, id } = station("Utica");
+      const scale = 390 / span;
+      await page.touchscreen.tap(x + (at[0] - cx) * scale, y + (at[1] - cy) * scale);
+      await settle(page);
+      assert.ok(hash(page).includes(`station=${id}`), hash(page));
+      const [nowX, nowY, nowSpan] = view(page);
+      assert.ok(Math.hypot(nowX - at[0], nowY - at[1]) < 5 && nowSpan < 3000);
+      await page.close();
+    },
+  ],
+  [
     "hover shows what a thing is",
     async () => {
       const [staging] = map.marks.staging ?? [];
@@ -354,6 +370,11 @@ const checks: [string, () => Promise<void>][] = [
       assert.deepEqual(await wide(), [390, 390, 390]);
       assert.equal(await page.locator("#panel").isVisible(), false);
       await shot(page, "phone");
+      const covered = await page.evaluate(() => {
+        const map = document.getElementById("map")?.getBoundingClientRect();
+        return map ? innerHeight - map.height : innerHeight;
+      });
+      assert.equal(covered, 0, "something takes room from the map");
       await page.getByRole("button", { name: words.STATIONS, exact: true }).tap();
       assert.deepEqual(await wide(), [390, 390, 390]);
       const inner = await page.evaluate(() => {

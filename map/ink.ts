@@ -58,6 +58,7 @@ export interface Header {
   height: number;
   feet_per_pixel: number;
   stations: Station[];
+  route: string; // path data of the IBX's tracks
   sheets: Box[];
   styles: Style[];
   layers: LayerId[][]; // hiding any one of a group hides what's in it
@@ -73,6 +74,9 @@ const UNDER_THE_POINTER: ReadonlySet<LayerId> = new Set<LayerId>([
   "existing-subway-names",
   "existing-lirr-names",
 ]);
+
+/** Together, these are the whole line. */
+const ROUTE = ["ibx-tracks", "ibx-tracks-under", "study-tracks", "eny-tracks"] as const;
 
 const DECK = "url(#deck)";
 
@@ -248,6 +252,9 @@ export function ink(map: MapData): { header: Header; cells: Ink[][] } {
       height: map.height,
       feet_per_pixel: map.feet_per_pixel,
       stations: map.stations,
+      route: ROUTE.flatMap((name) => map.shapes[name] ?? [])
+        .map(({ d }) => d)
+        .join(""),
       sheets: map.sheets,
       styles: inks.styles,
       layers: inks.layers,
