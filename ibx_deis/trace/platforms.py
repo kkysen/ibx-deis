@@ -23,6 +23,7 @@ BESIDE = 14.0  # pixels: how far from a track a platform can be
 AROUND = 30.0  # pixels: how far from a track its outline can be
 FULL = (185.0, 240.0)  # pixels: how long a platform is
 PART = 95.0  # pixels: the shortest piece of one to look for the rest of
+STATION = 300.0  # pixels: how far from a station's marker the middle of its platform can be
 WIDE = (4.1, 21.0)  # pixels: how wide it is
 NARROW = 3.5  # pixels: the same for a piece of one, which dots can cut lengthwise
 FILLED = 0.55  # the least of a strip that has to be inside the outline
@@ -185,7 +186,10 @@ def whole_strip(piece: Polygon, spaces: STRtree) -> Strip | None:
 
 
 def platforms_of(
-    outlines: Sequence[str], tracks: Sequence[Floats], yard: BaseGeometry
+    outlines: Sequence[str],
+    tracks: Sequence[Floats],
+    yard: BaseGeometry,
+    stations: Sequence[Spot],
 ) -> list[Strip]:
     """Every platform along the tracks, from what is printed in black and red."""
     near = STRtree([LineString(line) for line in tracks])
@@ -199,7 +203,11 @@ def platforms_of(
         if any(done.contains(space.representative_point()) for done in taken):
             continue
         strip = whole_strip(space, tree)
-        if strip is not None:
+        if strip is None:
+            continue
+        # The space between two tracks can be as long and wide as a platform.
+        middle = strip.outline().centroid
+        if any(middle.distance(Point(at)) < STATION for at in stations):
             out.append(grown(strip, BREAK + STROKE))
             taken.append(out[-1].outline())
     return out

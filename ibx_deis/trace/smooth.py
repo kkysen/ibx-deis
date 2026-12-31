@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from itertools import combinations
 from pathlib import Path
 from typing import TypedDict
@@ -51,6 +51,7 @@ from ibx_deis.trace.straighten import (
 from ibx_deis.trace.streets import Name, mended
 from ibx_deis.trace.tracks import (
     GAP,
+    LOOK,
     End,
     Key,
     between,
@@ -73,6 +74,8 @@ ASIDE = 8.0  # pixels: the most that it steps aside in a short gap
 SLANT = 0.06  # and in a long one, for each pixel of it
 ACROSS = 0.12  # and under a platform, where an end on each side already shows that it goes on
 THINNED = 20  # pixels: how much of a track's end a platform that is drawn partly over it thins
+EASE = 120  # pixels past a platform that a track led around it takes to get back to its own line
+LEVEL = 0.3  # pixels: how much closer to a platform than its farthest a track beside it can be
 MOSTLY = 0.4  # the least of a stretch that has to be covered
 LONGEST_WALL = 200  # pixels
 BITE = 14  # pixels: the widest bite that a letter takes out of a shape
@@ -95,6 +98,10 @@ NEAR = 5.0  # pixels: ink this close to the edge of something known is part of i
 THIN = 1.0  # pixels: half the width of a line that is only a wall or an outline
 SPECK = 12.0  # square pixels: less ink than this is nothing
 REDRAWN = "redrawn.json"
+AROUND = (
+    "IBX alignment. This dashed stretch is an estimate: the Draft EIS maps draw this track "
+    "running through the platform, so we moved it to run beside it."
+)
 
 DASH = 45  # pixels: shorter pieces of an IBX track are dashes, where it is in a tunnel
 SQUARISH = 1.6  # a dash shorter than this many times its width could point either way
@@ -175,8 +182,11 @@ def dashes(forms: Sequence[Form]) -> list[str]:
 
 def ibx_tracks(
     shapes: Iterable[Shape], dotted: Sequence[Box], replaced: Sequence[Box]
-) -> tuple[list[str], list[Floats]]:
-    """The dashes of the IBX's tracks in tunnels, and the middles of the other tracks."""
+) -> tuple[list[str], list[Floats], list[Floats]]:
+    """The dashes of the IBX's tracks in tunnels, and the middles of the other tracks.
+
+    Between those are the short pieces of track that show next to a dotted line.
+    """
     outlines = [shape["d"] for shape in shapes]
     forms = [form(data) for data in outlines]
     long = [i for i, each in enumerate(forms) if each.long >= DASH]
@@ -187,14 +197,10 @@ def ibx_tracks(
         corner = np.floor(points.min(axis=0)) - 4
         wide, tall = (np.ceil(points.max(axis=0)) - corner + 5).astype(int).tolist()
         lines += [line + corner for line in tracks_of(ink_of(parts, corner, (wide, tall)))]
-    short = [
-        each
-        for each in forms
-        if each.long < DASH
-        and not in_any(each, replaced)
-        and (each.long >= DASH / 2 or not in_any(each, dotted))
-    ]
-    return dashes(short), lines
+    short = [each for each in forms if each.long < DASH and not in_any(each, replaced)]
+    pieces = [each for each in short if each.long >= DASH / 2 and in_any(each, dotted)]
+    marks = [each for each in short if not in_any(each, dotted)]
+    return dashes(marks), [rings(dash_of(each))[0] for each in pieces], lines
 
 
 def corners_of(lettering: Lettering) -> Floats:
@@ -239,6 +245,7 @@ def in_any(shape: Form, boxes: Sequence[Box]) -> bool:
 class Tracks:
     seen: list[Floats]
     under: list[Floats]  # stretches covered by streets or platforms
+    around: list[Floats] = field(default_factory=list)  # led around a platform drawn over them
 
 
 class InferredTrack(TypedDict):
@@ -291,7 +298,9 @@ def with_detail(tracks: Tracks, detail: TrackDetail) -> Tracks:
     near = [area.distance(LineString(line)) < NEAR for line in seen]
     smooth = iter(eased([line for line, is_near in zip(seen, near, strict=True) if is_near]))
     return Tracks(
-        [next(smooth) if is_near else line for line, is_near in zip(seen, near, strict=True)], under
+        [next(smooth) if is_near else line for line, is_near in zip(seen, near, strict=True)],
+        under,
+        tracks.around,
     )
 
 
@@ -338,10 +347,50 @@ def bridged(lines: list[Floats], over: BaseGeometry, streets: BaseGeometry) -> T
     return Tracks(seen, [between(finished[a], finished[b]) for a, b in hidden])
 
 
+def led_around(
+    platform: Polygon, first: Floats, second: Floats
+) -> tuple[Floats, Floats, Floats] | None:
+    """What to keep of two tracks that a platform is drawn between, and the way around its side.
+
+    Each track starts at the platform, and one of them has to run beside it for a while,
+    which shows the side to go on along, and how far from it.
+    """
+    corners = get_coordinates(platform.minimum_rotated_rectangle)[:3]
+    sides = np.diff(corners, axis=0)
+    size = np.linalg.norm(sides, axis=1)
+    way = sides[size.argmax()] / size.max()
+    middle = (corners[0] + corners[2]) / 2
+    long, half = float(size.max()) / 2, float(size.min()) / 2
+    for beside, other, is_first in ((first, second, True), (second, first, False)):
+        ahead = way if (other[-1] - beside[-1]) @ way > 0 else -way
+        aside = np.array([-ahead[1], ahead[0]])
+        along, off = (beside - middle) @ ahead, (beside - middle) @ aside
+        clear = (np.abs(along) < long) & (np.abs(off) > half)
+        if np.count_nonzero(clear) < LOOK:
+            continue
+        far = float(off[clear][np.abs(off[clear]).argmax()])
+        start = int(np.flatnonzero(clear & (np.abs(off - far) < LEVEL))[0])
+        past = np.flatnonzero((other - middle) @ ahead > long + EASE)
+        if not len(past):
+            continue
+        kept, rest = beside[start:], other[past[0] :]
+        corner = middle + ahead * long + aside * far
+        turn = End((0, True), corner, ahead)
+        path = np.vstack((kept[:1], between(turn, end_of([rest], (0, False), 0)), rest[:1]))
+        return (kept, rest, path) if is_first else (rest, kept, path[::-1])
+    return None
+
+
 def carried_across(tracks: Tracks, platforms: Sequence[Polygon]) -> Tracks:
-    """The tracks with their gaps filled where the DEIS draws a platform on top of one."""
+    """The tracks with their gaps filled where the DEIS draws a platform on top of one.
+
+    One that runs beside the platform before it crosses it is led around it,
+    since a track can't go through a platform. Any other goes on under it.
+    """
     lines = [dense(line) for line in tracks.seen]
-    under = list(tracks.under)
+    under, around = list(tracks.under), list(tracks.around)
+    # These already go on, under a street.
+    bridged_ends = [Point(line[end]) for line in under for end in (0, -1)]
     joined_up: set[int] = set()
     for platform in platforms:
         beside = [
@@ -349,7 +398,8 @@ def carried_across(tracks: Tracks, platforms: Sequence[Polygon]) -> Tracks:
             for i, line in enumerate(lines)
             for last in (False, True)
             if len(line) > 2 * THINNED
-            and platform.distance(Point(spot_of(lines, (i, last)))) < NEAR
+            and platform.distance(spot := Point(spot_of(lines, (i, last)))) < NEAR
+            and not any(spot.distance(end) < 1 for end in bridged_ends)
         ]
         for a, b in combinations(beside, 2):
             gap = LineString([spot_of(lines, a), spot_of(lines, b)])
@@ -359,6 +409,13 @@ def carried_across(tracks: Tracks, platforms: Sequence[Polygon]) -> Tracks:
             ends = end_of([first, second], (0, False), 0), end_of([first, second], (1, False), 0)
             if mismatch(*ends, CURVES, max(ASIDE, ACROSS * gap.length)) == np.inf:
                 continue
+            detour = led_around(platform, first, second)
+            if detour is not None:
+                for (i, last), whole in zip((a, b), detour[:2], strict=True):
+                    lines[i] = inward(whole, last=last)
+                joined_up |= {a[0], b[0]}
+                around.append(detour[2])
+                break
             path = dense(between(*ends))
             covered = np.flatnonzero(intersects_xy(platform, path[:, 0], path[:, 1]))
             if not len(covered):
@@ -376,7 +433,7 @@ def carried_across(tracks: Tracks, platforms: Sequence[Polygon]) -> Tracks:
     for i in range(len(lines)):
         if i not in joined_up:
             lines[i] = tracks.seen[i]
-    return Tracks(lines, under)
+    return Tracks(lines, under, around)
 
 
 def off_walls(lines: list[Floats], walls: STRtree, yard: STRtree) -> list[Floats]:
@@ -536,13 +593,14 @@ def run(inputs: Inputs, out: Path) -> None:
     dotted = settings["dotted"]
     details = load_toml(inputs["details"], TrackDetails)["detail"]
     replaced = [detail["box"] for detail in details]
-    dashed, ibx = ibx_tracks(red_shapes, dotted, replaced)
+    dashed, pieces, ibx = ibx_tracks(red_shapes, dotted, replaced)
     beside = np.vstack([dense(line) for line in ibx])
     yard = [squared(shape) for shape in shapes["yard"]]
     streets = unary_union([polygon_of(shape["d"]) for shape in shapes["streets"]])
-    red = bridged(ibx, over, streets)
+    red = bridged([*ibx, *pieces], over, streets)
     outlines = [*black, *(shape["d"] for name in MARKED for shape in shapes.get(name, []))]
-    platforms = platforms_of(outlines, [*red.seen, *red.under], unary_union(yard))
+    at_stations = [station["at"] for station in sheet_map["stations"]]
+    platforms = platforms_of(outlines, [*red.seen, *red.under], unary_union(yard), at_stations)
     red = carried_across(red, [each.outline() for each in platforms])
     for detail in details:
         red = with_detail(red, detail)
@@ -603,6 +661,7 @@ def run(inputs: Inputs, out: Path) -> None:
     tree = STRtree(blocks)
     gaps: list[Shape] = [{"d": outline_of(part)} for part in get_parts(fringe).tolist()]
     under: list[Shape] = [{"d": path_data(line)} for line in red.under]
+    under += [{"d": path_data(line), "title": AROUND, "approximate": True} for line in red.around]
     for detail in details:
         for inferred in detail["inferred"]:
             under.append(

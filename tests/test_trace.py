@@ -160,12 +160,14 @@ def test_a_bitten_platform_is_a_straight_strip() -> None:
     top = [(x, 7 + 3 * (x // 10 % 2)) for x in range(2, 204, 5)]
     bottom = [(x, 18 - 3 * (x // 15 % 2)) for x in range(203, 1, -5)]
     data = path_data(outer, close=True) + path_data([*top, *bottom], close=True)
-    [strip] = platforms_of([data], [np.array([(-50.0, 0.0), (300.0, 0.0)])], Point(900, 900))
+    tracks, nowhere = [np.array([(-50.0, 0.0), (300.0, 0.0)])], Point(900, 900)
+    [strip] = platforms_of([data], tracks, nowhere, [(200, 50)])
     corners = strip.outline()
     assert len(corners.exterior.coords) == 5
     assert abs(np.array(corners.bounds) - [1, 6, 204, 19]).max() < 1.5
     # The gap between two tracks, with nothing printed around it, isn't one.
-    assert platforms_of([], [np.array([(0.0, 0.0), (300.0, 0.0)])], Point(900, 900)) == []
+    assert platforms_of([data], tracks, nowhere, [(900, 50)]) == []
+    assert platforms_of([], tracks, nowhere, [(200, 50)]) == []
 
 
 def test_symbols_are_whole_again() -> None:
@@ -288,6 +290,27 @@ def test_a_platform_that_is_not_printed_goes_between_the_tracks() -> None:
     np.testing.assert_allclose((top, bottom), (42.8, 57.2), atol=0.1)
     with pytest.raises(ValueError, match="no two tracks"):
         island(tracks[:1], (120, 50), (430, 50))
+
+
+def test_a_track_that_a_platform_is_drawn_over_goes_around_it() -> None:
+    platform = area_of(100, -5, 300, 5)
+    beside = np.array([(0.0, 6.5), (150, 6.5), (200, 4.5)])
+    beyond = np.array([(299.0, -4.0), (600, -40)])
+    led = carried_across(Tracks([beside, beyond], []), [platform])
+    assert led.under == []
+    [around] = led.around
+    assert not LineString(around).intersects(platform)
+    first, second = led.seen
+    assert not LineString(first).intersects(platform)
+    np.testing.assert_allclose((first[-1], second[0]), (around[0], around[-1]))
+
+
+def test_a_track_that_goes_on_under_a_street_is_left_alone() -> None:
+    platform = area_of(100, -5, 200, 5)
+    left, right = np.array([(0.0, 0), (101, 0)]), np.array([(199.0, 8), (300, 8)])
+    under = np.array([(101.0, 0), (130, 0)])
+    assert carried_across(Tracks([left, right], [under]), [platform]).around == []
+    assert len(carried_across(Tracks([left, right], [under]), [platform]).under) == 1
 
 
 def test_a_track_goes_on_under_a_platform_drawn_over_it() -> None:
