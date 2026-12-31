@@ -75,12 +75,11 @@ def test_first_pass_drops_the_pair_that_disagrees() -> None:
 
 
 @pytest.mark.parametrize("needs_retry", [False, True])
-def test_registration_uses_full_resolution_only_if_needed(
+def test_registration_repairs_only_the_missing_overlap(
     monkeypatch: pytest.MonkeyPatch, needs_retry: bool
 ) -> None:
-    sheets = [sheet("11C", 5), sheet("11C", 6)]
+    sheets = [sheet("11C", page) for page in (5, 6, 7)]
     points = np.random.default_rng(0).uniform(0, 100, (20, 2))
-    pair = Pair(0, 1, points, points - [50, 0])
     half = Features(points, np.empty((20, 128), np.float32))
     full = Features(points, np.empty((20, 128), np.float32))
     color = np.zeros((100, 100, 3), np.uint8)
@@ -97,7 +96,8 @@ def test_registration_uses_full_resolution_only_if_needed(
         return color
 
     def match(details: Sequence[register.Detail], i: int, j: int) -> register.Match:
-        trusted = not needs_retry or details[i].features is full
+        pair = Pair(i, j, points, points - [50, 0])
+        trusted = i == 0 or not needs_retry or details[i].features is details[j].features is full
         candidates = pair if trusted else Pair(i, j, points[:0], points[:0])
         return register.Match(candidates, pair if trusted else None)
 
@@ -107,7 +107,7 @@ def test_registration_uses_full_resolution_only_if_needed(
     monkeypatch.setattr(register, "match", match)
     places, _ = register.place({f"sheet-{item.name}": DATA for item in sheets}, sheets)
 
-    np.testing.assert_allclose(places, [[1, 0, 0], [1, 50, 0]], atol=1e-6)
+    np.testing.assert_allclose(places, [[1, 0, 0], [1, 50, 0], [1, 100, 0]], atol=1e-6)
     assert detected == ([1, 1] if needs_retry else [])
 
 

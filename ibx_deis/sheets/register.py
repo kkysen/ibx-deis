@@ -4,7 +4,7 @@ Positions are solved in pixels of an Appendix 11C sheet, whose scale is the same
 """
 
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -176,10 +176,21 @@ def residual(places: Floats, pair: Pair) -> Floats:
     return (one[0] * pair.a + one[1:]) - (two[0] * pair.b + two[1:])
 
 
-def first_pass(pairs: list[Pair], sheets: Sequence[Sheet]) -> Floats:
+def first_pass(
+    pairs: list[Pair],
+    sheets: Sequence[Sheet],
+    repair: Callable[[list[Pair]], list[Pair]] | None = None,
+) -> Floats:
     """Place the sheets by the trusted pairs, dropping the worst until the rest agree."""
     while True:
-        places = solve(pairs, sheets)
+        try:
+            places = solve(pairs, sheets)
+        except IncompleteRegistration:
+            repaired = repair(pairs) if repair is not None else []
+            if not repaired:
+                raise
+            pairs = [*pairs, *repaired]
+            continue
         errors = [float(np.median(np.abs(residual(places, pair)))) for pair in pairs]
         worst = int(np.argmax(errors))
         if errors[worst] < 1.5:
@@ -255,35 +266,69 @@ def read_detail(inputs: Inputs, sheet: Sheet) -> Detail:
     return Detail(sheet, gray.astype(np.uint8, copy=False), features)
 
 
-def align(sheets: Sequence[Sheet], details: Sequence[Detail]) -> tuple[Floats, list[Pair]]:
+def repair_connections(
+    inputs: Inputs, details: Sequence[Detail], matches: list[Match]
+) -> Callable[[list[Pair]], list[Pair]]:
+    """Prepare to recover only overlaps that join disconnected groups of sheets."""
+    full_details = list(details)
+    searched: set[int] = set()
+    retried: set[int] = set()
+
+    def repair(pairs: list[Pair]) -> list[Pair]:
+        groups = list(range(len(details)))
+
+        def join(i: int, j: int) -> None:
+            old, new = groups[j], groups[i]
+            groups[:] = [new if group == old else group for group in groups]
+
+        for pair in pairs:
+            join(pair.i, pair.j)
+        recovered: list[Pair] = []
+        for index, result in enumerate(matches):
+            i, j = result.candidates.i, result.candidates.j
+            if groups[i] == groups[j] or index in retried:
+                continue
+            one, two = details[i].sheet, details[j].sheet
+            if one.appendix == two.appendix != "11C":
+                continue  # These pairs can only contribute after the first placement.
+            retried.add(index)
+            for page in (i, j):
+                if page not in searched:
+                    detail = details[page]
+                    sheet = detail.sheet
+                    frame = sheet.frame
+                    full = find(
+                        read_color(inputs[f"sheet-{sheet.name}"], frame), *frame[:2], shrink=1
+                    )
+                    full_details[page] = Detail(sheet, detail.gray, full)
+                    searched.add(page)
+            repaired = match(full_details, i, j)
+            if repaired.trusted is not None:
+                matches[index] = repaired
+                recovered.append(repaired.trusted)
+                join(i, j)
+                print(f"Recovered sheet overlap {one.name} to {two.name}", flush=True)
+        return recovered
+
+    return repair
+
+
+def place(inputs: Inputs, sheets: Sequence[Sheet]) -> tuple[Floats, list[Pair]]:
+    details = [read_detail(inputs, sheet) for sheet in sheets]
     n = len(sheets)
     todo = [(i, j) for i in range(n) for j in range(i + 1, n) if can_overlap(sheets[i], sheets[j])]
     with ThreadPoolExecutor(WORKERS) as pool:
         working = [pool.submit(match, details, i, j) for i, j in todo]
         matches = [work.result() for work in working]
-    places = first_pass([m.trusted for m in matches if m.trusted], sheets)
+    trusted = [m.trusted for m in matches if m.trusted]
+    repair = repair_connections(inputs, details, matches)
+    places = first_pass([*trusted, *repair(trusted)], sheets, repair)
     pairs: list[Pair] = []
     # Now every overlapping pair counts, by its matches near where the first pass puts them.
     for _ in range(3):
         pairs = [p for m in matches if (p := agreeing(places, m.candidates))]
         places = solve(pairs, sheets)
     return places, pairs
-
-
-def place(inputs: Inputs, sheets: Sequence[Sheet]) -> tuple[Floats, list[Pair]]:
-    details = [read_detail(inputs, sheet) for sheet in sheets]
-    try:
-        return align(sheets, details)
-    except IncompleteRegistration as error:
-        print(f"{error}; retrying sheet registration at full resolution", flush=True)
-
-    # Work on one image at a time and keep the grayscale images already loaded for overlap checks.
-    for i, detail in enumerate(details):
-        sheet = detail.sheet
-        frame = sheet.frame
-        full = find(read_color(inputs[f"sheet-{sheet.name}"], frame), *frame[:2], shrink=1)
-        details[i] = Detail(sheet, detail.gray, full)
-    return align(sheets, details)
 
 
 def run(inputs: Inputs, out: Path) -> None:
