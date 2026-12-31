@@ -9,13 +9,14 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { chromium, type Download, type Page } from "playwright-core";
-import { busTags } from "../map/buses.ts";
 import { rings } from "../map/cut.ts";
 import type { Ink } from "../map/ink.ts";
-import { SWITCHES } from "../map/layers.ts";
+import { BUS, LIRR, SWITCHES } from "../map/layers.ts";
 import type { MapData, Peak, Point, Year } from "../map/mapdata.ts";
+import { routeColor } from "../map/render.ts";
+import { routesIn, tagsAlong } from "../map/tags.ts";
 import { boldWidth } from "../map/text.ts";
-import { fullness, routesIn } from "./forecasts.ts";
+import { fullness, type Network } from "./forecasts.ts";
 import * as words from "./strings.ts";
 import { HIDDEN_AT_FIRST, isOption, slug } from "./view.ts";
 
@@ -825,10 +826,20 @@ const checks: [string, () => Promise<void>][] = [
   [
     "clicking a street that buses run on shows their riders",
     async () => {
-      const streets = map.shapes["bus-routes"] ?? [];
-      const nowhere = { tracks: [], taken: [], page: [map.width, map.height] as const };
-      const [name] = busTags(streets, nowhere, boldWidth);
-      assert.ok(name);
+      const streets = (map.shapes["bus-routes"] ?? []).map(({ d, title = "" }) => ({
+        d,
+        names: routesIn(title),
+      }));
+      const size = [map.width, map.height] as const;
+      const around = { apart: 1300, tracks: [], taken: [], page: size };
+      const [tag] = tagsAlong(
+        streets.filter(({ names }) => names.length === 1),
+        around,
+        boldWidth,
+      );
+      assert.ok(tag);
+      const [left, top, right, bottom] = tag.box;
+      const name = { at: [(left + right) / 2, (top + bottom) / 2], title: `${tag.name} bus` };
       const link = `#view=${name.at.map(Math.round).join(",")},800`;
       const page = await open(1300, 850, `${link}&hide=bus-routes`);
       const tooltip = page.locator("#tooltip");
@@ -846,6 +857,49 @@ const checks: [string, () => Promise<void>][] = [
       await shot(again, "bus");
       await page.close();
       await again.close();
+    },
+  ],
+  [
+    "pointing at a route's name highlights all of it",
+    async () => {
+      const network = async (name: string): Promise<Network> =>
+        Bun.file(join(DIST, folder, name)).json();
+      const signs = [...(await network("buses.json")).signs, ...(await network("rail.json")).signs];
+      for (const [line, title, color] of [
+        ["bus B103", "B103 bus", BUS.color],
+        ["subway F", "F train", routeColor("F")],
+        ["lirr Atlantic Branch", "LIRR Atlantic Branch", LIRR],
+      ] as const) {
+        const its = signs.filter((sign) => sign.line === line);
+        const [left, top, right, bottom] = its[Math.floor(its.length / 2)]?.box ?? [0, 0, 0, 0];
+        const at = [(left + right) / 2, (top + bottom) / 2].map(Math.round);
+        const page = await open(1300, 850, `#view=${at.join(",")},4000`);
+        const { x, y } = await middle(page);
+        // How much of the map is in the line's own color.
+        const colored = () =>
+          page.evaluate((wanted) => {
+            const canvas = document.querySelector<HTMLCanvasElement>("#map canvas");
+            const copy =
+              canvas && new OffscreenCanvas(canvas.width, canvas.height).getContext("2d");
+            if (!copy) throw new Error("there's no map");
+            copy.drawImage(canvas, 0, 0);
+            const { data } = copy.getImageData(0, 0, canvas.width, canvas.height);
+            const rgb = [1, 3, 5].map((i) => Number.parseInt(wanted.slice(i, i + 2), 16));
+            let count = 0;
+            for (let i = 0; i < data.length; i += 4) {
+              if (rgb.every((value, k) => Math.abs(value - (data[i + k] ?? 0)) < 6)) count++;
+            }
+            return count;
+          }, color);
+        const before = await colored();
+        await page.mouse.move(x, y, { steps: 3 });
+        await page.locator("#tooltip").filter({ hasText: title }).waitFor();
+        await settle(page);
+        const after = await colored();
+        assert.ok(after > before + 1000, `${line}: ${before} pixels, and then ${after}`);
+        await shot(page, `line-${line.split(" ")[0]}`);
+        await page.close();
+      }
     },
   ],
   [

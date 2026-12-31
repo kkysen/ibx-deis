@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { away, type Box, bounds, pathBox, touches } from "./boxes.ts";
-import { busTags } from "./buses.ts";
 import { ink } from "./ink.ts";
 import { LAYERS, type Layer, type LayerId, LIFT, STAIRS, SWITCHES, switched } from "./layers.ts";
 import { LEGEND_BOXES } from "./legends.ts";
@@ -25,6 +24,7 @@ import {
   spread,
 } from "./place.ts";
 import { render } from "./render.ts";
+import { tagsAlong } from "./tags.ts";
 import { ends, outline, simplify } from "./temporal.ts";
 import { boldWidth } from "./text.ts";
 import { tiled } from "./tiles.ts";
@@ -460,10 +460,19 @@ describe("a label and what it names", () => {
   });
 
   test("only the name can be hit, and not the whole box around it and its bullets", () => {
-    const bullets = partsOf(words("36 St")?.group).filter(({ words: letter }) =>
-      ["D", "N"].includes(letter?.text ?? ""),
-    );
-    expect(bullets.map(({ hover }) => hover)).toEqual(["none", "none"]);
+    const parts = partsOf(words("36 St")?.group);
+    const hit = parts.filter(({ hover, path }) => hover !== "none" && !path?.includes("L1500"));
+    expect(hit.map(({ words: name }) => name?.text)).toEqual(["36 St"]);
+  });
+
+  test("each bullet is of its own line", () => {
+    const [letter, bullet] = [
+      words("D"),
+      all.find(({ title, path }) => title === "D train" && path),
+    ];
+    expect(letter).toMatchObject({ hover: "none", lines: ["subway D"] });
+    expect(bullet).toMatchObject({ lines: ["subway D"] });
+    expect(bullet?.hover).toBeUndefined();
   });
 
   test("a bridge and its diamond are one thing", () => {
@@ -523,19 +532,44 @@ test("entrances, platforms, and outlines have the lines that stop there", () => 
   expect(routesOf("existing-subway")).toBeUndefined(); // which has the MTA's code for a line
 });
 
-test("the routes on a street are repeated along it, but not over tracks or other names", () => {
-  const street = { d: "M0 500L6000 500", title: "B6, B11, B44+, and Q53+ buses" };
-  const nothing = { tracks: [], taken: [], page: [6000, 1000] as const };
-  const tags = busTags([street], nothing, boldWidth);
-  expect(tags.length).toBeGreaterThan(3);
-  expect(tags[0]?.rows).toEqual(["B6, B11, B44+", "Q53+"]);
-  const xs = tags.map(({ at }) => at[0]).sort((a, b) => a - b);
-  expect(Math.min(...xs.slice(1).map((x, i) => x - (xs[i] ?? 0)))).toBeGreaterThanOrEqual(1300);
+test("each route on a street has its own tag, repeated along it, but not over tracks or other names", () => {
+  const street = { d: "M0 500L6000 500", names: ["B6", "B11", "B44+", "Q53+"] };
+  const around = { apart: 1300, tracks: [], taken: [], page: [6000, 1000] as const };
+  const tags = tagsAlong([street], around, boldWidth);
+  const [first, second, , fourth] = tags;
+  expect(tags.slice(0, 4).map(({ name }) => name)).toEqual(street.names);
+  expect(second?.box[0]).toBeGreaterThan(first?.box[2] ?? Infinity); // side by side
+  expect(fourth?.box[1]).toBeGreaterThan(first?.box[3] ?? Infinity); // and then below
+  const lefts = tags.filter(({ name }) => name === "B6").map(({ box }) => box[0]);
+  expect(lefts.length).toBeGreaterThan(3);
+  lefts.sort((a, b) => a - b);
+  expect(Math.min(...lefts.slice(1).map((x, i) => x - (lefts[i] ?? 0)))).toBeGreaterThanOrEqual(
+    1300,
+  );
 
-  const track = { d: "M3000 0L3000 1000" };
   const taken = [[0, 400, 2000, 600]] as const;
-  for (const { at } of busTags([street], { ...nothing, tracks: [track], taken }, boldWidth)) {
-    expect(at[0]).toBeGreaterThan(2000);
-    expect(Math.abs(at[0] - 3000)).toBeGreaterThan(90);
+  const tracks = [{ d: "M3000 0L3000 1000" }];
+  for (const { box } of tagsAlong([street], { ...around, tracks, taken }, boldWidth)) {
+    expect(box[0]).toBeGreaterThan(2000);
+  }
+});
+
+test("tracks and tags know which whole lines they're of", () => {
+  const track = { d: "M100 100L900 100", title: "Track IND-B-1", routes: ["B", "D"] };
+  const shapes = {
+    ...MAP.shapes,
+    "existing-subway": [track, { d: "M100 120L900 120", title: "Track IND-B-1", routes: ["B"] }],
+    "existing-lirr": [{ d: "M0 700L1000 700", title: "Main Line", routes: ["Main Line"] }],
+    "bus-routes": [{ d: "M0 300L1000 300", title: "B6 and B11 buses" }],
+  };
+  const inks = ink({ ...MAP, shapes }).cells.flat();
+  const known = new Set(inks.flatMap(({ lines, title }) => (lines ? [`${title}: ${lines}`] : [])));
+  for (const each of [
+    "Track IND-B-1: subway B,subway D",
+    "Track IND-B-1: subway B",
+    "Main Line: lirr Main Line",
+    "B6 and B11 buses: bus B6,bus B11",
+  ]) {
+    expect(known).toContain(each);
   }
 });

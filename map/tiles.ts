@@ -16,21 +16,18 @@ interface Pile {
 
 /**
  * The same drawing. Shapes that overlap stay apart, in order, since joined ones cut holes in each other.
- * So do those with labels, to be highlighted with them.
+ * So do those with labels, to be highlighted with them, and tracks with other trains.
  */
 export function tiled(shapes: readonly Tied[]): Tied[] {
-  const tiles = new Map<
-    string,
-    { title: string | undefined; of: string | undefined; piles: Pile[] }
-  >();
-  for (const { d, title, of } of shapes) {
+  const tiles = new Map<string, Pick<Tied, "title" | "of" | "routes"> & { piles: Pile[] }>();
+  for (const { d, title, of, routes } of shapes) {
     const box = pathBox(d);
     const x = Math.floor((box[0] + box[2]) / 2 / TILE);
     const y = Math.floor((box[1] + box[3]) / 2 / TILE);
-    const key = `${x} ${y} ${title ?? ""} ${of ?? ""}`;
+    const key = `${x} ${y} ${title ?? ""} ${of ?? ""} ${routes ?? ""}`;
     let tile = tiles.get(key);
     if (!tile) {
-      tile = { title, of, piles: [] };
+      tile = { ...(title && { title }), ...(of && { of }), ...(routes && { routes }), piles: [] };
       tiles.set(key, tile);
     }
     // Above the last pile with something under it.
@@ -44,7 +41,7 @@ export function tiled(shapes: readonly Tied[]): Tied[] {
       piles.push({ paths: [d], boxes: [box] });
     }
   }
-  return [...tiles.values()].flatMap(({ title, of, piles }) =>
-    piles.map(({ paths }) => ({ d: paths.join(""), ...(title && { title }), ...(of && { of }) })),
+  return [...tiles.values()].flatMap(({ piles, ...rest }) =>
+    piles.map(({ paths }) => ({ d: paths.join(""), ...rest })),
   );
 }

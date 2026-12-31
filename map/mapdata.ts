@@ -112,6 +112,7 @@ export interface Shape {
   d: string;
   title?: string;
   approximate?: boolean;
+  routes?: string[];
 }
 
 export interface Mark {

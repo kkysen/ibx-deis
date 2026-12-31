@@ -1,8 +1,8 @@
 import { type Box, shared, touches } from "../map/boxes.ts";
 import type { Header } from "../map/ink.ts";
-import { BUS, type SwitchId } from "../map/layers.ts";
+import { BUS, LIRR, type SwitchId } from "../map/layers.ts";
 import type { Forecasts, MapData, Point } from "../map/mapdata.ts";
-import { render } from "../map/render.ts";
+import { render, routeColor } from "../map/render.ts";
 import { FONT } from "../map/text.ts";
 import {
   capture,
@@ -16,9 +16,9 @@ import {
 } from "./analytics.ts";
 import { button, iconButton, make } from "./dom.ts";
 import { file, newerFiles, switchTo } from "./files.ts";
-import { busesOf, mayHaveTables, type Street, type Subject, subjectOf } from "./forecasts.ts";
+import { busesOf, mayHaveTables, type Network, type Subject, subjectOf } from "./forecasts.ts";
 import { Overview } from "./overview.ts";
-import { type Found, frame, type Outlined } from "./painter.ts";
+import type { Found, Outlined } from "./painter.ts";
 import { type Format, Panel } from "./panel.ts";
 import { download, FONTS, fontCss, svgBlob, toPng } from "./save.ts";
 import * as words from "./strings.ts";
@@ -48,6 +48,13 @@ const NEAR_FEET = 5280; // across the shorter side, up to which the map is zoome
 
 /** How long the pointer has to stay on a thing before its tables show, in milliseconds. */
 const PREVIEW_AFTER = 150;
+
+/** How a whole line is highlighted. */
+function styleOf(line: string): { color: string; width: number } {
+  if (line.startsWith("bus ")) return BUS;
+  const color = line.startsWith("subway ") ? routeColor(line.slice("subway ".length)) : LIRR;
+  return { color, width: 4.5 };
+}
 
 /** The map itself, which only saving a picture needs. */
 async function wholeMap(): Promise<MapData> {
@@ -119,35 +126,64 @@ function start(
     });
     return forecasts;
   };
-  let streets: Promise<Street[]> | undefined;
-  /** The whole paths of some bus routes, unless they're hidden. */
-  const pathsOf = async (routes: readonly string[]): Promise<Outlined[]> => {
-    if (!routes.length || state.hidden.has("bus-routes")) return [];
-    streets ??= file("buses.json").then((found) => found.json());
-    const all = await streets.catch((): Street[] => {
-      streets = undefined; // so that it's asked for again
-      return [];
+  const networks = new Map<string, Promise<Network>>();
+  const network = async (name: "buses" | "rail"): Promise<Network> => {
+    const asked = networks.get(name) ?? file(`${name}.json`).then((found) => found.json());
+    networks.set(name, asked);
+    return asked.catch(() => {
+      networks.delete(name); // so that it's asked for again
+      return { parts: [], signs: [] };
     });
-    return all
-      .filter((street) => street.routes.some((route) => routes.includes(route)))
-      .flatMap(({ path, tags }): Outlined[] => [
-        { path, at: [0, 0], line: BUS },
-        ...tags.map((over): Outlined => ({ path: frame(over), at: [0, 0], over })),
-      ]);
+  };
+  /** The whole of some bus routes or rail lines, unless they're hidden. */
+  const pathsOf = async (lines: readonly string[]): Promise<Outlined[]> => {
+    const wanted = new Set(lines);
+    const hidden = hiddenLayers(state.hidden);
+    const named = (start: string) => lines.some((line) => line.startsWith(start));
+    const has = [
+      ...(named("bus ") && !hidden.has("bus-routes") ? [network("buses")] : []),
+      ...(named("subway ") || named("lirr ") ? [network("rail")] : []),
+    ];
+    return (await Promise.all(has)).flatMap(({ parts, signs }): Outlined[] => [
+      ...parts.flatMap(({ path, lines: its }): Outlined[] => {
+        const line = its.find((each) => wanted.has(each));
+        return line ? [{ path, at: [0, 0], line: styleOf(line) }] : [];
+      }),
+      ...signs.map(({ line, ...over }): Outlined => {
+        return { path: wanted.has(line) ? over.path : "", at: [0, 0], over };
+      }),
+    ]);
   };
   let buses: readonly Outlined[] = [];
   let pointed: readonly Outlined[] = [];
-  /** Outlines what's pointed at or selected, and the bus routes that the tables are about. */
-  const outline = (shapes = pointed) => {
-    pointed = shapes;
-    viewer.outline([...buses, ...pointed]);
+  let through: readonly Outlined[] = []; // the whole lines of what's pointed at
+  let followed = ""; // which lines those are
+  const draw = () => viewer.outline([...buses, ...through, ...pointed]);
+  /** Outlines what's pointed at or selected, with the whole lines it's of. */
+  const outline = (found?: Pick<Found, "shapes" | "lines">) => {
+    pointed = found?.shapes ?? [];
+    const lines = found?.lines ?? [];
+    const now = lines.join();
+    if (now !== followed) {
+      followed = now;
+      through = [];
+      if (now) {
+        void pathsOf(lines).then((paths) => {
+          if (now !== followed) return;
+          through = paths;
+          draw();
+        });
+      }
+    }
+    draw();
   };
+  /** Outlines the bus routes that the tables are about. */
   const outlineBuses = async (routes: readonly string[]) => {
     const now = tables;
-    const paths = await pathsOf(routes);
+    const paths = await pathsOf(routes.map((route) => `bus ${route}`));
     if (now !== tables) return;
     buses = paths;
-    outline();
+    draw();
   };
   /** What's pointed at, if it has tables. They show in place of the others for as long as it is. */
   let preview: Subject | undefined;
@@ -238,7 +274,7 @@ function start(
     }
     const { title, routes, layers } = found;
     if (!selected) {
-      outline(found.shapes);
+      outline(found);
       tooltip.show(title, at, { routes });
     }
     const all = mayHaveTables(layers) ? await loadForecasts().catch(() => undefined) : undefined;
@@ -265,7 +301,7 @@ function start(
     selected = { title, layers, routes, spot: spot.at };
     state = { ...state, selected: spot };
     write();
-    outline(found.shapes);
+    outline(found);
     follow();
     const own = asked;
     void showTables().then((any) => any && own === asked && openTables(spot.at));
@@ -309,7 +345,7 @@ function start(
       void showTables();
     }
     tooltip.hide();
-    outline([]);
+    outline();
   };
 
   const viewer = new Viewer(box, canvas, tiles, overview, [map.width, map.height], {

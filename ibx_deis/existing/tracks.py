@@ -8,6 +8,7 @@ Both have small jogs and coarse corners, which `eased` takes out.
 import json
 import math
 from collections import defaultdict
+from itertools import groupby
 from pathlib import Path
 from typing import Literal
 
@@ -17,7 +18,7 @@ from scipy.linalg import solveh_banded
 from scipy.spatial import cKDTree
 from shapely import LineString, Point, Polygon, STRtree, box, prepare
 from shapely.geometry.base import BaseGeometry
-from shapely.ops import unary_union
+from shapely.ops import substring, unary_union
 
 from ibx_deis.existing import app, rail
 from ibx_deis.geometry import (
@@ -25,6 +26,7 @@ from ibx_deis.geometry import (
     Affine,
     Floats,
     Layers,
+    dense,
     joined_lines,
     load_affine,
     load_registration,
@@ -33,7 +35,9 @@ from ibx_deis.geometry import (
     touches_page,
 )
 from ibx_deis.mapdata import Shape, ShapeLayer
+from ibx_deis.sources import rail_routes
 from ibx_deis.sources.osm import Way
+from ibx_deis.sources.rail_routes import LIRR
 from ibx_deis.step import Inputs
 from ibx_deis.trace.centerline import corners_of
 from ibx_deis.trace.tracks import Key, chains
@@ -44,6 +48,9 @@ type System = Literal["subway", "lirr"]
 NEAR = 16  # map pixels: tracks this close to each other are the same one
 ABOVE_NEAR = 6  # how close an OpenStreetMap track has to be to say that the app's is above ground
 SHORTEST = 30  # map pixels, of OpenStreetMap track that the app is missing
+SAMPLE = 6  # map pixels between the places where the closest track is looked up
+USED_REACH = 24  # how close that has to be
+SHORTEST_USE = 60  # a shorter part is of the same trains as what it's in
 
 # All in map pixels, except the angle and the stiffness.
 TOUCH = 0.6  # ends this close to a track are on it
@@ -249,12 +256,69 @@ def eased(lines: list[Floats]) -> list[Floats]:
     return out
 
 
-def line_shapes(lines: Lines, title: str = "") -> list[Shape]:
-    return [shape_of(np.array(line.coords), title) for line in lines]
+class Users:
+    """Which trains use each part of a track, going by the closest one in OpenStreetMap."""
+
+    def __init__(self, tracks: list[tuple[list[str], Floats]]) -> None:
+        points = [dense(line, SAMPLE) for _, line in tracks]
+        self.routes = [routes for routes, _ in tracks]
+        self.whose = np.repeat(np.arange(len(tracks)), [len(each) for each in points])
+        self.tree = cKDTree(np.vstack(points)) if points else None
+
+    def split(self, line: LineString) -> list[tuple[list[str], LineString]]:
+        """The line's parts, each with its routes."""
+        if self.tree is None:
+            return [([], line)]
+        count = max(1, round(line.length / SAMPLE))
+        spots = [line.interpolate((i + 0.5) / count, normalized=True) for i in range(count)]
+        far, near = self.tree.query([(spot.x, spot.y) for spot in spots])
+        found = [
+            self.routes[self.whose[k]] if away < USED_REACH else []
+            for away, k in zip(far.tolist(), near.tolist(), strict=True)
+        ]
+        # Where tracks cross or part, a few points are closer to the other one.
+        runs = [(routes, len(list(same))) for routes, same in groupby(found)]
+        least = SHORTEST_USE / SAMPLE
+        kept: list[tuple[list[str], int]] = []
+        for i, (routes, length) in enumerate(runs):
+            if kept and (routes == kept[-1][0] or (length < least and i < len(runs) - 1)):
+                kept[-1] = (kept[-1][0], kept[-1][1] + length)
+            elif len(kept) == 1 and kept[0][1] < least:
+                kept[0] = (routes, kept[0][1] + length)
+            else:
+                kept.append((routes, length))
+        ends = np.cumsum([0] + [length for _, length in kept]) / count
+        return [
+            (routes, LineString(substring(line, start, end, normalized=True).coords))
+            for (routes, _), start, end in zip(kept, ends, ends[1:], strict=False)
+        ]
+
+
+def used(shape: Shape, routes: list[str]) -> Shape:
+    return {**shape, "routes": routes} if routes else shape
+
+
+def line_shapes(lines: Lines, users: Users, title: str = "") -> list[Shape]:
+    return [
+        used(shape_of(np.array(part.coords), title), routes)
+        for line in lines
+        for routes, part in users.split(line)
+    ]
+
+
+def lirr_line(tags: dict[str, str], routes: list[str]) -> str:
+    """The LIRR line that a track is of. Some have other names, or none."""
+    name = tags.get("name", "").removeprefix("LIRR ")
+    return name if name in LIRR.values() else next(iter(routes), "")
 
 
 def subway_tracks(
-    tracks: list[app.Track], affine: Affine, size: tuple[int, int], above: Lines, below: Lines
+    tracks: list[app.Track],
+    affine: Affine,
+    size: tuple[int, int],
+    above: Lines,
+    below: Lines,
+    users: Users,
 ) -> tuple[list[Shape], list[Shape]]:
     """The app's tracks, with OpenStreetMap's where it has none, above ground and under it.
 
@@ -285,13 +349,13 @@ def subway_tracks(
                     (out_above, line.difference(under)),
                 ]
             for out, part in split:
-                out += line_shapes([p for p in joined_lines(part) if p.length > 1], title)
+                out += line_shapes([p for p in joined_lines(part) if p.length > 1], users, title)
     near = unary_union(covered)
     prepare(near)
     for out, lines in ((out_above, above), (out_below, below)):
         for line in lines:
             parts = joined_lines(line.difference(near))
-            out += line_shapes([p for p in parts if p.length > SHORTEST])
+            out += line_shapes([p for p in parts if p.length > SHORTEST], users)
     return out_above, out_below
 
 
@@ -310,7 +374,8 @@ def run(inputs: Inputs, out: Path) -> None:
     size = page_size(load_registration(inputs["registration"]))
     known = app.load(inputs["app"])
     shapes: dict[ShapeLayer, list[Shape]] = {"existing-lirr": [], "existing-lirr-under": []}
-    subway: list[tuple[bool, Floats]] = []
+    subway: list[tuple[Way, Floats]] = []
+    routes = rail_routes.load(inputs["routes"])
     lirr: list[tuple[Way, Floats]] = []
 
     platforms = outlines(known["platforms"], affine)
@@ -326,7 +391,7 @@ def run(inputs: Inputs, out: Path) -> None:
         if way["kind"] == "track":
             owner = system(tags)
             if owner == "subway":
-                subway.append((is_under(tags), points))
+                subway.append((way, points))
             elif owner == "lirr":
                 lirr.append((way, points))
         elif is_rail_platform(way):
@@ -338,16 +403,25 @@ def run(inputs: Inputs, out: Path) -> None:
         closed = way["xy"][0] == way["xy"][-1]
         layer: ShapeLayer = "existing-lirr-under" if is_under(way["tags"]) else "existing-lirr"
         ends = points[:-1] if closed else points
-        shapes[layer].append(shape_of(ends, way["tags"].get("name", ""), close=closed))
+        line = lirr_line(way["tags"], routes.get(way["id"], []))
+        title = line or way["tags"].get("name", "")
+        shapes[layer].append(used(shape_of(ends, title, close=closed), [line] if line else []))
     drawn += [shape_of(points, name, close=True) for name, points in platforms]
     shapes["existing-platforms"] = drawn
     shapes["existing-boxes"] = [
         shape_of(points, name, close=True) for name, points in outlines(known["stations"], affine)
     ]
     ground: dict[bool, Lines] = {False: [], True: []}
-    for (under, _), points in zip(subway, eased([points for _, points in subway]), strict=True):
-        ground[under].append(LineString(points))
-    above, below = subway_tracks(known["tracks"], affine, size, ground[False], ground[True])
+    smooth = eased([points for _, points in subway])
+    for (way, _), points in zip(subway, smooth, strict=True):
+        ground[is_under(way["tags"])].append(LineString(points))
+    users = Users(
+        [
+            (routes.get(way["id"], []), points)
+            for (way, _), points in zip(subway, smooth, strict=True)
+        ]
+    )
+    above, below = subway_tracks(known["tracks"], affine, size, ground[False], ground[True], users)
     shapes["existing-subway"], shapes["existing-subway-under"] = above, below
     layers: Layers = {"shapes": shapes, "marks": {}}
     (out / "layers.json").write_text(json.dumps(layers))

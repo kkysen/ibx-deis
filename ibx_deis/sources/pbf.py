@@ -1,4 +1,4 @@
-"""Nodes and ways, straight from an OpenStreetMap extract.
+"""Nodes, ways, and relations, straight from an OpenStreetMap extract.
 
 The usual libraries hand over every node or way as an object of its own, or keep the places
 of every node in the file, which takes a gigabyte for the state.
@@ -23,6 +23,7 @@ type Which = NDArray[np.bool_]
 UNITS = 1e-9  # degrees
 PADDING = bytes(16)  # so that reading a number at the end of a block stays inside it
 WAY = 3 << 3 | 2  # the byte that starts a way in a group
+RELATION = 4 << 3 | 2  # and a relation
 ID, KEYS, VALUES, REFS = 1, 2, 3, 8  # the fields of a way
 
 
@@ -227,3 +228,34 @@ def ways_of(group: bytes) -> Ways:
         here[left] = np.where(key & 7 == 2, after + value, after)
         left = left[here[left] < stop[left]]
     return Ways(raw, ids, found[KEYS], found[VALUES], found[REFS])
+
+
+class Relation(NamedTuple):
+    tags: dict[str, str]
+    ways: list[int]  # the ids of those in it
+
+
+def relation_of(data: bytes, strings: list[bytes]) -> Relation:
+    parts = {key: np.frombuffer(part, np.uint8) for key, _, part in fields(data) if part}
+    lists = {key: numbers_in(part)[0] for key, part in parts.items() if key in (2, 3, 9, 10)}
+    none = np.zeros(0, np.int64)
+    pairs = zip(lists.get(2, none).tolist(), lists.get(3, none).tolist(), strict=True)
+    ids, kinds = np.cumsum(signed(lists.get(9, none))), lists.get(10, none)
+    return Relation(
+        {strings[k].decode(): strings[v].decode() for k, v in pairs}, ids[kinds == 1].tolist()
+    )
+
+
+def relations(extract: Path, having: bytes) -> Iterator[Relation]:
+    """The relations of an extract in the blocks that have a string, which are after all else."""
+    with extract.open("rb") as file:
+        for data in unpacked(file):
+            groups = [part for key, _, part in fields(data) if key == 2 and part[0] == RELATION]
+            if not groups:
+                continue
+            strings = next(
+                [s for _, _, s in fields(part)] for key, _, part in fields(data) if key == 1
+            )
+            if having in strings:
+                for group in groups:
+                    yield from (relation_of(each, strings) for _, _, each in fields(group))

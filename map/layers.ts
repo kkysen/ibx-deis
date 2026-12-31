@@ -3,7 +3,6 @@
  * The drawing, its legends, and the page's list of layers all come from this table.
  */
 
-import { TAG } from "./buses.ts";
 import type { PlaceKind, ShapeLayer } from "./mapdata.ts";
 import type { Attributes } from "./svg.ts";
 
@@ -47,7 +46,7 @@ export interface Layer {
 }
 
 const SUBWAY = "#0039a6";
-const LIRR = "#008577";
+export const LIRR = "#008577";
 const IBX = "#e60000";
 /** The IBX's color on the route map at https://ibx.mta.info. */
 export const IBX_PINK = "#f04e98";
@@ -443,7 +442,6 @@ const TABLE = [
     id: "bus-routes",
     name: "Bus routes",
     group: "existing",
-    style: { "font-weight": "bold", "font-size": TAG.font, fill: BUS.color },
     parts: [
       {
         from: "bus-routes",

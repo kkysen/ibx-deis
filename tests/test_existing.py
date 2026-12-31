@@ -4,10 +4,13 @@ import re
 from pathlib import Path
 
 import numpy as np
+import pytest
 from shapely import LineString, Point
 
 from ibx_deis.existing import app, stops, tracks
 from ibx_deis.geometry import Affine, Floats
+from ibx_deis.sources import rail_routes
+from ibx_deis.sources.pbf import Relation
 
 DATA = Path(__file__).parent.parent / "data"
 SAME = Affine(np.array([[1.0, 0, 0], [0, 1, 0]]))
@@ -41,7 +44,7 @@ def test_openstreetmap_fills_in_where_the_app_has_no_track() -> None:
     above = [LineString([(10, 50), (210, 50)])]
     below = [LineString([(210, 50), (400, 50)])]
     found: list[app.Track] = [{"route": "X-1", "line": [(100, 52), (300, 52)]}]
-    shown, hidden = tracks.subway_tracks(found, SAME, (500, 100), above, below)
+    shown, hidden = tracks.subway_tracks(found, SAME, (500, 100), above, below, tracks.Users([]))
     assert [shape.get("title") for shape in shown] == ["Track X-1", None]
     assert [shape.get("title") for shape in hidden] == ["Track X-1", None]
 
@@ -101,3 +104,33 @@ def test_corner() -> None:
     where: app.Entrance = {"at": (0, 0), "corner": "NE", "streets": ("4th Ave", "86th St")}
     assert stops.corner_of(where) == ", NE corner of 4th Ave and 86th St"
     assert stops.corner_of({"at": (0, 0)}) == ""
+
+
+def test_a_track_is_split_where_its_trains_change() -> None:
+    users = tracks.Users(
+        [
+            (["B", "D"], np.array([(0.0, 0), (500, 0)])),
+            (["B"], np.array([(500.0, 0), (1000, 0)])),
+            (["L"], np.array([(250.0, -300), (250, 300)])),  # which only crosses it
+        ]
+    )
+    [first, second] = users.split(LineString([(0, 2), (1000, 2)]))
+    assert (first[0], second[0]) == (["B", "D"], ["B"])
+    assert first[1].length == pytest.approx(500, abs=10)
+    assert users.split(LineString([(0, 90), (100, 90)]))[0][0] == []
+
+
+def test_which_trains_use_a_track() -> None:
+    def relation(route: str, name: str, ref: str = "") -> Relation:
+        return Relation({"type": "route", "route": route, "name": name, "ref": ref}, [1])
+
+    found = [
+        relation("subway", "NYCS - 6 Train (am rush): Pelham Bay Park", "<6>"),
+        relation("subway", "NYCS - 4 Train (late nights): Woodlawn", "4"),
+        relation("subway", "PATH: Hoboken", "H"),
+        relation("bus", "NYCS - Bus", "B"),
+    ]
+    assert rail_routes.by_track(found) == {1: ["6"]}
+    port = "LIRR Port Washington Branch: New York Penn <=> Port Washington"
+    both = [relation("train", port), relation("railway", "Long Island Main Line")]
+    assert rail_routes.by_track(both) == {1: ["Main Line"]}

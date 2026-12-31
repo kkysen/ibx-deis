@@ -47,7 +47,11 @@ def existing(
     return Existing(
         stops=Step("stops", stops.run_stops, {"stations": stations, "osm": osm, **placed}),
         layers={
-            "tracks": Step("existing-tracks", tracks.run, {"osm": osm, "app": app, **placed}),
+            "tracks": Step(
+                "existing-tracks",
+                tracks.run,
+                {"osm": osm, "app": app, "routes": fetched.rail_routes, **placed},
+            ),
             "entrances": Step("entrances", stops.run_entrances, doors),
             "freight-customers": Step(
                 "freight-customers",

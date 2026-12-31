@@ -1,6 +1,5 @@
 /** Finds what the DEIS forecasts for a thing on the map. */
 
-import type { Box } from "../map/boxes.ts";
 import type { LayerId } from "../map/layers.ts";
 import type {
   Doorway,
@@ -16,6 +15,8 @@ import type {
   Year,
 } from "../map/mapdata.ts";
 import { isIn } from "../map/place.ts";
+import { routesIn } from "../map/tags.ts";
+import type { Sign } from "./painter.ts";
 
 /** What the tables are about: an IBX station, a subway station, only one entrance of it, or the buses on a street. */
 export type Subject =
@@ -52,11 +53,10 @@ const nearest = <Thing>(things: readonly Thing[], distance: (thing: Thing) => nu
     undefined,
   );
 
-/** A street that buses run on, or several with the same ones. */
-export interface Street {
-  path: string;
-  routes: string[];
-  tags: Box[]; // the signs with its routes
+/** The bus routes or the rail lines on the map, each as every part that it runs on. */
+export interface Network {
+  parts: { path: string; lines: readonly string[] }[]; // as `Ink.lines` has them
+  signs: (Sign & { line: string })[]; // with their names
 }
 
 /** Whether something in these layers could have tables. */
@@ -68,9 +68,6 @@ export function busesOf({ near }: Pick<Forecasts, "near">, subject: Subject): re
   if (subject.kind === "ibx") return near[subject.name] ?? [];
   return subject.kind === "buses" ? subject.routes : [];
 }
-
-/** The routes in a street's hover text, such as `B6 and B44+ buses`. */
-export const routesIn = (title: string): string[] => title.match(/[A-Z]+\d+\+?/g) ?? [];
 
 /**
  * What to show tables about, if there are any for what's at this point of the map.

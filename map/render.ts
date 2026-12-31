@@ -1,7 +1,6 @@
 /** Draws the map as SVG. */
 
 import { around, type Box, bounds, inside, overlap, pathBox, touches } from "./boxes.ts";
-import { type BusTag, busTags, TAG } from "./buses.ts";
 import {
   BUS,
   DECK_PATTERN,
@@ -11,6 +10,7 @@ import {
   LAYERS,
   type LayerId,
   LIFT,
+  LIRR,
   OFF_AT_FIRST,
   type Part,
   PLACE_BACK,
@@ -27,6 +27,7 @@ import {
   type PlaceKind,
   type Point,
   SHAPE_LAYERS,
+  type Shape,
   type ShapeLayer,
   type Stretch,
 } from "./mapdata.ts";
@@ -48,6 +49,7 @@ import {
   stationOf,
 } from "./place.ts";
 import { type Attributes, attributes, type Element, serialize } from "./svg.ts";
+import { routesIn, TAG, type Tag, tagsAlong } from "./tags.ts";
 import { ends, outline } from "./temporal.ts";
 import { boldWidth, FONT, type Measure } from "./text.ts";
 import { stopKey, type Tied, type Ties, tiesOf } from "./ties.ts";
@@ -81,6 +83,7 @@ export interface Item {
   box: () => Box;
   label?: true; // which is no use cut in half
   routes?: readonly string[]; // the subway lines that stop at it
+  lines?: readonly string[]; // the whole lines it's of, to highlight them: `bus B6`, `subway B`, or `lirr Main Line`
   of?: string; // the same for a label and what it names, to highlight them together
 }
 
@@ -202,29 +205,29 @@ const spotOf = ({ at: [cx, cy], title }: Mark): Item => ({
   box: () => around([cx, cy], SPOT),
 });
 
-const busTag = ({ at, rows, size: [wide, tall], title }: BusTag): Item => {
-  const [x, y] = at.map((n) => fixed(n)) as [number, number];
-  const [half, high] = [fixed(wide / 2), fixed(tall / 2)];
-  const back = `M${-half} ${-high}h${2 * half}v${2 * high}h${-2 * half}z`;
-  return {
-    element: {
-      tag: "g",
-      attributes: { transform: `translate(${x} ${y})` },
-      title,
-      children: [
-        {
-          tag: "path",
-          attributes: { d: back, fill: "#fff", stroke: BUS.color, "stroke-width": BUS.width },
-        },
-        ...rows.map((row, i) =>
-          text(row, [0, TAG.end - high + (i + 0.8) * TAG.row], { "text-anchor": "middle" }),
-        ),
-      ],
-    },
-    box: () => [x - half, y - high, x + half, y + high],
-    label: true,
+/** A route's name on the line, in a box. */
+function tag({ name, box }: Tag, color: string, title: string, line: string): Item {
+  const [left, top, right, bottom] = box.map((n) => fixed(n)) as [number, number, number, number];
+  const back = {
+    d: `M${left} ${top}L${right} ${top}L${right} ${bottom}L${left} ${bottom}z`,
+    fill: "#fff",
+    stroke: color,
+    "stroke-width": TAG.stroke,
   };
-};
+  const words = text(name, [(left + right) / 2, bottom - TAG.row * 0.24], {
+    "font-size": TAG.font,
+    "font-weight": "bold",
+    "text-anchor": "middle",
+    fill: color,
+    stroke: "none",
+  });
+  return {
+    element: { tag: "g", title, children: [{ tag: "path", attributes: back }, words] },
+    box: () => box,
+    label: true,
+    lines: [line],
+  };
+}
 
 const placeSign = (kind: PlaceKind, { at, title }: Mark): Item => ({
   element: {
@@ -294,15 +297,16 @@ function deisLabels(map: MapData): Item[] {
 /** The color of the letter in a route's bullet. */
 export const letterColor = (route: string): string => ("NQRW".includes(route) ? "#000" : "#fff");
 
-function stopName(stop: PlacedStop): Item {
+/** A station's name, and the symbols of its trains, which are each of their own line. */
+function stopName(stop: PlacedStop): Item[] {
   const { lines, system, routes, box } = stop;
   const title = system === "ibx" ? lines.map((line) => line.text).join(" ") : "";
   const [left, top] = box;
-  const bullets = routes.flatMap((route, i): Element[] => {
+  const bullets = routes.map((route, i): { route: string; at: Point; parts: Element[] } => {
     const x = left + BULLET + i * BULLET_STEP;
     const y = top + lines.length * STOP_LINE + BULLET + 6;
     const color = system === "ibx" ? IBX_PINK : routeColor(route);
-    return [
+    const parts: Element[] = [
       {
         tag: "circle",
         attributes: { cx: fixed(x), cy: fixed(y), r: BULLET, fill: color, stroke: "none" },
@@ -314,6 +318,7 @@ function stopName(stop: PlacedStop): Item {
         stroke: "none",
       }),
     ];
+    return { route, at: [x, y], parts };
   });
   const words = lines.map((line, i) =>
     text(line.text, [left, top + i * STOP_LINE + STOP_SIZE * 0.9], {
@@ -321,7 +326,19 @@ function stopName(stop: PlacedStop): Item {
       lengthAdjust: "spacingAndGlyphs",
     }),
   );
-  return tied(label({ tag: "g", title, children: [...words, ...bullets] }, box), stopKey(stop));
+  const isOwn = system === "subway"; // whether each symbol is of a line that's there today
+  const inside = isOwn ? [] : bullets.flatMap(({ parts }) => parts);
+  const name = tied(
+    label({ tag: "g", title, children: [...words, ...inside] }, box),
+    stopKey(stop),
+  );
+  const own = bullets.map(
+    ({ route, at, parts }): Item => ({
+      ...label({ tag: "g", title: `${route} train`, children: parts }, around(at, BULLET)),
+      lines: [`subway ${route}`],
+    }),
+  );
+  return isOwn ? [name, ...own] : [name];
 }
 
 interface PlacedCurve {
@@ -460,17 +477,29 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
   };
   const customerNames = beside(customers);
   const own = deisLabels({ ...map, labels });
-  const streets = map.shapes["bus-routes"] ?? [];
-  const tracks = [...(map.shapes["ibx-tracks"] ?? []), ...(map.shapes["ibx-tracks-under"] ?? [])];
+  const shapesIn = (...names: ShapeLayer[]) => names.flatMap((name) => map.shapes[name] ?? []);
   const signsTaken = [...signs, ...customers.map(({ at }) => at)].map((at) =>
     around(at, PLACE_REACH),
   );
-  const tags = busTags(
-    streets,
+  const places = {
+    taken: [...taken, ...signsTaken, ...own.map(({ box }) => box())],
+    page: [map.width, map.height] as const,
+  };
+  const lirrTags = tagsAlong(
+    shapesIn("existing-lirr", "existing-lirr-under").map(({ d, routes = [] }) => ({
+      d,
+      names: routes,
+    })),
+    { ...places, apart: 2200, tracks: [] },
+    measure,
+  );
+  const busTags = tagsAlong(
+    shapesIn("bus-routes").map(({ d, title = "" }) => ({ d, names: routesIn(title) })),
     {
-      tracks,
-      taken: [...taken, ...signsTaken, ...own.map(({ box }) => box())],
-      page: [map.width, map.height],
+      ...places,
+      apart: 1300,
+      taken: [...places.taken, ...lirrTags.map(({ box }) => box)],
+      tracks: shapesIn("ibx-tracks", "ibx-tracks-under"),
     },
     measure,
   );
@@ -483,7 +512,7 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
     ),
   ];
   const names = (system: PlacedStop["system"]) =>
-    stops.filter((stop) => stop.system === system).map(stopName);
+    stops.filter((stop) => stop.system === system).flatMap(stopName);
   const items: Partial<Record<LayerId, Item[]>> = {
     moderate: marks("moderate").map((mark) => dot(mark)),
     severe: marks("severe").map((mark) => dot(mark)),
@@ -493,7 +522,10 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
       door(mark, { d: LIFT, fill: "#fff", stroke: "none" }),
     ),
     "existing-subway-names": names("subway"),
-    "existing-lirr-names": names("lirr"),
+    "existing-lirr-names": [
+      ...names("lirr"),
+      ...lirrTags.map((each) => tag(each, LIRR, `LIRR ${each.name}`, `lirr ${each.name}`)),
+    ],
     "ibx-stations": names("ibx"),
     "speed-limit": marks("speed-limit").map((mark) => {
       const { label: words = "", at } = mark;
@@ -513,7 +545,9 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
       ];
       return items.map((item) => tied(item, ties.get(mark)));
     }),
-    "bus-routes": tags.map((tag) => tied(busTag(tag), tag.title)),
+    "bus-routes": busTags.map((each) =>
+      tag(each, BUS.color, `${each.name} bus`, `bus ${each.name}`),
+    ),
     "places-ferry": placeItems("ferry"),
     "places-hospital": placeItems("hospital"),
     "places-college": placeItems("college"),
@@ -562,7 +596,17 @@ export function drawn(map: MapData, options: Options = {}): Drawn[] {
     return touches(grown, area) && touches(grown, reach);
   };
 
-  const linesAt = (from: ShapeLayer, d: string, title = ""): Pick<Item, "routes"> => {
+  const linesAt = (
+    from: ShapeLayer,
+    { d, title = "", routes = [] }: Shape,
+  ): Pick<Item, "routes" | "lines"> => {
+    if (from === "bus-routes") return { lines: routesIn(title).map((route) => `bus ${route}`) };
+    if (from === "existing-lirr" || from === "existing-lirr-under") {
+      return { lines: routes.map((route) => `lirr ${route}`) };
+    }
+    if (from === "existing-subway" || from === "existing-subway-under") {
+      return { routes, lines: routes.map((route) => `subway ${route}`) };
+    }
     if (from !== "existing-boxes" && from !== "existing-platforms") return {};
     const stop = stationOf(title, edges([d]).flat(), map.stops);
     return stop ? { routes: stop.routes } : {};
@@ -586,9 +630,10 @@ export function drawn(map: MapData, options: Options = {}): Drawn[] {
           });
         }
         const shapes = options.joined ? tiled(all) : all;
-        return shapes.map(({ d, title = partHover, of }) =>
-          tied({ ...shape(d, style, title, layerHover), ...linesAt(from, d, title) }, of),
-        );
+        return shapes.map((each) => {
+          const { d, title = partHover, of } = each;
+          return tied({ ...shape(d, style, title, layerHover), ...linesAt(from, each) }, of);
+        });
       },
     );
     return [first, found[id] ?? [], ...rest].flat().filter(kept);

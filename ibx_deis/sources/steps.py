@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import TypedDict
 
 from ibx_deis.files import load_toml
-from ibx_deis.sources import fetch, osm, places, stations, text, zones
+from ibx_deis.sources import fetch, osm, places, rail_routes, stations, text, zones
 from ibx_deis.sources.fetch import Pinned
 from ibx_deis.step import Step
 
@@ -30,6 +30,7 @@ class Sources:
     osm: Step
     places: Step  # `places.json`
     zones: Step  # `zones.json`
+    rail_routes: Step  # `rail-routes.json`
     stations: Step
 
 
@@ -61,5 +62,6 @@ def sources(data: Path) -> Sources:
         osm=Step("osm", osm.run, {"extract": extract}),
         places=Step("places", places.run, {"extract": extract}, memory=450),
         zones=Step("zones", zones.run),
+        rail_routes=Step("rail-routes", rail_routes.run, {"extract": extract}),
         stations=Step("stations", stations.run, tables),
     )

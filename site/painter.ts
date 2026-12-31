@@ -20,12 +20,18 @@ export interface Shown {
   within?: Box | undefined; // the only part to show, without the labels that its edge cuts
 }
 
+/** A sign on a line, such as the name of a bus route. */
+export interface Sign {
+  path: string; // around it
+  box: Box;
+}
+
 /** One shape to outline, as what the pointer is on. */
 export interface Outlined {
   path: string;
   at: readonly [number, number];
   line?: { color: string; width: number }; // if it's only a line, and not filled
-  over?: Box; // where it is, if it's a sign on lines, which they mustn't cover
+  over?: Sign; // if it's a sign on lines, which they mustn't cover
 }
 
 /** What the pointer is on. */
@@ -33,6 +39,7 @@ export interface Found {
   title: string;
   layers: LayerId[]; // that it's in, from the outermost
   routes: readonly string[]; // the subway lines that stop at it
+  lines: readonly string[]; // the whole lines that it's of
   shapes: Outlined[];
 }
 
@@ -265,12 +272,15 @@ export class Painter {
         ? [hit]
         : all.filter(({ group, layers }) => group === hit.group && shows[layers]);
     const own = parts.map((ink) => ({
-      box: ink.box,
+      ink,
       outlined: this.#outlined(ink, (path) => touched(ink, path)),
     }));
     const hasLines = own.some(({ outlined }) => outlined.some(({ line }) => line));
-    const shapes = own.flatMap(({ box, outlined }) =>
-      outlined.map((each) => (hasLines && !each.line ? { ...each, over: box } : each)),
+    const shapes = own.flatMap(({ ink: { box, lines, at }, outlined }) =>
+      outlined.map((each) => {
+        const isSign = !at && !each.line && (hasLines || lines);
+        return isSign ? { ...each, over: { path: each.path, box } } : each;
+      }),
     );
     // The words of a label are all in the same frame.
     const frames = new Set(
@@ -279,7 +289,13 @@ export class Painter {
     const labels = [...frames].map((path): Outlined => ({ path, at: [0, 0] }));
     const layers = this.header.layers[hit.layers] ?? [];
     const routes = parts.find((ink) => ink.routes)?.routes ?? [];
-    return { title: hit.title, layers, routes, shapes: [...shapes, ...labels] };
+    return {
+      title: hit.title,
+      layers,
+      routes,
+      lines: hit.lines ?? [],
+      shapes: [...shapes, ...labels],
+    };
   }
 
   /** What to outline of a thing. Many that look the same can be in one path, so it's only a part. */
@@ -303,7 +319,7 @@ export class Painter {
 }
 
 /** A path around a label. */
-export const frame = ([left, top, right, bottom]: Box): string =>
+const frame = ([left, top, right, bottom]: Box): string =>
   `M${left} ${top}L${right} ${top}L${right} ${bottom}L${left} ${bottom}z`;
 
 const size = ([left, top, right, bottom]: Box): number => (right - left) * (bottom - top);
@@ -338,16 +354,16 @@ export function outline(
       }
     }
   };
-  draw(paths.filter(({ shape }) => !shape.line));
+  draw(paths.filter(({ shape }) => !shape.line && !shape.over));
   const { width, height } = canvas.canvas;
   const seen: Box = [left, top, left + width / scale, top + height / scale];
   canvas.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
-  for (const { over } of shapes) {
-    if (!over || !touches(over, seen)) continue;
-    const others = new Path2D(frame(seen));
-    others.addPath(new Path2D(frame(over)));
-    canvas.clip(others, "evenodd");
-  }
+  // What's under two of the same sign would count as outside of both.
+  const signs = new Set(
+    shapes.flatMap(({ over }) => (over && touches(over.box, seen) ? [over.path] : [])),
+  );
+  canvas.clip(new Path2D([frame(seen), ...signs].join("")), "evenodd");
+  draw(paths.filter(({ shape }) => shape.over));
   draw(paths.filter(({ shape }) => shape.line));
   canvas.restore();
 }

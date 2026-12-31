@@ -56,6 +56,7 @@ class Shape(TypedDict):
     d: str
     title: NotRequired[str]  # hover text, if it has its own rather than its layer's
     approximate: NotRequired[bool]
+    routes: NotRequired[list[str]]  # the trains that use a track, or the LIRR line that it's of
 
 
 class Mark(TypedDict):
