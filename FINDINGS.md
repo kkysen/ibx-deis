@@ -669,7 +669,7 @@ The smaller the radius, the tighter the curve.
 |---|---|---|
 | BAT loop, north end | about 125 ft | [App. 11C, p. 5](https://www.mta.info/document/229991#page=5) |
 | Main line at 2nd Ave and 65th St | 170 ft (inner track), 180 ft (outer) | [App. 11E, p. 5](https://www.mta.info/document/230061#page=5) |
-| Two unnamed tracks near 2nd Ave and 65th St | about 150 to 160 ft, and about 270 to 300 ft | [App. 11E, p. 5](https://www.mta.info/document/230061#page=5) |
+| Two unnamed tracks near 2nd Ave and 65th St | about 160 ft, and about 275 ft | [App. 11E, p. 5](https://www.mta.info/document/230061#page=5) |
 | Main line just south of BAT station, near 63rd St | about 600 ft | [App. 11E, p. 5](https://www.mta.info/document/230061#page=5) |
 | Every other measured main-line curve (very small apparent curves at switches are left out) | about 1,450 ft or more | [App. 11C, p. 12](https://www.mta.info/document/229991#page=12) |
 

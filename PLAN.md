@@ -39,7 +39,6 @@ Everything asked for in this project that isn't finished yet.
 
 ## Analysis and findings
 
-- [ ] Update the radii in section 11 of `FINDINGS.md` to those that the map now measures.
 - [ ] Update the README for the new way that the build reads OpenStreetMap, and for `--memory`.
 
 ## Repo and housekeeping
