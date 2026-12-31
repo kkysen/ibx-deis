@@ -4,6 +4,7 @@ import { around, type Box, touches } from "../map/boxes.ts";
 import type { Header, Ink } from "../map/ink.ts";
 import type { LayerId } from "../map/layers.ts";
 import type { Point } from "../map/mapdata.ts";
+import { file } from "./files.ts";
 import { type Found, IBX_REACH, Painter, type Shown } from "./painter.ts";
 
 export interface Start {
@@ -69,10 +70,7 @@ class Map2D {
   #cell(i: number): Promise<Ink[]> {
     let cell = this.#cells.get(i);
     if (!cell) {
-      cell = fetch(new URL(`cells/${i}.json`, this.start.base)).then((found) => {
-        if (!found.ok) throw new Error(`cells/${i}.json: ${found.status}`);
-        return found.json();
-      });
+      cell = file(`cells/${i}.json`, this.start.base).then((found) => found.json());
       cell.catch(() => this.#cells.delete(i)); // so that it's asked for again
       this.#cells.set(i, cell);
     }

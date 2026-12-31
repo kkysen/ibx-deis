@@ -7,6 +7,16 @@
 
 export const FILES = new URL(".", import.meta.url).href;
 
+/**
+ * Gets one of those files, from the browser's own copy if it has one, however old.
+ * GitHub Pages has browsers ask again after 10 minutes, but a file in that folder never changes.
+ */
+export async function file(name: string, folder = FILES): Promise<Response> {
+  const found = await fetch(new URL(name, folder), { cache: "force-cache" });
+  if (!found.ok) throw new Error(`${name}: ${found.status}`);
+  return found;
+}
+
 /** The folder of the newest version, if that isn't this one. */
 export async function newerFiles(): Promise<string | undefined> {
   const page = location.pathname + location.search;

@@ -15,7 +15,7 @@ import {
   zoomed,
 } from "./analytics.ts";
 import { button, iconButton, make } from "./dom.ts";
-import { FILES, newerFiles, switchTo } from "./files.ts";
+import { file, newerFiles, switchTo } from "./files.ts";
 import { Overview } from "./overview.ts";
 import { type Format, Panel } from "./panel.ts";
 import { download, FONTS, fontCss, svgBlob, toPng } from "./save.ts";
@@ -44,9 +44,7 @@ const NEAR_FEET = 5280; // across the shorter side, up to which the map is zoome
 
 /** The map itself, which only saving a picture needs. */
 async function wholeMap(): Promise<MapData> {
-  const found = await fetch(new URL("map.json", FILES));
-  if (!found.ok) throw new Error(`map.json: ${found.status}`);
-  return found.json();
+  return (await file("map.json")).json();
 }
 
 function start(
@@ -252,14 +250,14 @@ function start(
       credit: words.EXPORT_CREDIT,
       ...(around && { within: around }),
     });
-    const file = `ibx-map${state.station ? `-${state.station}` : ""}.${format}`;
+    const name = `ibx-map${state.station ? `-${state.station}` : ""}.${format}`;
     if (format === "svg") {
-      download(svgBlob(picture), file);
-      return words.SAVED(file);
+      download(svgBlob(picture), name);
+      return words.SAVED(name);
     }
     const { blob, width, height } = await toPng(picture, wide, tall);
-    download(blob, file);
-    return width < wide ? words.SAVED_SMALLER(file, width, height) : words.SAVED(file);
+    download(blob, name);
+    return width < wide ? words.SAVED_SMALLER(name, width, height) : words.SAVED(name);
   };
 
   const wholeLine = () => {
@@ -360,10 +358,8 @@ const opening = ({ station, view }: State) => ({ station, has_view: view !== und
 
 const AT_FIRST = JSON.stringify([[...hiddenLayers(HIDDEN_AT_FIRST)], undefined, true]);
 
-async function picture(file: string): Promise<ImageBitmap> {
-  const found = await fetch(new URL(file, FILES));
-  if (!found.ok) throw new Error(`${file}: ${found.status}`);
-  return createImageBitmap(await found.blob());
+async function picture(name: string): Promise<ImageBitmap> {
+  return createImageBitmap(await (await file(name)).blob());
 }
 
 // Browsers can open an old page that they kept.

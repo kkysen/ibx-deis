@@ -38,6 +38,7 @@ interface Sent {
   properties: Readonly<Record<string, unknown>>;
 }
 
+const served: string[] = [];
 const server = Bun.serve({
   port: 0,
   hostname: "127.0.0.1",
@@ -47,7 +48,10 @@ const server = Bun.serve({
       join(import.meta.dir, "dist", pathname.slice(BASE.length) || "index.html"),
     );
     const found = pathname.startsWith(BASE) && (await file.exists());
-    return found ? new Response(file) : new Response("not found", { status: 404 });
+    if (!found) return new Response("not found", { status: 404 });
+    served.push(pathname);
+    // Browsers may keep it, but would ask again each time, as they do after a while on GitHub Pages.
+    return new Response(file, { headers: { "cache-control": "max-age=0", etag: `"${pathname}"` } });
   },
 });
 const address = new URL(BASE, server.url).href;
@@ -448,6 +452,23 @@ const checks: [string, () => Promise<void>][] = [
       await page.mouse.move(x, y);
       await page.waitForSelector("#tooltip:not([hidden])");
       assert.match((await page.locator("#tooltip").textContent()) ?? "", /staging/i);
+      await page.close();
+    },
+  ],
+  [
+    "the map's files are only asked for once",
+    async () => {
+      const page = await open(1300, 850, `#station=${station("Wilson").id}`);
+      const files = () => served.filter((path) => /\/files-.*\.(json|webp)$/.test(path));
+      const before = files().length;
+      assert.ok(before > 0);
+      await page.reload();
+      await settle(page);
+      // The page's own link asks for the overview before any script can say to use the copy.
+      const again = files()
+        .slice(before)
+        .filter((path) => !path.endsWith("/overview.webp"));
+      assert.deepEqual(again, [], "it asks for files that it has");
       await page.close();
     },
   ],
