@@ -86,6 +86,11 @@ const NAMES: Attributes = {
 const lot = (color: string): Attributes => ({ fill: color, stroke: color });
 const DECK: Attributes = { fill: "url(#deck)", stroke: "#ff8c00", "stroke-width": 5 };
 
+/** Signs for the ways into a station, from -10 to 10 each way. */
+export const DOOR_BACK = "M-10-10h20v20h-20z";
+export const STAIRS = "M-7 6.5h4v-4.3h4v-4.3h4v-4.3h3";
+export const LIFT = "M0-7.5 5-1.2h-10zM0 7.5 5 1.2h-10z";
+
 const swatch = (color: string, dash = "", thick = 16): string =>
   `<path d="M-95 0h190" fill="none" stroke="${color}" stroke-width="${thick}"${dash && ` stroke-dasharray="${dash}"`}/>`;
 const lotSymbol = (color: string): string =>
@@ -501,18 +506,22 @@ const TABLE = [
     id: "existing-entrances",
     name: "Existing entrances",
     group: "existing",
-    style: { fill: "#fff", stroke: SUBWAY, "stroke-width": 3 },
+    style: { fill: "#fff", stroke: SUBWAY, "stroke-width": 2 },
     parts: [],
-    symbol: `<circle r="80" fill="#fff" stroke="${SUBWAY}" stroke-width="35"/>`,
+    symbol:
+      `<g transform="scale(11)"><path d="${DOOR_BACK}" fill="#fff" stroke="${SUBWAY}" stroke-width="2"/>` +
+      `<path d="${STAIRS}" fill="none" stroke="${SUBWAY}" stroke-width="2.6"/></g>`,
     legend: deis(1, 6, "Subway Entrance"),
   },
   {
     id: "existing-elevators",
     name: "Existing elevators",
     group: "existing",
-    style: { fill: "#0aa5c9", stroke: SUBWAY, "stroke-width": 3 },
+    style: { fill: "#0077a3", stroke: SUBWAY, "stroke-width": 2 },
     parts: [],
-    symbol: `<path d="M-80-80h160v160h-160z" fill="#0aa5c9" stroke="${SUBWAY}" stroke-width="35"/>`,
+    symbol:
+      `<g transform="scale(11)"><path d="${DOOR_BACK}" fill="#0077a3" stroke="${SUBWAY}" stroke-width="2"/>` +
+      `<path d="${LIFT}" fill="#fff"/></g>`,
     legend: deis(1, 7, "Subway Elevator"),
   },
   {

@@ -3,16 +3,19 @@
 import { around, type Box, bounds, inside, overlap, pathBox, touches } from "./boxes.ts";
 import {
   DECK_PATTERN,
+  DOOR_BACK,
   FREIGHT_SIGN,
   IBX_PINK,
   type KnownLayer,
   LAYERS,
   type LayerId,
+  LIFT,
   OFF_AT_FIRST,
   type Part,
   PLACE_BACK,
   PLACE_NAME,
   PLACES,
+  STAIRS,
 } from "./layers.ts";
 import { LEGEND_BOXES, legends } from "./legends.ts";
 import {
@@ -147,6 +150,26 @@ function bridge({ at, label = "", title, approximate }: Mark): Item {
     box: () => around(at, 26),
   };
 }
+
+/** A way into a station: a square with a picture of it. */
+const door = ({ at, title }: Mark, picture: Attributes): Item => ({
+  element: {
+    tag: "g",
+    attributes: { transform: `translate(${at.join(" ")})` },
+    title,
+    children: [
+      { tag: "path", attributes: { d: DOOR_BACK } },
+      { tag: "path", attributes: picture },
+    ],
+  },
+  box: () => around(at, 10),
+});
+
+/** The data doesn't say what easements and station houses have, so those are only dots. */
+const entrance = (mark: Mark): Item =>
+  /: (Stair|Escalator)/.test(mark.title ?? "")
+    ? door(mark, { d: STAIRS, fill: "none", "stroke-width": 2.6 })
+    : dot(mark);
 
 /** A freight customer's sign, with its number in the study's table. */
 function customer({ at, label = "", title, approximate }: Mark): Item {
@@ -387,8 +410,10 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
     moderate: marks("moderate").map((mark) => dot(mark)),
     severe: marks("severe").map((mark) => dot(mark)),
     labels: deisLabels({ ...map, labels }),
-    "existing-entrances": marks("existing-entrances").map((mark) => dot(mark)),
-    "existing-elevators": marks("existing-elevators").map((mark) => square(mark, 7)),
+    "existing-entrances": marks("existing-entrances").map(entrance),
+    "existing-elevators": marks("existing-elevators").map((mark) =>
+      door(mark, { d: LIFT, fill: "#fff", stroke: "none" }),
+    ),
     "existing-subway-names": names("subway"),
     "existing-lirr-names": names("lirr"),
     "ibx-stations": names("ibx"),

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { away, type Box, bounds, pathBox, touches } from "./boxes.ts";
-import { LAYERS, type Layer, SWITCHES, switched } from "./layers.ts";
+import { LAYERS, type Layer, LIFT, STAIRS, SWITCHES, switched } from "./layers.ts";
 import { LEGEND_BOXES } from "./legends.ts";
 import {
   type Label,
@@ -217,6 +217,20 @@ describe("render()", () => {
     const svg = render(MAP);
     expect(svg).toContain("<title>A &amp; B &lt;&quot;1&quot;&gt;</title>");
     expect(svg.match(/<title>Proposed tunnel wall<\/title>/g)).toHaveLength(1);
+  });
+
+  test("shows what each way into a station is", () => {
+    const marks = {
+      "existing-entrances": [
+        { at: [500, 500] as [number, number], title: "36 St: Stair, NW corner" },
+        { at: [600, 500] as [number, number], title: "36 St: Easement - Street" },
+      ],
+      "existing-elevators": [{ at: [700, 500] as [number, number], title: "36 St: Elevator" }],
+    };
+    const svg = render({ ...MAP, marks }, { legends: false });
+    expect(svg.split(STAIRS)).toHaveLength(2);
+    expect(svg.split(LIFT)).toHaveLength(2);
+    expect(svg).toContain('cx="600"');
   });
 
   test("names every layer its legends work", () => {
