@@ -275,7 +275,12 @@ export class Panel {
         words.SUMMARY.after,
       ),
       make("p", {}, words.UNOFFICIAL),
-      make("ul", { className: "links" }, make("li", {}, link(words.CODE, REPO))),
+      make(
+        "ul",
+        { className: "links" },
+        make("li", {}, link(words.CODE, REPO)),
+        make("li", {}, link(words.DATA, `${REPO}#data`)),
+      ),
       make("h3", {}, words.SOURCES),
       make(
         "ul",

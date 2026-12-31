@@ -178,6 +178,7 @@ export const SOURCE_PLUTO = "NYC: MapPLUTO tax lot data";
 export const SOURCE_BRIDGES = "NYC: Planimetric Database, transportation structures";
 export const SOURCE_EDC = "NYC Economic Development Corporation: Industrial Business Zones";
 export const CODE = "Code on GitHub";
+export const DATA = "About the data and how to use it";
 
 export const EXPORT_CREDIT =
   "Unofficial. Data: MTA IBX DEIS and PEL study, © OpenStreetMap contributors, NYC MapPLUTO, NYCEDC";

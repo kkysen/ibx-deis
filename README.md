@@ -136,6 +136,105 @@ On it, you can:
 
 The page's address keeps track of your view, so opening a link to it brings back the same view.
 
+## Data
+
+The data behind the map is published for people who write programs
+or use GIS (mapping) software such as QGIS.
+Map files are GeoJSON, with longitude and latitude in WGS 84,
+and the ridership forecasts are JSON and CSV.
+Each file's address stays the same, though its contents change when the site is rebuilt.
+Web pages on other sites can load the files too.
+
+- [`index.json`](https://kkysen.github.io/ibx-deis/data/index.json) lists every file with its address, title, description,
+  how it was processed, format, size, sources, credit, and license,
+  and the Git commit that the site was built from.
+- [`ibx-deis-data.zip`](https://kkysen.github.io/ibx-deis/data/ibx-deis-data.zip) has every file, including `index.json`.
+
+For example, in Python with `geopandas`, this prints the total length of the IBX tracks in feet:
+
+```python
+import geopandas
+
+tracks = geopandas.read_file("https://kkysen.github.io/ibx-deis/data/ibx-tracks.geojson")
+print(tracks[tracks.track == "ibx"].to_crs(2263).length.sum(), "feet")
+```
+
+Every GeoJSON file repeats its own entry from `index.json` in a top-level `metadata` member.
+Every feature (each point, line, or shape) has a `layer` property.
+Layers that are on the map also have `layer_name`, which is the map's name for the layer,
+and their features often have `title`, which is the text the map shows when you hover over them.
+`approximate: true` marks anything that is only roughly placed.
+
+The Draft EIS (DEIS) maps were lined up with OpenStreetMap's streets,
+and the median difference between the two is 1.3 feet.
+That shows how well the streets line up, not how exact the DEIS's design is.
+
+Files with OpenStreetMap data are under the
+[Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/),
+with the credit "© OpenStreetMap contributors".
+These are `bridges.geojson`, `temporal-separation.geojson`, `labels.geojson`,
+and all the files whose names start with `osm-`.
+The MTA, NYC, and NYCEDC state no license with the other data, so its terms are unknown.
+This repository's MIT license is for the code.
+
+**Traced or placed from the DEIS maps and figures**
+
+- [`ibx-stations.geojson`](https://kkysen.github.io/ibx-deis/data/ibx-stations.geojson): proposed stations
+- [`ibx-tracks.geojson`](https://kkysen.github.io/ibx-deis/data/ibx-tracks.geojson): IBX and freight tracks
+- [`ibx-platforms.geojson`](https://kkysen.github.io/ibx-deis/data/ibx-platforms.geojson): proposed platforms
+- [`ibx-facilities.geojson`](https://kkysen.github.io/ibx-deis/data/ibx-facilities.geojson): train yard, ventilation buildings, and substations
+- [`curves.geojson`](https://kkysen.github.io/ibx-deis/data/curves.geojson): curves with estimated radii
+- [`speed-limit.geojson`](https://kkysen.github.io/ibx-deis/data/speed-limit.geojson): 50 mph stretches
+- [`noise-impacts.geojson`](https://kkysen.github.io/ibx-deis/data/noise-impacts.geojson): noise and vibration impacts
+- [`noise-walls.geojson`](https://kkysen.github.io/ibx-deis/data/noise-walls.geojson): proposed noise walls and decks
+- [`staging.geojson`](https://kkysen.github.io/ibx-deis/data/staging.geojson): possible construction staging areas
+- [`base-map.geojson`](https://kkysen.github.io/ibx-deis/data/base-map.geojson): background of the noise maps
+- [`labels.geojson`](https://kkysen.github.io/ibx-deis/data/labels.geojson): printed street and station names
+
+**From DEIS tables and drawings, matched to other sources**
+
+- [`temporal-separation.geojson`](https://kkysen.github.io/ibx-deis/data/temporal-separation.geojson): Temporal Separation Alternative stretch
+- [`tunnels.geojson`](https://kkysen.github.io/ibx-deis/data/tunnels.geojson): two tunnels, also using the 2022 study
+- [`property.geojson`](https://kkysen.github.io/ibx-deis/data/property.geojson): affected tax lots
+- [`bridges.geojson`](https://kkysen.github.io/ibx-deis/data/bridges.geojson): bridges and their planned work
+- [`bridge-outlines.geojson`](https://kkysen.github.io/ibx-deis/data/bridge-outlines.geojson): outlines of those bridges
+- [`forecasts.json`](https://kkysen.github.io/ibx-deis/data/forecasts.json): ridership forecasts
+- [`forecasts.csv`](https://kkysen.github.io/ibx-deis/data/forecasts.csv): the same forecasts, one number per row
+
+**From the MTA's 2022 study**
+
+- [`study-2022.geojson`](https://kkysen.github.io/ibx-deis/data/study-2022.geojson): earlier plans for tracks and platforms
+
+**From the MTA app's map**
+
+- [`app-station-outlines.geojson`](https://kkysen.github.io/ibx-deis/data/app-station-outlines.geojson): subway station outlines
+- [`app-platforms.geojson`](https://kkysen.github.io/ibx-deis/data/app-platforms.geojson): subway platforms
+- [`app-tracks.geojson`](https://kkysen.github.io/ibx-deis/data/app-tracks.geojson): subway tracks near stations
+- [`app-entrances.geojson`](https://kkysen.github.io/ibx-deis/data/app-entrances.geojson): subway entrances
+
+**From the MTA's station, entrance, and bus data**
+
+- [`subway-stations.geojson`](https://kkysen.github.io/ibx-deis/data/subway-stations.geojson): existing subway stations
+- [`subway-entrances.geojson`](https://kkysen.github.io/ibx-deis/data/subway-entrances.geojson): entrances and elevators
+- [`bus-routes.geojson`](https://kkysen.github.io/ibx-deis/data/bus-routes.geojson): bus routes with forecasts
+- [`bus-stops.geojson`](https://kkysen.github.io/ibx-deis/data/bus-stops.geojson): bus stops near the IBX
+
+**From NYC, NYCEDC, and the Census Bureau**
+
+- [`nyc-bridges.geojson`](https://kkysen.github.io/ibx-deis/data/nyc-bridges.geojson): bridge outlines along the IBX
+- [`industrial-zones.geojson`](https://kkysen.github.io/ibx-deis/data/industrial-zones.geojson): Industrial Business Zones, for reference only
+- [`shore.geojson`](https://kkysen.github.io/ibx-deis/data/shore.geojson): land near the IBX
+- [`land.geojson`](https://kkysen.github.io/ibx-deis/data/land.geojson): land around New York Harbor
+- [`water.geojson`](https://kkysen.github.io/ibx-deis/data/water.geojson): water on the map
+
+**From OpenStreetMap**
+
+- [`osm-rail.geojson`](https://kkysen.github.io/ibx-deis/data/osm-rail.geojson): LIRR and subway rail
+- [`osm-streets.geojson`](https://kkysen.github.io/ibx-deis/data/osm-streets.geojson): streets around the maps
+- [`osm-buildings.geojson`](https://kkysen.github.io/ibx-deis/data/osm-buildings.geojson): buildings on the DEIS maps
+- [`osm-freight.geojson`](https://kkysen.github.io/ibx-deis/data/osm-freight.geojson): freight customers and sidings
+- [`osm-places.geojson`](https://kkysen.github.io/ibx-deis/data/osm-places.geojson): ferry landings, hospitals, and other places
+
 ## Building
 
 First, install [`mise`](https://mise.jdx.dev),
