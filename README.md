@@ -1,4 +1,6 @@
-# IBX DEIS map
+# IBX DEIS Map
+
+A combined map visualizing the [IBX](https://ibx.mta.info/) [DEIS](https://ibx.mta.info/deis/).
 
 This repo builds a single map of the whole Interborough Express (IBX),
 using the maps in the Draft Environmental Impact Statement (DEIS) from the Metropolitan Transportation Authority (MTA).

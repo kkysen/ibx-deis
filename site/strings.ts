@@ -144,6 +144,14 @@ export const FULL_SVG = "Full map (SVG)";
 export const FULL_PNG = "Full map (PNG)";
 
 export const ABOUT = "About";
+/** What the map is, with the names that are links to the MTA's pages. */
+export const SUMMARY = {
+  before: "A combined map visualizing the ",
+  ibx: "IBX",
+  between: " ",
+  deis: "DEIS",
+  after: ".",
+};
 export const UNOFFICIAL = "This map is unofficial. The MTA did not make or endorse it.";
 export const SOURCES = "Sources";
 /** One line, with a link to each of the two documents. */

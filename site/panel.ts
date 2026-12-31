@@ -25,6 +25,7 @@ export interface Actions {
 const GROUPS = Object.keys(words.GROUPS) as GroupId[];
 const LONG_SIDES = [2000, 4000, 8000];
 const REPO = "https://github.com/kkysen/ibx-deis";
+const IBX = "https://ibx.mta.info/";
 const DEIS = "https://ibx.mta.info/deis/";
 const PEL = "https://www.mta.info/document/114891";
 const ZONES = "https://edc.nyc/industrial-business-zones";
@@ -255,6 +256,15 @@ export class Panel {
       "section",
       {},
       heading(words.ABOUT),
+      make(
+        "p",
+        {},
+        words.SUMMARY.before,
+        link(words.SUMMARY.ibx, IBX),
+        words.SUMMARY.between,
+        link(words.SUMMARY.deis, DEIS),
+        words.SUMMARY.after,
+      ),
       make("p", {}, words.UNOFFICIAL),
       make("ul", { className: "links" }, make("li", {}, link(words.CODE, REPO))),
       make("h3", {}, words.SOURCES),
