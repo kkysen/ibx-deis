@@ -39,9 +39,6 @@ Everything asked for in this project that isn't finished yet.
 
 ## Repo and housekeeping
 
-- [ ] Add the code for the other images to the repo:
-  the DEIS tables, the sharpest curves,
-  and the PEL comparison at Brooklyn Army Terminal.
 - [ ] Finish archiving the MTA documents in the Wayback Machine.
   `archives.json` has 20 of 66 saved.
   The rest were refused for too many requests or had no snapshot yet;
