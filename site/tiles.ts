@@ -10,7 +10,7 @@ import type { Header } from "../map/ink.ts";
 import type { Point } from "../map/mapdata.ts";
 import { FILES } from "./files.ts";
 import type { Found, Shown } from "./painter.ts";
-import type { HoverJob, Reply, Start, TileJob } from "./worker.ts";
+import type { HoverJob, NearJob, Reply, Start, TileJob } from "./worker.ts";
 
 const TILE = 512; // screen pixels
 const WORKERS = 4;
@@ -86,6 +86,8 @@ interface Events {
 
 export class Tiles {
   readonly #workers: { worker: Worker; busy: number }[];
+  /** Says what the pointer is on, and never paints, as the pointer would have to wait for that. */
+  readonly #pointer: Worker;
   #shown: Shown = { hidden: new Set() };
   #levels: Levels = new Map();
   /** The finished tiles from before the layers changed, to show until there are new ones. */
@@ -107,13 +109,18 @@ export class Tiles {
   ) {
     this.#page = [header.width, header.height];
     const count = Math.max(1, Math.min(WORKERS, (navigator.hardwareConcurrency || 2) - 1));
-    this.#workers = Array.from({ length: count }, (_, by) => {
+    const begin = (its: Start["fonts"], by?: number): Worker => {
       const worker = new Worker(new URL("worker.js", FILES), { type: "module" });
       worker.onmessage = ({ data }: MessageEvent<Reply>) => this.#receive(data, by);
-      const start: Start = { kind: "start", header, base: FILES, fonts };
+      const start: Start = { kind: "start", header, base: FILES, fonts: its };
       worker.postMessage(start);
-      return { worker, busy: 0 };
-    });
+      return worker;
+    };
+    this.#workers = Array.from({ length: count }, (_, by) => ({
+      worker: begin(fonts, by),
+      busy: 0,
+    }));
+    this.#pointer = begin([]);
   }
 
   /** Whether everything in the window is as sharp as it gets. */
@@ -200,7 +207,7 @@ export class Tiles {
     }
   }
 
-  #receive(reply: Reply, by: number): void {
+  #receive(reply: Reply, by?: number): void {
     if (reply.kind === "hover") {
       this.#asking.get(reply.id)?.(reply.found);
       this.#asking.delete(reply.id);
@@ -216,7 +223,7 @@ export class Tiles {
     }
     if (!job) return;
     this.#painting.delete(reply.id);
-    const worker = this.#workers[by];
+    const worker = by === undefined ? undefined : this.#workers[by];
     if (worker) worker.busy--;
     if (reply.kind === "tile") {
       const { image } = reply;
@@ -243,8 +250,14 @@ export class Tiles {
     const id = this.#job++;
     const { hidden, within } = this.#shown;
     const job: HoverJob = { kind: "hover", id, at, reach, hidden: [...hidden], within };
-    this.#workers[0]?.worker.postMessage(job);
+    this.#pointer.postMessage(job);
     return new Promise((resolve) => this.#asking.set(id, resolve));
+  }
+
+  /** Gets ready for the pointer to be in an area. */
+  near(area: Box): void {
+    const job: NearJob = { kind: "near", area };
+    this.#pointer.postMessage(job);
   }
 
   /** Draws one frame, and returns whether it's as sharp as the screen. */

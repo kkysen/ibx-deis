@@ -1,4 +1,4 @@
-import { type Box, shared, touches } from "../map/boxes.ts";
+import { type Box, pathBox, shared, touches } from "../map/boxes.ts";
 import type { Header } from "../map/ink.ts";
 import { BUS, LIRR, type SwitchId } from "../map/layers.ts";
 import type { Forecasts, MapData, Point, Station } from "../map/mapdata.ts";
@@ -55,6 +55,11 @@ function styleOf(line: string): { color: string; width: number } {
   if (line.startsWith("bus ")) return BUS;
   const color = line.startsWith("subway ") ? routeColor(line.slice("subway ".length)) : LIRR;
   return { color, width: 4.5 };
+}
+
+/** Bus routes or rail lines, with a box around each part. */
+interface Lines extends Network {
+  parts: (Network["parts"][number] & { box: Box })[];
 }
 
 /** The map itself, which only saving a picture needs. */
@@ -120,16 +125,26 @@ function start(
   };
 
   let forecasts: Promise<Forecasts> | undefined;
+  let loaded: Forecasts | undefined;
   const loadForecasts = (): Promise<Forecasts> => {
-    forecasts ??= file("forecasts.json").then((found) => found.json());
+    forecasts ??= file("forecasts.json")
+      .then((found): Promise<Forecasts> => found.json())
+      .then((all) => {
+        loaded = all;
+        return all;
+      });
     forecasts.catch(() => {
       forecasts = undefined; // so that it's asked for again
     });
     return forecasts;
   };
-  const networks = new Map<string, Promise<Network>>();
-  const network = async (name: "buses" | "rail"): Promise<Network> => {
-    const asked = networks.get(name) ?? file(`${name}.json`).then((found) => found.json());
+  const networks = new Map<string, Promise<Lines>>();
+  const network = async (name: "buses" | "rail"): Promise<Lines> => {
+    const load = async (): Promise<Lines> => {
+      const { parts, signs }: Network = await (await file(`${name}.json`)).json();
+      return { parts: parts.map((part) => ({ ...part, box: pathBox(part.path) })), signs };
+    };
+    const asked = networks.get(name) ?? load();
     networks.set(name, asked);
     return asked.catch(() => {
       networks.delete(name); // so that it's asked for again
@@ -146,14 +161,22 @@ function start(
       ...(named("subway ") || named("lirr ") ? [network("rail")] : []),
     ];
     return (await Promise.all(has)).flatMap(({ parts, signs }): Outlined[] => [
-      ...parts.flatMap(({ path, lines: its }): Outlined[] => {
+      ...parts.flatMap(({ path, lines: its, box }): Outlined[] => {
         const line = its.find((each) => wanted.has(each));
-        return line ? [{ path, at: [0, 0], line: styleOf(line) }] : [];
+        return line ? [{ path, at: [0, 0], line: styleOf(line), box }] : [];
       }),
       ...signs.map(({ line, ...over }): Outlined => {
         return { path: wanted.has(line) ? over.path : "", at: [0, 0], over };
       }),
     ]);
+  };
+  let prepared = false;
+  /** Loads what pointing at things needs, once the map itself has all that it does. */
+  const prepare = () => {
+    if (prepared || !matchMedia("(hover: hover)").matches) return;
+    prepared = true;
+    const buses = hiddenLayers(state.hidden).has("bus-routes") ? [] : [network("buses")];
+    void Promise.allSettled([loadForecasts(), network("rail"), ...buses]);
   };
   let buses: readonly Outlined[] = [];
   let pointed: readonly Outlined[] = [];
@@ -261,9 +284,31 @@ function start(
   /** What was clicked, and where on the map. It stays until something else is, or it's dismissed. */
   let selected: (Pick<Found, "title" | "layers" | "routes"> & { spot: Point }) | undefined;
   let selecting = false; // while what was clicked isn't known yet
-  /** Shows what's at a point of the window, unless the pointer has moved on by the time that's known. */
+  let next: Point | undefined; // where the pointer has gone since what's being looked up
+  let looking = false;
+  /** Shows what's under the pointer. It can move faster than that's found, so only its last place counts. */
   const point = async (at: Point) => {
-    const [ask, before] = [++pointing, asked];
+    next = at;
+    if (looking) return;
+    looking = true;
+    try {
+      while (next) {
+        const now: Point = next;
+        next = undefined;
+        await lookAt(now);
+      }
+    } finally {
+      looking = false;
+    }
+  };
+  /** Stops looking up what was under the pointer. */
+  const unpoint = () => {
+    pointing++;
+    next = undefined;
+  };
+  /** Shows what's at a point of the window, unless the pointer has left by the time that's known. */
+  const lookAt = async (at: Point) => {
+    const [ask, before] = [pointing, asked];
     const isOld = () => ask !== pointing || before !== asked;
     const spot = viewer.toMap(at);
     const found = await tiles.hover(spot, 5 / viewer.scale);
@@ -274,15 +319,21 @@ function start(
       return;
     }
     const { title, routes, layers } = found;
-    if (!selected) {
-      outline(found);
-      tooltip.show(title, at, { routes });
+    const may = mayHaveTables(layers);
+    if (may && !loaded) {
+      // It's named without waiting for them, and looked up again once they're there.
+      void loadForecasts().then(
+        () => {
+          if (!isOld()) void point(next ?? at);
+        },
+        () => undefined,
+      );
     }
-    const all = mayHaveTables(layers) ? await loadForecasts().catch(() => undefined) : undefined;
-    if (isOld()) return;
-    const subject = all && subjectOf(found, spot, all, stations);
+    const subject = may && loaded ? subjectOf(found, spot, loaded, stations) : undefined;
     previewSoon(subject ?? undefined);
-    if (subject && !selected) tooltip.show(title, at, { routes, forecasts: clickHint() });
+    if (selected) return;
+    outline(found);
+    tooltip.show(title, next ?? at, { routes, forecasts: subject ? clickHint() : undefined });
   };
   /** Says that a click shows forecasts, unless the panel shows them already. */
   const clickHint = () => (panel.navigation.shows("stations") ? undefined : "click");
@@ -365,7 +416,10 @@ function start(
       stationInMiddle(middle && slug(middle.name));
       write();
     },
-    sharp: drawn,
+    sharp: (ms) => {
+      drawn(ms);
+      prepare();
+    },
     tap: (at, touch) => {
       const station = overview.stationAt(at, viewer.camera);
       const spot = viewer.toMap(at);
@@ -386,7 +440,7 @@ function start(
         void point(at);
         return;
       }
-      pointing++;
+      unpoint();
       previewSoon(station && { kind: "ibx", name: station.name });
       if (selected) return;
       hideTooltip();

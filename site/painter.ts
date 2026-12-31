@@ -32,6 +32,7 @@ export interface Outlined {
   at: readonly [number, number];
   line?: { color: string; width: number }; // if it's only a line, and not filled
   over?: Sign; // if it's a sign on lines, which they mustn't cover
+  box?: Box; // around it, if that's known, so that it can be skipped where it doesn't show
 }
 
 /** What the pointer is on. */
@@ -324,6 +325,20 @@ const frame = ([left, top, right, bottom]: Box): string =>
 
 const size = ([left, top, right, bottom]: Box): number => (right - left) * (bottom - top);
 
+/** Finished paths, as whole lines are outlined again and again. */
+const outlines = new Map<string, Path2D>();
+const MOST_OUTLINES = 5000;
+
+function pathOf(path: string): Path2D {
+  let found = outlines.get(path);
+  if (!found) {
+    if (outlines.size >= MOST_OUTLINES) outlines.clear();
+    found = new Path2D(path);
+    outlines.set(path, found);
+  }
+  return found;
+}
+
 /** Outlines what the pointer is on, on a canvas whose corner is at a place on the map. */
 export function outline(
   canvas: CanvasRenderingContext2D,
@@ -332,16 +347,27 @@ export function outline(
   pixel: number, // the canvas's pixels to one of the page's
 ): void {
   const near = pixel / scale; // map pixels to one of the page's
-  canvas.save();
-  canvas.lineJoin = "round";
-  canvas.lineCap = "round";
   // All of the edges go under all of the lines, so that lines that meet look like one.
   const strokes = [
     ({ line }: Outlined) => [EDGE.dark, (line?.width ?? 0) + EDGE.wide * near] as const,
     ({ line }: Outlined) => [EDGE.light, (line?.width ?? 0) + EDGE.narrow * near] as const,
     ({ line }: Outlined) => line && ([line.color, Math.max(line.width, 2 * near)] as const),
   ];
-  const paths = shapes.map((shape) => ({ shape, path: new Path2D(shape.path) }));
+  const { width, height } = canvas.canvas;
+  const seen: Box = [left, top, left + width / scale, top + height / scale];
+  const shows = ({ path, at: [x, y], line, box }: Outlined): boolean => {
+    if (!path || !box) return path !== "";
+    const past = (line?.width ?? 0) + EDGE.wide * near;
+    return touches(
+      [box[0] + x - past, box[1] + y - past, box[2] + x + past, box[3] + y + past],
+      seen,
+    );
+  };
+  const paths = shapes.filter(shows).map((shape) => ({ shape, path: pathOf(shape.path) }));
+  if (!paths.length) return;
+  canvas.save();
+  canvas.lineJoin = "round";
+  canvas.lineCap = "round";
   const draw = (some: typeof paths) => {
     for (const strokeOf of strokes) {
       for (const { shape, path } of some) {
@@ -355,14 +381,12 @@ export function outline(
     }
   };
   draw(paths.filter(({ shape }) => !shape.line && !shape.over));
-  const { width, height } = canvas.canvas;
-  const seen: Box = [left, top, left + width / scale, top + height / scale];
   canvas.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
   // What's under two of the same sign would count as outside of both.
   const signs = new Set(
     shapes.flatMap(({ over }) => (over && touches(over.box, seen) ? [over.path] : [])),
   );
-  canvas.clip(new Path2D([frame(seen), ...signs].join("")), "evenodd");
+  if (signs.size) canvas.clip(new Path2D([frame(seen), ...signs].join("")), "evenodd");
   draw(paths.filter(({ shape }) => shape.over));
   draw(paths.filter(({ shape }) => shape.line));
   canvas.restore();

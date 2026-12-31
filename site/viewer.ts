@@ -15,6 +15,7 @@ const AHEAD = 0.5; // of the window: how far past its edges to have tiles ready
 const SETTLE = 100; // ms
 const MOST = 6; // screen pixels per map pixel
 const TAP = 8; // px
+const CAN_HOVER = matchMedia("(hover: hover)");
 
 export interface Events {
   moved: () => void; // on every frame of a gesture
@@ -236,6 +237,7 @@ export class Viewer {
     if (sharp && this.#waiting !== undefined) {
       this.events.sharp(performance.now() - this.#waiting);
       this.#waiting = undefined;
+      if (CAN_HOVER.matches) this.tiles.near(this.#around());
     }
     if (this.#going || device === this.#sharp) return;
     // Tiles for every scale on the way would never be done in time, but some near enough are.
@@ -272,7 +274,10 @@ export class Viewer {
 
   /** Outlines some shapes, in place of any others. */
   outline(shapes: readonly Outlined[]): void {
-    if (!shapes.length && !this.#outlined.length) return;
+    const now = this.#outlined;
+    const isSame = ({ path, at }: Outlined, i: number) =>
+      path === now[i]?.path && at[0] === now[i].at[0] && at[1] === now[i].at[1];
+    if (shapes.length === now.length && shapes.every(isSame)) return;
     this.#outlined = shapes;
     this.redraw();
   }

@@ -29,7 +29,12 @@ export interface HoverJob extends Job {
   at: Point;
   reach: number; // map pixels: how close a thing has to be
 }
-export type Request = Start | TileJob | HoverJob;
+/** Gets ready for pointing at things in an area. */
+export interface NearJob {
+  kind: "near";
+  area: Box;
+}
+export type Request = Start | TileJob | HoverJob | NearJob;
 export type Reply =
   | { kind: "tile"; id: number; image: ImageBitmap }
   | { kind: "hover"; id: number; found: Found | undefined }
@@ -88,6 +93,11 @@ class Map2D {
     return canvas.transferToImageBitmap();
   }
 
+  /** Loads what's in an area, or leaves that for when it's needed if it fails. */
+  async near({ area }: NearJob): Promise<void> {
+    await this.#inks(area, true).catch(() => undefined);
+  }
+
   async hover({ at, reach, hidden, within }: HoverJob): Promise<Found | undefined> {
     const context = new OffscreenCanvas(1, 1).getContext("2d");
     const inks = await this.#inks(around(at, IBX_REACH * reach + 1), true);
@@ -115,5 +125,6 @@ async function answer(request: TileJob | HoverJob): Promise<void> {
 
 scope.onmessage = ({ data }) => {
   if (data.kind === "start") map = new Map2D(data);
+  else if (data.kind === "near") void map?.near(data);
   else void answer(data);
 };
