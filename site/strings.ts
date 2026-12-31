@@ -155,6 +155,17 @@ export const SUMMARY = {
 };
 export const UNOFFICIAL = "This map is unofficial. The MTA did not make or endorse it.";
 export const SOURCES = "Sources";
+/** Before the links to what a layer or number comes from. */
+export const SOURCE = (count: number): string => (count === 1 ? "Source: " : "Sources: ");
+export const CITED = (name: string, page?: number): string =>
+  page === undefined ? name : `${name}, PDF page ${page}`;
+/** Between two links in a list, before the one at `i`. */
+export const BETWEEN = (i: number, count: number): string =>
+  i === 0 ? "" : count === 2 ? " and " : i === count - 1 ? ", and " : ", ";
+/** Around the date that links to an archived copy. */
+export const ARCHIVED = { before: "(archived ", after: ")" };
+export const ARCHIVED_COPY = (title: string, date: string): string =>
+  `Archived copy of ${title}, saved by the Wayback Machine on ${date}`;
 /** One line, with a link to each of the two documents. */
 export const SOURCE_MTA = {
   before: "MTA: ",

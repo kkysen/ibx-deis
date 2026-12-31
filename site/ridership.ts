@@ -4,6 +4,8 @@ import type { Forecasts, Load, Peak, Studied, Way, Year } from "../map/mapdata.t
 import { PEAKS, YEARS } from "../map/mapdata.ts";
 import { bullets } from "./bullets.ts";
 import { chart, count, crowd, fullMark, group, legend, NONE, row } from "./charts.ts";
+import { cite, sources } from "./cite.ts";
+import { TRANSIT, WEEKDAY_SOURCE } from "./documents.ts";
 import { button, make } from "./dom.ts";
 import {
   beside,
@@ -24,7 +26,6 @@ import {
 } from "./forecasts.ts";
 import * as words from "./strings.ts";
 
-const APPENDIX = "https://www.mta.info/document/229956";
 type Cell = string | Node;
 
 const note = (text: string) => make("p", { className: "note" }, text);
@@ -54,10 +55,10 @@ function table(
   );
 }
 
-function sources(pages: readonly number[]): HTMLElement {
+function pageLinks(pages: readonly number[]): HTMLElement {
   const links = pages.flatMap((page, i) => [
     i ? ", " : "",
-    make("a", { href: `${APPENDIX}#page=${page}`, target: "_blank", rel: "noreferrer" }, `${page}`),
+    cite({ document: TRANSIT, page }, `${page}`),
   ]);
   return make("p", { className: "note" }, words.PAGES(pages.length), ...links);
 }
@@ -83,7 +84,7 @@ function numbers(
     const label = `${title}, ${words.WHEN(when.year, when.peak)}`;
     return [make("h4", {}, label), tableOf(label, when)];
   });
-  return [...tables, sources(pages)];
+  return [...tables, pageLinks(pages)];
 }
 
 /** What's in a group for each year and rush hour, which only need names if there are many. */
@@ -257,7 +258,7 @@ function ofSubway(all: Forecasts, studied: Studied, chosen: Chosen): Part[] {
   const { ways } = studied;
   const trains = trainsAt(all, studied);
   return [
-    only(words.WEEKDAY(studied.weekday)),
+    { chart: [note(words.WEEKDAY(studied.weekday)), sources([WEEKDAY_SOURCE])], numbers: [] },
     transfers(changesAt([studied]), chosen, false),
     ...(ways.length
       ? [

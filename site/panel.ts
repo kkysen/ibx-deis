@@ -2,6 +2,8 @@
 
 import { DECK_PATTERN, type GroupId, SWITCHES, type SwitchId, symbolSize } from "../map/layers.ts";
 import type { Station } from "../map/mapdata.ts";
+import { cite, sources } from "./cite.ts";
+import { GROUP_SOURCES, LAYER_SOURCES, STUDY } from "./documents.ts";
 import { button, iconButton, link, make, options } from "./dom.ts";
 import type { Chosen } from "./forecasts.ts";
 import { Navigation, type Section } from "./navigation.ts";
@@ -27,7 +29,6 @@ const LONG_SIDES = [2000, 4000, 8000];
 const REPO = "https://github.com/kkysen/ibx-deis";
 const IBX = "https://ibx.mta.info/";
 const DEIS = "https://ibx.mta.info/deis/";
-const PEL = "https://www.mta.info/document/114891";
 const ZONES = "https://edc.nyc/industry/industrial-and-manufacturing";
 const BRIDGES = "https://data.cityofnewyork.us/d/r9cu-9r7b";
 const MAPPLUTO =
@@ -204,13 +205,21 @@ export class Panel {
       this.#boxes.set(layer.id, box);
       const symbol = legendSymbol(layer.symbol, symbolSize(layer));
       const name = make("span", {}, words.SWITCHES[layer.id]);
-      return make("li", {}, make("label", { className: "check" }, symbol, name, box));
+      const from = LAYER_SOURCES[layer.id];
+      return make(
+        "li",
+        {},
+        make("label", { className: "check" }, symbol, name, box),
+        ...(from ? [sources(from)] : []),
+      );
     });
     const title = make("label", { className: "check" }, make("span", {}, words.GROUPS[group]), all);
+    const from = GROUP_SOURCES[group];
     return make(
       "div",
       { className: "group", role: "group", aria: { label: words.GROUPS[group] } },
       make("h3", {}, title),
+      ...(from ? [sources(from)] : []),
       ...(group === "abatement" ? [this.#optionPart()] : []),
       make("ul", {}, ...rows),
     );
@@ -277,7 +286,7 @@ export class Panel {
           words.SOURCE_MTA.before,
           link(words.SOURCE_MTA.deis, DEIS),
           words.SOURCE_MTA.between,
-          link(words.SOURCE_MTA.pel, PEL),
+          cite({ document: STUDY }, words.SOURCE_MTA.pel),
         ),
         make("li", {}, link(words.SOURCE_OSM, "https://www.openstreetmap.org/copyright")),
         make("li", {}, link(words.SOURCE_PLUTO, MAPPLUTO)),

@@ -17,6 +17,7 @@ import type { MapData, Peak, Point, Year } from "../map/mapdata.ts";
 import { routeColor } from "../map/render.ts";
 import { routesIn, tagsAlong } from "../map/tags.ts";
 import { boldWidth } from "../map/text.ts";
+import { DOCUMENTS, STUDY } from "./documents.ts";
 import { fullness, type Network } from "./forecasts.ts";
 import * as words from "./strings.ts";
 import { HIDDEN_AT_FIRST, isOption, slug } from "./view.ts";
@@ -998,6 +999,69 @@ const checks: [string, () => Promise<void>][] = [
       assert.equal(Math.max(...size), 4000);
       if (shots) await png.saveAs(join(shots, "saved.png"));
       await page.close();
+    },
+  ],
+  [
+    "a link to a document shows its archived copy, by mouse, keyboard, and long press",
+    async () => {
+      const copy = `https://web.archive.org/web/${DOCUMENTS[STUDY].archived}/`;
+      const parts = (page: Page) => {
+        const cited = page.locator("#section-layers .group li", { hasText: words.SWITCHES.pel });
+        const link = cited.locator(".cited > a");
+        const tip = cited.locator(".source-tip");
+        return { link, tip, archive: tip.locator("a") };
+      };
+      const page = await open(1300, 850);
+      await page.getByRole("button", { name: words.LAYERS, exact: true }).click();
+      const { link, tip, archive } = parts(page);
+      const address = await link.getAttribute("href");
+      assert.equal(address, "https://www.mta.info/document/114891#page=992");
+      assert.equal(await archive.getAttribute("href"), copy + address);
+      await link.scrollIntoViewIfNeeded();
+      assert.equal(await tip.isVisible(), false);
+      await link.hover();
+      assert.ok(await tip.isVisible(), "hovering doesn't open the box");
+      await shot(page, "source");
+      await archive.hover();
+      await page.waitForTimeout(300);
+      assert.ok(await tip.isVisible(), "the pointer can't reach the box");
+      await page.mouse.move(900, 400);
+      await tip.waitFor({ state: "hidden" });
+
+      await page.locator('#panel input[value="pel"]').focus();
+      await page.keyboard.press("Tab");
+      assert.ok(await tip.isVisible(), "the keyboard doesn't open the box");
+      await page.keyboard.press("Tab");
+      assert.ok(await archive.evaluate((each) => each === document.activeElement));
+      await page.keyboard.press("Escape");
+      assert.equal(await tip.isVisible(), false);
+      assert.ok(await link.isVisible(), "it closed the panel too");
+      assert.ok(await link.evaluate((each) => each === document.activeElement));
+      await page.close();
+
+      const phone = await open(390, 800);
+      await phone.getByRole("button", { name: words.LAYERS, exact: true }).tap();
+      const held = parts(phone);
+      await held.link.scrollIntoViewIfNeeded();
+      const box = await held.link.boundingBox();
+      assert.ok(box);
+      const session = await phone.context().newCDPSession(phone);
+      const touch = (type: "touchStart" | "touchEnd", x = 0, y = 0) =>
+        session.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: type === "touchStart" ? [{ x, y }] : [],
+        });
+      await touch("touchStart", box.x + 10, box.y + box.height / 2);
+      await phone.waitForTimeout(800);
+      await touch("touchEnd");
+      await phone.waitForTimeout(300);
+      assert.ok(await held.tip.isVisible(), "a long press doesn't open the box");
+      assert.equal(phone.context().pages().length, 1, "a long press follows the link too");
+      await shot(phone, "source-phone");
+      await touch("touchStart", 200, 5);
+      await touch("touchEnd");
+      await held.tip.waitFor({ state: "hidden" });
+      await phone.close();
     },
   ],
   [

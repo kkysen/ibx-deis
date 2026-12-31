@@ -500,6 +500,51 @@ input[type="checkbox"] {
   letter-spacing: 0;
 }
 
+/* What a layer comes from, and the box with a document's title and archived copy. */
+.sources {
+  color: var(--quiet);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+.group .sources {
+  margin: 0.4rem 0 0.25rem;
+}
+.group li .sources {
+  margin: -0.35rem 1.85rem 0.5rem 3.2rem; /* under the layer's name */
+}
+.source-tip {
+  inset: auto;
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 1rem));
+  margin: 0;
+  overflow: visible;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.65rem;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.45;
+}
+/* The gap between a link and its box is part of the box, so that the pointer can cross it. */
+.source-tip::before {
+  position: absolute;
+  z-index: -1;
+  inset: -0.6rem 0;
+  content: "";
+}
+.source-archive {
+  white-space: nowrap;
+}
+/* A long press opens the box, not the browser's own preview of the link. */
+@media not (hover: hover) {
+  .cited > a {
+    -webkit-touch-callout: none;
+  }
+}
+
 .group {
   margin-top: 0.85rem;
 }
