@@ -12,8 +12,6 @@ from ibx_deis.raster import Bytes
 from ibx_deis.sheets.catalog import Box, read_color
 from ibx_deis.step import Inputs
 
-SHRINK = 2  # pixels of a sheet to one of the picture that's searched, which takes a quarter as much
-
 
 class Settings(TypedDict):
     frame: Box
@@ -30,16 +28,10 @@ def find(color: Bytes, left: int, top: int) -> Features:
     green, blue = (color[..., i].astype(np.int16) for i in (1, 2))
     park = cv2.dilate(((green - blue) > 60).astype(np.uint8), np.ones((9, 9), np.uint8))
     finder = cv2.SIFT.create(nfeatures=15000, contrastThreshold=0.02)
-    size = (gray.shape[1] // SHRINK, gray.shape[0] // SHRINK)
-    small = cv2.resize(gray, size, interpolation=cv2.INTER_AREA)
-    clear = cv2.resize((1 - park).astype(np.uint8), size, interpolation=cv2.INTER_NEAREST)
-    keys, found = finder.detectAndCompute(small, clear)
-    scale = np.array(gray.shape[::-1], np.float64) / size
+    keys, found = finder.detectAndCompute(gray, (1 - park).astype(np.uint8))
     root = np.sqrt(found / found.sum(axis=1, keepdims=True)).astype(np.float32)
     # A keypoint coordinate refers to a pixel's center; the joined map uses pixel edges.
-    points = np.array([key.pt for key in keys], np.float64)
-    corner = np.array([left, top], np.float64)
-    return Features((points + 0.5) * scale + corner, root)
+    return Features(np.array([key.pt for key in keys]) + [left + 0.5, top + 0.5], root)
 
 
 def load_features(folder: Path) -> Features:

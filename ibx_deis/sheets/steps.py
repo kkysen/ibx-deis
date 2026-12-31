@@ -26,7 +26,11 @@ def registration(data: Path, documents: dict[str, Step]) -> Step:
         )
         pictures[f"{IMAGES}{name}"] = image
         found[f"features-{name}"] = Step(
-            f"features-{name}", features.run, {"sheet": image}, {"frame": appendix["frame"]}
+            f"features-{name}",
+            features.run,
+            {"sheet": image},
+            {"frame": appendix["frame"]},
+            memory=2400,
         )
     return Step("registration", register.run, {"catalog": path, **pictures, **found})
 
