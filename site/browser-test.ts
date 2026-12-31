@@ -403,20 +403,20 @@ const checks: [string, () => Promise<void>][] = [
     },
   ],
   [
-    "the 2022 study's platforms show only when asked for",
+    "the 2022 study's platforms show until they're hidden",
     async () => {
       const sutter = map.shapes["pel-platforms"]?.find(({ title }) => title?.includes("Sutter Av"));
       assert.ok(sutter);
       const [left, top, right, bottom] = pathBox(sutter.d);
       const spot = [(left + right) / 2, (top + bottom) / 2].map(Math.round).join(",");
-      for (const show of ["", "&show=pel"]) {
-        const page = await open(1300, 850, `#view=${spot},500${show}`);
+      for (const hide of ["", "&hide=pel"]) {
+        const page = await open(1300, 850, `#view=${spot},500${hide}`);
         const { x, y } = await middle(page);
         await page.mouse.move(x, y, { steps: 3 });
         await settle(page);
         const text = (await page.locator("#tooltip").textContent()) ?? "";
-        assert.equal(text.includes("had a station here at Sutter Av"), show !== "", text);
-        await shot(page, `pel${show ? "" : "-hidden"}`);
+        assert.equal(text.includes("had a station here at Sutter Av"), hide === "", text);
+        await shot(page, `pel${hide ? "-hidden" : ""}`);
         await page.close();
       }
     },

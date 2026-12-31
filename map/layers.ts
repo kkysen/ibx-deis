@@ -689,15 +689,15 @@ const TABLE = [
   },
   {
     id: "pel",
-    name: "2022 study's tracks and platforms (hidden at first)",
+    name: "2022 study's tracks and platforms",
     group: "line",
     style: { stroke: EARLIER },
     parts: [
       { from: "pel-tracks", style: { ...line(EARLIER, 4, "14 6") } },
       { from: "pel-platforms", style: { fill: EARLIER, "fill-opacity": 0.45, "stroke-width": 2 } },
     ],
-    off: true,
     symbol: swatch(EARLIER, "40 14"),
+    legend: project(34, "2022 study's tracks and platforms"),
   },
   {
     id: "speed-limit",

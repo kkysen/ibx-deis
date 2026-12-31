@@ -32,7 +32,6 @@ and turns it into a single SVG (a scalable vector image) with real text, separat
   for IBX stations, the subway stations and entrances near them, and bus routes.
   They cover transfers, how crowded stairs and turnstiles would be, and how many riders are on trains and buses.
 - The tracks and platforms in the MTA's 2022 study, to compare with the DEIS's.
-  This layer is hidden at first.
 - NYC's Industrial Business Zones.
 - The Temporal Separation Alternative, a variation in which freight and IBX trains share part of the corridor by time of day.
 - Estimated curve radii.
