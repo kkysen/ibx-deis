@@ -89,7 +89,11 @@ const DECK: Attributes = { fill: "url(#deck)", stroke: "#ff8c00", "stroke-width"
 /** Signs for the ways into a station, from -10 to 10 each way. */
 export const DOOR_BACK = "M-10-10h20v20h-20z";
 export const STAIRS = "M-7 6.5h4v-4.3h4v-4.3h4v-4.3h3";
-export const LIFT = "M0-7.5 5-1.2h-10zM0 7.5 5 1.2h-10z";
+/** The usual sign: two people in a car, cut out of it, under arrows up and down. */
+export const LIFT =
+  "M-3.6-8.6l3 4.2h-6zM3.6-4.4l3-4.2h-6zM-7-2.8H7V8.6H-7z" +
+  "M-4.6.1a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0zM-5.2 2V7.4H-1V2z" +
+  "M1.6.1a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0zM1 2V7.4H5.2V2z";
 
 const swatch = (color: string, dash = "", thick = 16): string =>
   `<path d="M-95 0h190" fill="none" stroke="${color}" stroke-width="${thick}"${dash && ` stroke-dasharray="${dash}"`}/>`;
