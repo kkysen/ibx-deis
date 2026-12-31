@@ -29,6 +29,7 @@ from ibx_deis.files import load_json
 from ibx_deis.geometry import Floats, TracedLayer, load_sheet_map, path_data, rings
 from ibx_deis.labels.placed import Lettering, load_unread
 from ibx_deis.mapdata import Label, Shape, ShapeLayer
+from ibx_deis.mapdata import Point as Spot
 from ibx_deis.sheets.catalog import Box
 from ibx_deis.step import Inputs
 from ibx_deis.trace.black import joined, squares, thick_lines
@@ -36,7 +37,7 @@ from ibx_deis.trace.cover import BLACK, dots, polygon_of, symbols
 from ibx_deis.trace.footprints import outline_of
 from ibx_deis.trace.forms import Form, form
 from ibx_deis.trace.hatching import hatched
-from ibx_deis.trace.platforms import platforms_of
+from ibx_deis.trace.platforms import island, platforms_of
 from ibx_deis.trace.signs import diamonds, frames, rectangles, triangles, whole_dots
 from ibx_deis.trace.station_names import without_station_names
 from ibx_deis.trace.straighten import (
@@ -114,6 +115,7 @@ OUTLINED: tuple[TracedLayer, ...] = (
 
 class Settings(TypedDict):
     dotted: list[Box]  # where the DEIS draws one dotted line for all the tracks
+    unprinted: list[tuple[Spot, Spot]]  # where the platforms that it doesn't draw are
 
 
 def touching(near: Sequence[BaseGeometry]) -> list[list[int]]:
@@ -466,7 +468,8 @@ def run(inputs: Inputs, out: Path) -> None:
         if not markers.contains(Point(form(shape["d"]).middle))
     ]
     # One dotted line stands for all the tracks there, and other layers draw each of them.
-    dotted = load_json(inputs["settings"], Settings)["dotted"]
+    settings = load_json(inputs["settings"], Settings)
+    dotted = settings["dotted"]
     dashed, ibx = ibx_tracks(
         shape
         for shape in red_shapes
@@ -558,6 +561,10 @@ def run(inputs: Inputs, out: Path) -> None:
         "platforms": [{"d": outline_of(each.outline())} for each in platforms],
         # Without what is left of the parks' borders, which the smooth ones don't follow exactly.
         "park-dots": [shape for shape in shapes["park-dots"] if form(shape["d"]).long < STIPPLE],
+        "platforms-estimated": [
+            {"d": outline_of(island([*red.seen, *red.under], *ends)), "approximate": True}
+            for ends in settings["unprinted"]
+        ],
         "platform-dots": [{"d": each.dots()} for each in platforms],
         "ventilation": frames(shapes["ventilation"]),
         "substations": rectangles(shapes["substations"]),

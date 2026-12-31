@@ -2,7 +2,7 @@
 
 import { around, away, type Box, bounds, inside, overlap, touches } from "./boxes.ts";
 import { rings } from "./cut.ts";
-import type { Label, MapData, Mark, Point, Station } from "./mapdata.ts";
+import type { Label, MapData, Mark, Point, ShapeLayer, Station } from "./mapdata.ts";
 import type { Measure } from "./text.ts";
 
 export interface Placed {
@@ -212,9 +212,9 @@ export function placeStops(map: MapData, reserved: readonly Box[], measure: Meas
   const marked = (
     ["staging", "bridges-new", "bridges-replace", "bridges-parallel", "bridges-modify"] as const
   ).flatMap((layer) => (map.marks[layer] ?? []).map(({ at }) => around(at, BRIDGE_REACH)));
-  const outlines = (layer: "platforms" | "eny-platform" | "existing-platforms") =>
-    edges((map.shapes[layer] ?? []).map(({ d }) => d));
-  const proposed = [...outlines("platforms"), ...outlines("eny-platform")];
+  const outlines = (...layers: ShapeLayer[]) =>
+    edges(layers.flatMap((layer) => map.shapes[layer] ?? []).map(({ d }) => d));
+  const proposed = outlines("platforms", "eny-platform", "platforms-estimated");
   const existing = outlines("existing-platforms");
   const platforms = [...proposed, ...existing];
   const taken = [

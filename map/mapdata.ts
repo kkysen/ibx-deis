@@ -16,6 +16,7 @@ export const SHAPE_LAYERS = [
   "yard",
   "buildings",
   "platforms",
+  "platforms-estimated",
   "park-dots",
   "vibration-impacts",
   "noise-impacts",

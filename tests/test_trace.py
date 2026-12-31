@@ -5,6 +5,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import pytest
 from shapely import LineString, Point, Polygon, STRtree, get_coordinates, prepare, unary_union
 from shapely import box as area_of
 from shapely.geometry.base import BaseGeometry
@@ -16,7 +17,7 @@ from ibx_deis.sheets.catalog import Box
 from ibx_deis.trace.classify import Kind, classify, fill_under
 from ibx_deis.trace.forms import form
 from ibx_deis.trace.hatching import hatched
-from ibx_deis.trace.platforms import platforms_of
+from ibx_deis.trace.platforms import island, platforms_of
 from ibx_deis.trace.signs import center_of, circle, placed, rectangles, upright
 from ibx_deis.trace.smooth import Tracks, carried_across
 from ibx_deis.trace.sort import Sorted, sort
@@ -256,6 +257,20 @@ def test_a_curve_goes_on_curving_to_its_end() -> None:
     circle = 400 * np.column_stack((np.cos(turn), np.sin(turn)))
     fixed = with_true_ends(circle)
     assert np.abs(np.linalg.norm(fixed, axis=1) - 400).max() < 0.5
+
+
+def test_a_platform_that_is_not_printed_goes_between_the_tracks() -> None:
+    # The tracks are 20 pixels apart between the two bridges, and closer before and after them.
+    tracks = [
+        np.array([(0, 45), (100, 40), (450, 40), (550, 45)], float),
+        np.array([(0, 55), (100, 60), (450, 60), (550, 55)], float),
+    ]
+    platform = island(tracks, (120, 50), (430, 50))
+    left, top, right, bottom = platform.bounds
+    np.testing.assert_allclose((left, right), (275 - 103, 275 + 103), atol=1)
+    np.testing.assert_allclose((top, bottom), (42.8, 57.2), atol=0.1)
+    with pytest.raises(ValueError, match="no two tracks"):
+        island(tracks[:1], (120, 50), (430, 50))
 
 
 def test_a_track_goes_on_under_a_platform_drawn_over_it() -> None:

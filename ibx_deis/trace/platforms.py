@@ -12,8 +12,10 @@ import cv2
 import numpy as np
 from shapely import LineString, Point, Polygon, STRtree, get_coordinates, get_parts, unary_union
 from shapely.geometry.base import BaseGeometry
+from shapely.ops import substring
 
 from ibx_deis.geometry import Floats, path_data, rings
+from ibx_deis.mapdata import Point as Spot
 
 BREAK = 1.3  # pixels: half the widest break in a printed outline to close
 STROKE = 1.3  # pixels: half the width of a printed outline
@@ -33,6 +35,8 @@ INWARD = 0.15  # how much a spot inside the sides counts: dots bite in, and noth
 STRAY = 2.5  # pixels: a spot farther out than this isn't on the side at all
 DOT = 1.1  # pixels: the radius of the dots on a platform
 PITCH = 11.0  # pixels from each dot to the next
+USUAL = 206.0  # pixels: how long the platforms are that the DEIS draws straight
+CLEARANCE = 2.8  # pixels from the middle of a track to an island platform, as at 4 Av
 ROW = 0.22  # how far from the middle a row of dots is, as a share of the width
 
 
@@ -199,3 +203,31 @@ def platforms_of(
             out.append(grown(strip, BREAK + STROKE))
             taken.append(out[-1].outline())
     return out
+
+
+def island(tracks: Sequence[Floats], first: Spot, last: Spot) -> Polygon:
+    """A platform between two tracks, as wide as they allow, and midway between two places."""
+    begin, end = np.array(first, float), np.array(last, float)
+    way = (end - begin) / np.linalg.norm(end - begin)
+    aside = np.array([-way[1], way[0]])
+    lines = unary_union([LineString(track) for track in tracks])
+    spots: list[Floats] = []
+    apart: list[float] = []
+    for share in np.linspace(0, 1, 40).tolist():
+        at = begin + (end - begin) * share
+        across = LineString([at - AROUND * aside, at + AROUND * aside])
+        reached = (get_coordinates(across.intersection(lines)) - at) @ aside
+        if len(reached) > 1:
+            spots.append(at + aside * (reached.min() + reached.max()) / 2)
+            apart.append(float(np.ptp(reached)))
+    if len(spots) < 2:
+        raise ValueError(f"there are no two tracks between {first} and {last}")
+    # Without the wiggles of the traced tracks.
+    middle = LineString(LineString(spots).simplify(SAG).coords)
+    start = (middle.length - USUAL) / 2
+    stretch = LineString(substring(middle, start, start + USUAL).coords)
+    half = float(np.median(apart)) / 2 - CLEARANCE
+    whole = stretch.buffer(half, cap_style="flat", join_style="mitre")
+    if not isinstance(whole, Polygon):
+        raise TypeError("the platform isn't one shape")
+    return whole

@@ -7,6 +7,7 @@ from ibx_deis.step import Step
 from ibx_deis.trace import footprints, join, smooth, windows
 from ibx_deis.trace.outlines import CORE
 from ibx_deis.trace.sheet_map import run as put_together
+from ibx_deis.trace.stations import unprinted
 
 
 def traced(joined_map: Step, height: int, text: Step) -> Step:
@@ -43,5 +44,5 @@ def redrawn(data: Path, sheet_map: Step, text: Step, osm: Step, affine: Step) ->
         "redrawn",
         smooth.run,
         {"sheet_map": sheet_map, "text": text, "buildings": buildings},
-        {"dotted": dotted_boxes(data)},
+        {"dotted": dotted_boxes(data), "unprinted": unprinted(data / "stations.toml")},
     )

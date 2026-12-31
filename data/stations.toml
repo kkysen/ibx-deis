@@ -5,6 +5,9 @@
 [[station]]
 name = "Myrtle Av"
 at = [25090, 11070]
+# The DEIS draws no platform here. Chapter 8 (page 30) puts it on the embankment north of Myrtle Avenue,
+# reached from Cypress Hills Street, and the tracks are farthest apart between these two bridges.
+platform_between = [[24915.6, 11361.4], [25120.3, 11075.9]]
 
 [[station]]
 name = "Livonia Av"

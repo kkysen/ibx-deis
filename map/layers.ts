@@ -106,6 +106,8 @@ const TUBE_HOVER = (whose: "IBX" | "freight"): string =>
   `${whose === "IBX" ? "IBX" : "Freight"} track in the tunnel. Approximate: the Draft EIS doesn't say which tubes ${whose} uses, so this follows where its map draws the tracks at both ends.`;
 const PLATFORM_HOVER =
   "Atlantic Avenue station's island platform. The MTA's Final Scoping Document says it is a center platform inside the tunnel. The tube, the exact spot under the bus parking lot, and the length are estimates.";
+const MYRTLE_HOVER =
+  "Myrtle Avenue station's approximate platform. The Draft EIS maps don't draw one, but Chapter 8 puts it on the embankment north of Myrtle Avenue, with stairs and an elevator from Cypress Hills Street. The two tracks spread from about 14 to 31 feet apart there, so an island platform is inferred. Its length and exact spot are estimates.";
 const STUDY_HOVER =
   "The Draft EIS maps leave out IBX tracks here, so these come from the MTA's 2022 planning study. That study is older, so the Draft EIS design may differ. Position was lined up using property lines.";
 
@@ -536,14 +538,17 @@ const TABLE = [
     legend: project(14, "Tracks in the East New York Tunnel (approximate)"),
   },
   {
-    id: "eny-platform",
-    name: "Atlantic Avenue platform (approximate)",
+    id: "estimated-platforms",
+    name: "Atlantic Av and Myrtle Av platforms (approximate)",
     group: "tunnels",
     style: { fill: "#fff", stroke: "#000", "stroke-width": 2.5, "stroke-dasharray": "7 3" },
-    hover: PLATFORM_HOVER,
+    parts: [
+      { from: "eny-platform", hover: PLATFORM_HOVER },
+      { from: "platforms-estimated", hover: MYRTLE_HOVER },
+    ],
     symbol:
       '<path d="M-95-24h190v48h-190z" fill="#fff" stroke="#000" stroke-width="8" stroke-dasharray="24 10"/>',
-    legend: project(15, "Atlantic Avenue platform (approximate)"),
+    legend: project(15, "Atlantic Av and Myrtle Av platforms (approximate)"),
   },
   {
     id: "speed-limit",
