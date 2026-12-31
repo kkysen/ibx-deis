@@ -57,6 +57,9 @@ export class Viewer {
 
   #outlined: readonly Outlined[] = [];
 
+  /** Where it's likely to go next, to have ready. */
+  next: readonly View[] = [];
+
   readonly #canvas: CanvasRenderingContext2D;
 
   constructor(
@@ -120,6 +123,9 @@ export class Viewer {
       return;
     }
     this.#going = view;
+    // Where it's going is known already, so its tiles can be painted on the way.
+    this.#sharp = to.scale * devicePixelRatio;
+    this.#ask(to);
     const from = this.#camera;
     const middle = this.middle;
     const start = this.#toMap(middle);
@@ -135,7 +141,10 @@ export class Viewer {
       const y = start[1] + (view.at[1] - start[1]) * gone;
       this.#move({ left: x - middle[0] / scale, top: y - middle[1] / scale, scale });
       if (part < 1) this.#animation = requestAnimationFrame(step);
-      else this.#going = undefined;
+      else {
+        this.#going = undefined;
+        this.#stop();
+      }
     };
     this.#animation = requestAnimationFrame(step);
   }
@@ -177,16 +186,20 @@ export class Viewer {
     this.#move({ left: x - (at[0] + pan[0]) / scale, top: y - (at[1] + pan[1]) / scale, scale });
   }
 
-  #move(camera: Camera): void {
-    // The middle of the window stays on the map.
+  /** Keeps the middle of the window on the map. */
+  #kept(camera: Camera): Camera {
     const [x, y] = this.middle;
     const keep = (corner: number, middle: number, side: number) =>
       Math.min(side, Math.max(0, corner + middle / camera.scale)) - middle / camera.scale;
-    this.#camera = {
+    return {
       left: keep(camera.left, x, this.page[0]),
       top: keep(camera.top, y, this.page[1]),
       scale: camera.scale,
     };
+  }
+
+  #move(camera: Camera): void {
+    this.#camera = this.#kept(camera);
     clearTimeout(this.#settle);
     this.#settle = window.setTimeout(() => this.#stop(), SETTLE);
     this.redraw();
@@ -199,8 +212,7 @@ export class Viewer {
   }
 
   /** What's in the window, and some way past its edges. */
-  #around(past = 0): Box {
-    const { left, top, scale } = this.#camera;
+  #around(past = 0, { left, top, scale } = this.#camera): Box {
     const [wide, tall] = [this.#size[0] / scale, this.#size[1] / scale];
     return [
       left - wide * past,
@@ -225,7 +237,7 @@ export class Viewer {
       this.events.sharp(performance.now() - this.#waiting);
       this.#waiting = undefined;
     }
-    if (device === this.#sharp) return;
+    if (this.#going || device === this.#sharp) return;
     // Tiles for every scale on the way would never be done in time, but some near enough are.
     this.tiles.want([{ area: this.#around(), scale: 2 ** Math.round(Math.log2(device)) }]);
   }
@@ -241,14 +253,20 @@ export class Viewer {
     this.events.settled();
   }
 
-  #ask(): void {
+  /** Asks for the tiles that a place needs. */
+  #ask(camera = this.#camera): void {
     const scale = this.#sharp;
+    const around = (past = 0) => this.#around(past, this.#kept(camera));
     this.tiles.want([
-      { area: this.#around(), scale },
+      { area: around(), scale },
       { area: [0, 0, ...this.page], scale: WHOLE },
-      { area: this.#around(AHEAD), scale },
-      { area: this.#around(), scale: 2 ** Math.round(Math.log2(scale) - 1) },
-      { area: this.#around(-0.25), scale: 2 ** Math.round(Math.log2(scale) + 1) },
+      ...this.next.map((view) => {
+        const there = this.#kept(this.#cameraFor(view));
+        return { area: this.#around(0, there), scale: there.scale * devicePixelRatio };
+      }),
+      { area: around(AHEAD), scale },
+      { area: around(), scale: 2 ** Math.round(Math.log2(scale) - 1) },
+      { area: around(-0.25), scale: 2 ** Math.round(Math.log2(scale) + 1) },
     ]);
   }
 

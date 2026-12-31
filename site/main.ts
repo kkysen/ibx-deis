@@ -1,7 +1,7 @@
 import { type Box, shared, touches } from "../map/boxes.ts";
 import type { Header } from "../map/ink.ts";
 import { BUS, LIRR, type SwitchId } from "../map/layers.ts";
-import type { Forecasts, MapData, Point } from "../map/mapdata.ts";
+import type { Forecasts, MapData, Point, Station } from "../map/mapdata.ts";
 import { render, routeColor } from "../map/render.ts";
 import { FONT } from "../map/text.ts";
 import {
@@ -39,6 +39,7 @@ import {
   stationInView,
   toHash,
   toPixels,
+  type View,
   viewOf,
 } from "./view.ts";
 import { Viewer } from "./viewer.ts";
@@ -416,14 +417,16 @@ function start(
     viewer.refresh();
   };
 
+  const viewAt = ({ at }: Station): View => ({ at, span: toPixels(map, STATION_FEET) });
   const goToStation = (smooth = true) => {
     const station = stationNow();
     if (!station) return;
     const sheet = within();
-    const view = sheet
-      ? viewOf(sheet, viewer.clearSize)
-      : { at: station.at, span: toPixels(map, STATION_FEET) };
-    viewer.show(view, smooth);
+    // The stations before and after it are the likeliest to be next, unless each shows only its own sheet.
+    const i = stations.indexOf(station);
+    const beside = sheet ? [] : [stations[i + 1], stations[i - 1]];
+    viewer.next = beside.flatMap((each) => (each ? [viewAt(each)] : []));
+    viewer.show(sheet ? viewOf(sheet, viewer.clearSize) : viewAt(station), smooth);
   };
 
   const save = async (format: Format, longSide: number): Promise<string> => {
@@ -469,6 +472,7 @@ function start(
   };
 
   const wholeLine = () => {
+    viewer.next = [];
     change({}, ["station", "sheet"]);
     viewer.resize();
     viewer.show(viewer.whole);
