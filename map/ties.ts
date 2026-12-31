@@ -2,7 +2,7 @@
 
 import { rings } from "./cut.ts";
 import type { MapData, Mark, Point, Shape } from "./mapdata.ts";
-import { type PlacedStop, platformStation } from "./place.ts";
+import { lirrStationOf, type PlacedStop, platformStation } from "./place.ts";
 
 /** A shape, with the name of what it's part of, if that has a label. */
 export interface Tied extends Shape {
@@ -72,6 +72,11 @@ export function tiesOf(map: MapData, stops: readonly PlacedStop[]): Ties {
   for (const platform of shapes("platforms", "platforms-estimated", "eny-platform")) {
     const station = platformStation(platform.d, map.stations);
     const stop = stops.find(({ system, at }) => system === "ibx" && at === station?.at);
+    if (stop) ties.set(platform, stopKey(stop));
+  }
+  for (const platform of shapes("existing-platforms")) {
+    const station = lirrStationOf(platform, map.stops);
+    const stop = stops.find(({ system, at }) => system === "lirr" && at === station?.at);
     if (stop) ties.set(platform, stopKey(stop));
   }
   for (const outline of shapes("existing-boxes")) {

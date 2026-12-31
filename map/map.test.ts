@@ -579,3 +579,31 @@ test("tracks and tags know which whole lines they're of", () => {
     expect(known).toContain(each);
   }
 });
+
+test("an LIRR station's name and its platforms are one thing, apart from the subway's", () => {
+  const at = (y: number) => `M500 ${y}L900 ${y}L900 ${y + 20}L500 ${y + 20}z`;
+  const { cells } = ink({
+    ...MAP,
+    stops: [{ name: "East New York", at: [700, 700], system: "lirr", routes: [] }],
+    shapes: {
+      "existing-platforms": [
+        { d: at(690) },
+        { d: at(730), title: "Platform B" },
+        { d: at(760), title: "Atlantic Av - Island Platform" },
+        { d: at(5000) },
+      ],
+    },
+  });
+  const inks = cells.flat();
+  const name = inks.find(({ words }) => words?.text.startsWith("East"));
+  expect(name).toMatchObject({ title: "East New York (LIRR)", hover: "words" });
+  const parts = inks.filter(({ group, path }) => path && group === name?.group);
+  expect(new Set(parts.map(({ title }) => title))).toEqual(new Set([name?.title]));
+  const paths = parts.map(({ path }) => path).join("");
+  expect(["690", "730", "760", "5000"].map((y) => paths.includes(`M500 ${y}`))).toEqual([
+    true,
+    true,
+    false,
+    false,
+  ]);
+});

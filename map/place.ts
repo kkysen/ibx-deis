@@ -3,7 +3,7 @@
 import { around, away, type Box, bounds, inside, overlap, touches } from "./boxes.ts";
 import { rings } from "./cut.ts";
 import { PLACE_NAME } from "./layers.ts";
-import type { Label, MapData, Mark, Point, ShapeLayer, Station, Stop } from "./mapdata.ts";
+import type { Label, MapData, Mark, Point, Shape, ShapeLayer, Station, Stop } from "./mapdata.ts";
 import type { Measure } from "./text.ts";
 
 export interface Placed {
@@ -203,6 +203,25 @@ export function stationOf(
     .sort((a, b) => a.away - b.away)[0]?.stop;
 }
 
+const LIRR_REACH = 250; // from a station's marker to its platforms, some of which are farther along
+const NUMBERED = /^Platform \w+$/; // names that don't say which station they're in
+
+/** What an LIRR station is called, which keeps it apart from subway stations with the same name. */
+export const lirrTitle = (name: string): string => `${name} (LIRR)`;
+
+/** The LIRR station that a platform is in. Only the LIRR's have no station in their own names. */
+export function lirrStationOf({ d, title = "" }: Shape, stops: readonly Stop[]): Stop | undefined {
+  if (title && !NUMBERED.test(title)) return undefined;
+  const lines = edges([d]).flat();
+  const far = ({ at: [x, y] }: Stop) =>
+    Math.min(...lines.map(([a, b]) => Math.hypot(x - a, y - b)));
+  return stops
+    .filter(({ system }) => system === "lirr")
+    .map((stop) => ({ stop, away: far(stop) }))
+    .filter(({ away }) => away < LIRR_REACH)
+    .sort((a, b) => a.away - b.away)[0]?.stop;
+}
+
 /** About how long and wide a platform is, along its middle and across it, from its outline. */
 export function platformSize(path: string): { length: number; width: number } {
   const [ring = []] = rings(path);
@@ -308,7 +327,7 @@ export function placeStops(map: MapData, reserved: readonly Box[], measure: Meas
       routes: ["X"],
     })),
     ...map.stops.map(({ name, at, system, routes }) => ({
-      names: [system === "lirr" ? `${name} (LIRR)` : name],
+      names: [system === "lirr" ? lirrTitle(name) : name],
       at,
       system,
       routes,

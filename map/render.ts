@@ -36,6 +36,8 @@ import {
   BULLET_STEP,
   edges,
   isStationName,
+  lirrStationOf,
+  lirrTitle,
   PLACE_REACH,
   type PlacedName,
   type PlacedStop,
@@ -301,7 +303,9 @@ export const letterColor = (route: string): string => ("NQRW".includes(route) ? 
 /** A station's name, and the symbols of its trains, which are each of their own line. */
 function stopName(stop: PlacedStop): Item[] {
   const { lines, system, routes, box } = stop;
-  const title = system === "ibx" ? lines.map((line) => line.text).join(" ") : "";
+  const whole = lines.map((line) => line.text).join(" ");
+  // A subway station's outline has its name, and the others have none.
+  const title = system === "subway" ? "" : whole;
   const [left, top] = box;
   const bullets = routes.map((route, i): { route: string; at: Point; parts: Element[] } => {
     const x = left + BULLET + i * BULLET_STEP;
@@ -633,6 +637,12 @@ export function drawn(map: MapData, options: Options = {}): Drawn[] {
             const wide = Math.round(width * map.feet_per_pixel);
             const size = `~${long} ft long, ~${wide} ft wide`;
             return { ...platform, title: `IBX platform at ${station.name} (${size})` };
+          });
+        }
+        if (from === "existing-platforms") {
+          all = all.map((platform) => {
+            const station = lirrStationOf(platform, map.stops);
+            return station ? { ...platform, title: lirrTitle(station.name) } : platform;
           });
         }
         const shapes = options.joined ? tiled(all) : all;
