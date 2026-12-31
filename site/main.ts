@@ -89,34 +89,55 @@ function start(
   };
 
   let asked = 0;
+  /** What was clicked, and where on the map. It stays until something else is, or it's dismissed. */
+  let selected: { title: string; spot: Point } | undefined;
+  let selecting = false; // while what was clicked isn't known yet
   /** Shows what's at a point of the window, unless the pointer has moved on by the time that's known. */
-  const point = async (
-    at: Point,
-    reach: number,
-    otherwise?: string,
-    done?: (title: string | undefined) => void,
-  ) => {
+  const point = async (at: Point) => {
     const ask = ++asked;
-    const found = await tiles.hover(viewer.toMap(at), reach / viewer.scale);
-    done?.(found?.title);
+    const found = await tiles.hover(viewer.toMap(at), 5 / viewer.scale);
     if (ask !== asked) return;
-    const title = found?.title ?? otherwise;
-    if (!title) {
+    if (!found?.title) {
       hideTooltip();
       return;
     }
-    viewer.outline(found?.shapes ?? []);
-    tooltip.show(title, at);
+    viewer.outline(found.shapes);
+    tooltip.show(found.title, at);
+  };
+  /** Selects what's at a point of the window, and gives its title. */
+  const select = async (at: Point, reach: number, otherwise?: string) => {
+    const ask = ++asked;
+    const spot = viewer.toMap(at);
+    selecting = true;
+    const found = await tiles.hover(spot, reach / viewer.scale);
+    if (ask !== asked) return found?.title;
+    hideTooltip();
+    if (found?.title) {
+      selected = { title: found.title, spot };
+      viewer.outline(found.shapes);
+      follow();
+    } else if (otherwise) tooltip.show(otherwise, at);
+    return found?.title;
+  };
+  /** Keeps the tooltip of what's selected beside it, for as long as that's in the window. */
+  const follow = () => {
+    if (!selected) return;
+    const [x, y] = viewer.toScreen(selected.spot);
+    if (x < 0 || y < 0 || x > box.clientWidth || y > box.clientHeight) tooltip.hide();
+    else tooltip.show(selected.title, [x, y]);
   };
   const hideTooltip = () => {
     asked++;
+    selected = undefined;
+    selecting = false;
     tooltip.hide();
     viewer.outline([]);
   };
 
   const viewer = new Viewer(box, canvas, tiles, overview, [map.width, map.height], {
     moved: () => {
-      hideTooltip();
+      if (selected) follow();
+      else if (!selecting) hideTooltip();
       drawBar();
     },
     settled: () => {
@@ -137,20 +158,21 @@ function start(
         choose(slug(station.name), "map");
         return;
       }
-      point(at, touch ? 16 : 5, undefined, (title) =>
+      void select(at, touch ? 16 : 5).then((title) =>
         mapClicked(spot, touch, title ? "shape" : "nothing", title),
       );
     },
     hover: (at) => {
       const station = at && overview.stationAt(at, viewer.camera);
       box.classList.toggle("over-station", station !== undefined);
+      if (selected || selecting) return;
       if (station) {
         hideTooltip();
         tooltip.show(station.name, at);
-      } else if (at) point(at, 5);
+      } else if (at) void point(at);
       else hideTooltip();
     },
-    enter: () => point(viewer.middle, 16, words.NOTHING_HERE),
+    enter: () => void select(viewer.middle, 16, words.NOTHING_HERE),
     whole: () => wholeLine(),
   });
 
@@ -159,13 +181,13 @@ function start(
     const next = { ...state, ...changes };
     for (const key of gone) delete next[key];
     state = next;
-    hideTooltip();
     panel.update(state);
     const shown = { hidden: hiddenLayers(state.hidden), within: within() };
     const simple = !state.detailed;
     const now = JSON.stringify([[...shown.hidden], shown.within, simple]);
     if (now === showing) return;
     showing = now;
+    hideTooltip(); // as what's selected may not show anymore
     tiles.show(shown);
     overview.show(shown, simple);
     if (now === AT_FIRST)
@@ -287,7 +309,7 @@ function start(
   box.after(status, bar, credit, controls, update);
   viewer.resize();
 
-  const follow = (smooth: boolean) => {
+  const open = (smooth: boolean) => {
     state = fromHash(location.hash, stations);
     const { view } = state; // which `change` replaces with the one on screen
     change({});
@@ -297,15 +319,15 @@ function start(
     else viewer.show(viewer.whole, smooth);
   };
   window.addEventListener("hashchange", () => {
-    follow(true);
+    open(true);
   });
   window.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    if (!tooltip.element.hidden) hideTooltip();
+    if (selected || !tooltip.element.hidden) hideTooltip();
     else if (!panel.navigation.element.hidden) panel.navigation.close();
   });
   startAnalytics(opening(fromHash(location.hash, stations)));
-  follow(false);
+  open(false);
   void picture("context.webp").then((image) => {
     overview.context = image;
     viewer.redraw();

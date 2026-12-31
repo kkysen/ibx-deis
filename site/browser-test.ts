@@ -469,6 +469,47 @@ const checks: [string, () => Promise<void>][] = [
     },
   ],
   [
+    "what's clicked stays selected while the map moves",
+    async () => {
+      const page = await open(1300, 850, `#station=${station("Eliot").id}`);
+      const { x, y } = await middle(page);
+      const tooltip = page.locator("#tooltip");
+      const place = async () => {
+        const box = await tooltip.boundingBox();
+        assert.ok(box, "nothing is selected");
+        return box;
+      };
+      await page.mouse.click(x, y);
+      await tooltip.waitFor();
+      const title = await tooltip.textContent();
+      const before = await place();
+      const same = async (when: string) => {
+        await settle(page);
+        assert.ok(await tooltip.isVisible(), `deselected by ${when}`);
+        assert.equal(await tooltip.textContent(), title, `replaced by ${when}`);
+      };
+
+      await page.mouse.down();
+      await page.mouse.move(x + 60, y + 40, { steps: 4 });
+      await page.mouse.up();
+      await same("panning");
+      const after = await place();
+      assert.ok(Math.abs(after.x - before.x - 60) < 2 && Math.abs(after.y - before.y - 40) < 2);
+      await page.mouse.move(x - 200, y + 150);
+      await same("pointing at something else");
+      await page.mouse.move(x + 60, y + 40);
+      await page.mouse.wheel(0, 200);
+      await same("the wheel");
+      await page.getByRole("button", { name: words.ZOOM_IN, exact: true }).click();
+      await same("the zoom button");
+      await page.getByRole("button", { name: words.WHOLE_LINE, exact: true }).click();
+      await same("showing the whole line");
+      await page.keyboard.press("Escape");
+      await tooltip.waitFor({ state: "hidden" });
+      await page.close();
+    },
+  ],
+  [
     "saved files work on their own",
     async () => {
       const page = await open(1300, 850, `#station=${station("Wilson").id}&sheet=1&hide=buildings`);

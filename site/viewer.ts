@@ -242,6 +242,11 @@ export class Viewer {
     return this.#toMap(at);
   }
 
+  toScreen([x, y]: Point): Point {
+    const { left, top, scale } = this.#camera;
+    return [(x - left) * scale, (y - top) * scale];
+  }
+
   #at(event: MouseEvent): Point {
     const { left, top } = this.box.getBoundingClientRect();
     return [event.clientX - left, event.clientY - top];
