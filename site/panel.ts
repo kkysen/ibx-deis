@@ -7,7 +7,7 @@ import type { When } from "./forecasts.ts";
 import { Navigation, type Section } from "./navigation.ts";
 import { Ridership } from "./ridership.ts";
 import * as words from "./strings.ts";
-import { HIDDEN_AT_FIRST, type State, slug } from "./view.ts";
+import { HIDDEN_AT_FIRST, isOption, OPTIONS, type Option, type State, slug } from "./view.ts";
 
 export type Format = "svg" | "png";
 
@@ -53,6 +53,8 @@ export class Panel {
   readonly #status = make("p", { className: "status", role: "status" });
   readonly #boxes = new Map<SwitchId, HTMLInputElement>();
   readonly #groups = new Map<GroupId, HTMLInputElement>();
+  readonly #options = new Map<Option, HTMLButtonElement>();
+  #option: Option = "option-1"; // the one that shows, or that did before both were hidden
   #hidden: ReadonlySet<SwitchId> = HIDDEN_AT_FIRST;
 
   constructor(
@@ -79,10 +81,15 @@ export class Panel {
     this.#only.disabled = station === undefined;
     this.#hidden = hidden;
     for (const [id, box] of this.#boxes) box.checked = !hidden.has(id);
+    this.#option = OPTIONS.find((id) => !hidden.has(id)) ?? this.#option;
+    for (const [id, each] of this.#options) {
+      each.setAttribute("aria-pressed", String(!hidden.has(id)));
+    }
     for (const [group, box] of this.#groups) {
       const shown = this.#switches(group).filter((id) => !hidden.has(id)).length;
       box.checked = shown > 0;
-      box.indeterminate = shown > 0 && shown < this.#switches(group).length;
+      const most = this.#switches(group).length - (group === "abatement" ? OPTIONS.length - 1 : 0);
+      box.indeterminate = shown > 0 && shown < most;
     }
   }
 
@@ -106,7 +113,33 @@ export class Panel {
       if (show) hidden.delete(id);
       else hidden.add(id);
     }
+    if (OPTIONS.every((id) => !hidden.has(id))) {
+      for (const id of OPTIONS) if (id !== this.#option) hidden.add(id);
+    }
     this.actions.hidden(hidden);
+  }
+
+  /** Buttons for the noise abatement options, where pressing one takes the other's place. */
+  #optionPart(): HTMLElement {
+    const buttons = OPTIONS.map((id) => {
+      const each = button(words.SWITCHES[id], () => {
+        this.#option = id;
+        this.#set([id], true);
+      });
+      each.value = id;
+      this.#options.set(id, each);
+      return each;
+    });
+    return make(
+      "div",
+      { className: "field" },
+      make("span", {}, words.ABATEMENT_OPTION),
+      make(
+        "div",
+        { className: "choice", role: "group", aria: { label: words.ABATEMENT_OPTION } },
+        ...buttons,
+      ),
+    );
   }
 
   #stationPart(): HTMLElement {
@@ -164,7 +197,8 @@ export class Panel {
     const all = make("input", { type: "checkbox" });
     all.onchange = () => this.#set(this.#switches(group), all.checked);
     this.#groups.set(group, all);
-    const rows = SWITCHES.filter((layer) => layer.group === group).map((layer) => {
+    const listed = SWITCHES.filter(({ id }) => !isOption(id) && this.#switches(group).includes(id));
+    const rows = listed.map((layer) => {
       const box = make("input", { type: "checkbox", value: layer.id });
       box.onchange = () => this.#set([layer.id], box.checked);
       this.#boxes.set(layer.id, box);
@@ -177,6 +211,7 @@ export class Panel {
       "div",
       { className: "group", role: "group", aria: { label: words.GROUPS[group] } },
       make("h3", {}, title),
+      ...(group === "abatement" ? [this.#optionPart()] : []),
       make("ul", {}, ...rows),
     );
   }

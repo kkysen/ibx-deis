@@ -26,7 +26,7 @@ test("an address brings back the same view", () => {
     station: "8-av",
     sheet: true,
     selected: { at: [101.5, 200.3], reach: 7.1 },
-    hidden: new Set(["streets", "severe"] as const),
+    hidden: new Set(["streets", "severe", "option-2"] as const),
     detailed: true,
   };
   expect(fromHash(`#${toHash(state)}`, STATIONS)).toEqual(state);
@@ -40,6 +40,13 @@ test("an address with nonsense in it still opens", () => {
   expect(state).toEqual({ hidden: new Set([...HIDDEN_AT_FIRST, "streets"]) });
   expect(fromHash("", STATIONS)).toEqual({ hidden: HIDDEN_AT_FIRST });
   expect(fromHash("#view=1,2,0", STATIONS).view).toBeUndefined();
+});
+
+test("only one noise abatement option shows at a time", () => {
+  expect(fromHash("#show=option-2", STATIONS).hidden).toEqual(new Set(["option-1"] as const));
+  expect(fromHash("#hide=option-1", STATIONS).hidden).toEqual(
+    new Set(["option-1", "option-2"] as const),
+  );
 });
 
 test("stations go from south to north", () => {

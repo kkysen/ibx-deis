@@ -63,6 +63,8 @@ export const GROUPS: Record<GroupId, string> = {
   base: "Streets and surroundings",
 };
 
+export const ABATEMENT_OPTION = "Noise abatement option";
+
 export const SWITCHES: Record<SwitchId, string> = {
   streets: "Streets",
   parks: "Parks and open space",

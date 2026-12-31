@@ -10,13 +10,14 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { chromium, type Download, type Page } from "playwright-core";
 import { busTags } from "../map/buses.ts";
+import { rings } from "../map/cut.ts";
 import type { Ink } from "../map/ink.ts";
 import { SWITCHES } from "../map/layers.ts";
 import type { MapData, Peak, Point, Year } from "../map/mapdata.ts";
 import { boldWidth } from "../map/text.ts";
 import { fullness, routesIn } from "./forecasts.ts";
 import * as words from "./strings.ts";
-import { HIDDEN_AT_FIRST, slug } from "./view.ts";
+import { HIDDEN_AT_FIRST, isOption, slug } from "./view.ts";
 
 const executablePath = process.env.CHROME;
 if (!executablePath) throw new Error("set $CHROME to a Chrome or Chromium program");
@@ -150,9 +151,9 @@ const checks: [string, () => Promise<void>][] = [
     async () => {
       const page = await open(1300, 850, `#station=${station("Eliot").id}`);
       await page.getByRole("button", { name: words.LAYERS, exact: true }).click();
-      // Layers that are drawn at this station, and one that's hidden at first.
-      const here = new Set(["buildings", "streets", "ibx-tracks", "platforms", "option-2"]);
+      const here = new Set(["buildings", "streets", "ibx-tracks", "platforms"]); // drawn at this station
       for (const { id } of SWITCHES) {
+        if (isOption(id)) continue; // which has its own check
         const box = page.locator(`#panel input[value="${id}"]`);
         const listed = () => new RegExp(`(hide|show)=([^&]*,)?${id}(,|&|$)`).test(hash(page));
         const settled = async (keep = false) => {
@@ -177,9 +178,43 @@ const checks: [string, () => Promise<void>][] = [
       await page.getByRole("button", { name: words.RESET, exact: true }).click();
       assert.equal(
         await page.locator("#panel li input:not(:checked)").count(),
-        HIDDEN_AT_FIRST.size,
+        [...HIDDEN_AT_FIRST].filter((id) => !isOption(id)).length,
       );
       await shot(page, "desktop");
+      await page.close();
+    },
+  ],
+  [
+    "only one noise abatement option shows at a time",
+    async () => {
+      const [deck] = rings(map.shapes["option-1-deck"]?.[0]?.d ?? ""); // which only one of them has
+      const [x = 0, y = 0] = deck?.[0]?.map(Math.round) ?? [];
+      const page = await open(1300, 850, `#view=${x},${y},800`);
+      await page.getByRole("button", { name: words.LAYERS, exact: true }).click();
+      const all = page.getByRole("checkbox", { name: words.GROUPS.abatement });
+      const shown = () =>
+        page
+          .locator('#section-layers .choice button[aria-pressed="true"]')
+          .evaluateAll((buttons) => buttons.map((each) => each.getAttribute("value")));
+      const pick = (id: "option-1" | "option-2") =>
+        page.locator(`#panel button[value="${id}"]`).click();
+      assert.deepEqual(await shown(), ["option-1"]);
+      await differs(page, true);
+      await pick("option-2");
+      assert.ok(await differs(page), "the second option draws nothing else");
+      assert.deepEqual(await shown(), ["option-2"]);
+      assert.match(hash(page), /show=option-2/);
+      await shot(page, "options");
+      await all.click();
+      assert.deepEqual(await shown(), []);
+      await all.click();
+      assert.deepEqual(await shown(), ["option-2"], "the choice is lost when they're hidden");
+      await page.getByRole("button", { name: words.ALL, exact: true }).click();
+      assert.deepEqual(await shown(), ["option-2"]);
+      await pick("option-1");
+      assert.deepEqual(await shown(), ["option-1"]);
+      await settle(page);
+      assert.ok(!hash(page).includes("option"), hash(page));
       await page.close();
     },
   ],
@@ -237,7 +272,7 @@ const checks: [string, () => Promise<void>][] = [
       const page = await open(1300, 850, `#station=${station("Remsen").id}`);
       await page.getByRole("button", { name: words.LAYERS, exact: true }).click();
       await page.locator('#panel input[value="severe"]').click();
-      await page.locator('#panel input[value="option-2"]').click();
+      await page.locator('#panel button[value="option-2"]').click();
       await page.mouse.move(800, 400);
       await page.mouse.wheel(0, -300);
       await settle(page);
@@ -251,7 +286,8 @@ const checks: [string, () => Promise<void>][] = [
         `${before} ${after}`,
       );
       assert.equal(await again.locator('#panel input[value="severe"]').isChecked(), false);
-      assert.equal(await again.locator('#panel input[value="option-2"]').isChecked(), true);
+      const option = again.locator('#panel button[value="option-2"]');
+      assert.equal(await option.getAttribute("aria-pressed"), "true");
       await page.close();
       await again.close();
     },

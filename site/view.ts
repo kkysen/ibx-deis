@@ -34,6 +34,11 @@ export const HIDDEN_AT_FIRST: ReadonlySet<SwitchId> = new Set(
   SWITCHES.map((layer) => layer.id).filter((id) => OFF_AT_FIRST.has(id)),
 );
 
+/** The DEIS's two ways to reduce noise. They're for the same places, so at most one of them shows. */
+export const OPTIONS = ["option-1", "option-2"] as const satisfies readonly SwitchId[];
+export type Option = (typeof OPTIONS)[number];
+export const isOption = (id: SwitchId): id is Option => OPTIONS.some((option) => option === id);
+
 export const hiddenLayers = (hidden: ReadonlySet<SwitchId>) =>
   new Set([...hidden].flatMap(switched));
 
@@ -67,7 +72,15 @@ export function fromHash(hash: string, stations: readonly Station[]): State {
   const [hide, show] = [named("hide"), named("show")];
   const ids = SWITCHES.map((layer) => layer.id);
   const state: State = {
-    hidden: new Set(ids.filter((id) => hide.has(id) || (HIDDEN_AT_FIRST.has(id) && !show.has(id)))),
+    hidden: new Set(
+      ids.filter(
+        (id) =>
+          hide.has(id) ||
+          (HIDDEN_AT_FIRST.has(id) && !show.has(id)) ||
+          // Links from when both options could show at once have only the second in them.
+          (id === "option-1" && show.has("option-2")),
+      ),
+    ),
   };
   if (given.get("detailed") === "1") state.detailed = true;
   /** A point, and a size that's more than nothing. */
