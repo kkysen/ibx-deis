@@ -29,10 +29,16 @@ dev = [
     "ty>=0.0.91",
     "types-shapely>=2.2.0.20261229",
 ]
+scripts = [
+    "mapbox-vector-tile>=2.3.0",
+]
 
 [build-system]
 requires = ["uv_build>=0.14.0,<0.15"]
 build-backend = "uv_build"
+
+[tool.uv]
+default-groups = ["dev", "scripts"]
 
 [tool.uv.build-backend]
 module-root = ""
@@ -48,7 +54,7 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [tool.pyrefly]
 preset = "strict"
-project-includes = ["ibx_deis", "tests"]
+project-includes = ["ibx_deis", "scripts", "tests"]
 
 [tool.ty.src]
-include = ["ibx_deis", "tests"]
+include = ["ibx_deis", "scripts", "tests"]

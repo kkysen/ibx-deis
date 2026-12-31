@@ -42,6 +42,7 @@ wheels = [
 name = "ibx-deis"
 version = "0.1.0"
 source = { editable = "." }
+default-groups = ["dev", "scripts"]
 dependencies = [
     { name = "numpy" },
     { name = "opencv-python" },
@@ -64,6 +65,9 @@ dev = [
     { name = "scipy-stubs" },
     { name = "ty" },
     { name = "types-shapely" },
+]
+scripts = [
+    { name = "mapbox-vector-tile" },
 ]
 
 [package.metadata]
@@ -90,6 +94,7 @@ dev = [
     { name = "ty", specifier = ">=0.0.91" },
     { name = "types-shapely", specifier = ">=2.2.0.20261229" },
 ]
+scripts = [{ name = "mapbox-vector-tile", specifier = ">=2.3.0" }]
 
 [[package]]
 name = "imageio"
@@ -124,6 +129,20 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/19/8c/0f2ff2a8b7513e68871a74740c17a504b0488c679b379e6445ebb7bd78dc/lazy_loader-0.6.tar.gz", hash = "sha256:2f4b7824d6401958639008a0cae20c776b61dff619accd6890693e2de8260167", size = 18438, upload-time = "2026-09-21T21:31:32.982Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/23/93/4e45e37f26c820216704b36b8e67cc55c490a7abd287a78a26a2c0e21386/lazy_loader-0.6-py3-none-any.whl", hash = "sha256:77253be3391b06124a0e16105bd663b6c54470af1a9ca8e1cf026f38d58ed056", size = 8791, upload-time = "2026-09-21T21:31:31.632Z" },
+]
+
+[[package]]
+name = "mapbox-vector-tile"
+version = "2.3.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "protobuf" },
+    { name = "pyclipper" },
+    { name = "shapely" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/06/47/f6192be18ae53147393eebf5aa823c1a938dfcaacb9519c94f73654e113f/mapbox_vector_tile-2.3.0.tar.gz", hash = "sha256:c2e2dddcece2df0b65922971b4afcc98fda55d29712618f91cce2d528c7a74dd", size = 26115, upload-time = "2026-12-11T02:20:31.22Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f9/57/7cd255a82fe59f88dcf51a77eb6a5cc672512cd0ad17b48f48b0abd95c06/mapbox_vector_tile-2.3.0-py3-none-any.whl", hash = "sha256:26fd6c376f977786cf59269bb2415266509d84ee79df86d858c74d88a06c588a", size = 24043, upload-time = "2026-12-11T02:20:32.126Z" },
 ]
 
 [[package]]
