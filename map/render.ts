@@ -4,7 +4,6 @@ import { around, type Box, bounds, inside, overlap, pathBox, touches } from "./b
 import {
   DECK_PATTERN,
   DOOR_BACK,
-  FREIGHT_SIGN,
   IBX_PINK,
   type KnownLayer,
   LAYERS,
@@ -15,6 +14,7 @@ import {
   PLACE_BACK,
   PLACE_NAME,
   PLACES,
+  SIDING,
   STAIRS,
 } from "./layers.ts";
 import { LEGEND_BOXES, legends } from "./legends.ts";
@@ -105,6 +105,7 @@ const COLORS: Readonly<Record<string, string>> = {
   "#a7a9ac": "L",
   "#fccc0a": "NQRW",
 };
+const SPOT = 40; // map pixels around a freight customer whose track isn't mapped
 const LOOP = "Loop: "; // how the label of one of the curves starts
 export const routeColor = (route: string): string =>
   Object.keys(COLORS).find((color) => COLORS[color]?.includes(route)) ?? "#808183";
@@ -176,27 +177,23 @@ const entrance = (mark: Mark): Item =>
     ? door(mark, { d: STAIRS, fill: "none", "stroke-width": 2.6 })
     : dot(mark);
 
-/** A freight customer's sign, with its number in the study's table. */
-function customer({ at, label = "", title, approximate }: Mark): Item {
-  const sign: Attributes = {
-    d: FREIGHT_SIGN,
-    stroke: "#fff",
-    "stroke-width": 4,
-    ...(approximate && { "stroke-dasharray": "9 6" }),
-  };
-  return {
-    element: {
-      tag: "g",
-      attributes: { transform: `translate(${at.map((n) => fixed(n)).join(" ")})` },
-      title,
-      children: [
-        { tag: "path", attributes: sign },
-        { tag: "text", attributes: { y: 21, fill: "#fff" }, text: label },
-      ],
+/** About where a freight customer is, when its track isn't mapped. */
+const spotOf = ({ at: [cx, cy], title }: Mark): Item => ({
+  element: {
+    tag: "circle",
+    attributes: {
+      cx,
+      cy,
+      r: SPOT,
+      "fill-opacity": 0.15,
+      stroke: SIDING,
+      "stroke-width": 6,
+      "stroke-dasharray": "14 9",
     },
-    box: () => around(at, 36),
-  };
-}
+    title,
+  },
+  box: () => around([cx, cy], SPOT),
+});
 
 const placeSign = (kind: PlaceKind, { at, title }: Mark): Item => ({
   element: {
@@ -418,6 +415,16 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
     { signs, taken: [...reserved, ...stops.map(({ box }) => box)] },
     measure,
   );
+  const customers = marks("freight-customers");
+  const customerNames = placeNames(
+    { ...map, labels },
+    [customers],
+    {
+      signs: customers.map(({ at }) => at),
+      taken: [...reserved, ...stops.map(({ box }) => box), ...placed.flat().map(({ box }) => box)],
+    },
+    measure,
+  ).flat();
   const placeItems = (kind: PlaceKind): Item[] => [
     ...(near.find((each) => each.kind === kind)?.places ?? []).map((mark, i) =>
       tied(placeSign(kind, mark), `${kind} ${i}`),
@@ -449,7 +456,14 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
     "option-2-names": wallNames(map, "option-2-names", ties, measure),
     "temporal-separation": temporal(map, measure),
     "curve-radii": curved.flatMap((curve) => curve.items),
-    "freight-customers": marks("freight-customers").map(customer),
+    "freight-customers": customers.flatMap((mark, i): Item[] => {
+      const name = customerNames[i];
+      const items = [
+        ...(mark.approximate ? [spotOf(mark)] : []),
+        ...(name ? [placeName(name)] : []),
+      ];
+      return items.map((item) => tied(item, ties.get(mark)));
+    }),
     "places-ferry": placeItems("ferry"),
     "places-hospital": placeItems("hospital"),
     "places-college": placeItems("college"),

@@ -338,7 +338,7 @@ export function placeNames(
   });
   const taken = [...already, ...labels];
   return kinds.map((marks) =>
-    marks.map(({ at, title: text = "" }) => {
+    marks.map(({ at, title = "", label: text = title }) => {
       const size: Point = [measure(text, PLACE_NAME), PLACE_NAME * 1.2];
       const others = signs.filter((sign) => sign !== at);
       const box = place(at, size, { page, taken, dots: map.corridor, others, important });

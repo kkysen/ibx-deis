@@ -115,7 +115,7 @@ export const SWITCHES: Record<SwitchId, string> = {
   "bridges-parallel": "Partial demolition or new parallel bridge",
   "bridges-modify": "Bridge to be modified",
   "industrial-zones": "Industrial Business Zones (IBZs)",
-  "freight-customers": "Freight customers, 2020 (approximate)",
+  "freight-customers": "Freight customers and sidings, 2020",
   "places-ferry": "Ferry landings",
   "places-hospital": "Hospitals",
   "places-college": "Colleges and universities",
@@ -152,7 +152,7 @@ export const SOURCE_MTA = {
 };
 export const SOURCE_OSM = "© OpenStreetMap contributors";
 export const SOURCE_PLUTO = "NYC: MapPLUTO tax lot data";
-export const SOURCE_BRIDGES = "NYC: outlines of bridges, from its planimetric database";
+export const SOURCE_BRIDGES = "NYC: Planimetric Database, transportation structures";
 export const SOURCE_EDC = "NYC Economic Development Corporation: Industrial Business Zones";
 export const CODE = "Code on GitHub";
 

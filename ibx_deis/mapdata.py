@@ -32,7 +32,7 @@ type ShapeLayer = Literal[
     # What is there today.
     "existing-boxes", "existing-platforms",
     "existing-subway", "existing-subway-under", "existing-lirr", "existing-lirr-under",
-    "industrial-zones",
+    "industrial-zones", "freight-sidings",
 ]  # fmt: skip
 
 # Layers drawn as a symbol or a word at a point.

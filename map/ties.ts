@@ -84,10 +84,12 @@ export function tiesOf(map: MapData, stops: readonly PlacedStop[]): Ties {
     const stop = closest(same, ({ at }) => fromPath(at, [box]), STOP_REACH);
     if (stop) ties.set(outline, stopKey(stop));
   }
-  for (const layer of ["bridges-replace", "bridges-parallel", "bridges-modify"] as const) {
-    for (const each of [...shapes(layer), ...(map.marks[layer] ?? [])]) {
-      if (each.title) ties.set(each, each.title);
-    }
-  }
+  const same = [
+    ...shapes("bridges-replace", "bridges-parallel", "bridges-modify", "freight-sidings"),
+    ...(
+      ["bridges-replace", "bridges-parallel", "bridges-modify", "freight-customers"] as const
+    ).flatMap((layer) => map.marks[layer] ?? []),
+  ];
+  for (const each of same) if (each.title) ties.set(each, each.title);
   return ties;
 }

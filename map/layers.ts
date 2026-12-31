@@ -52,6 +52,7 @@ const IBX = "#e60000";
 export const IBX_PINK = "#f04e98";
 const PURPLE = "#a03cc8";
 const AMBER = "#ffaa00";
+export const SIDING = "#5f6b00";
 
 const solid = (color: string, stroke = 1): Attributes => ({
   fill: color,
@@ -145,7 +146,6 @@ export const PLACES: Readonly<Record<PlaceKind, { color: string; picture: string
   },
 };
 export const PLACE_BACK = "M-24-32h48q8 0 8 8v48q0 8-8 8h-48q-8 0-8-8v-48q0-8 8-8z";
-export const FREIGHT_SIGN = "M0-34 36 28h-72z";
 
 const placeLayer = <K extends PlaceKind>(kind: K, name: string, row: number) =>
   ({
@@ -435,6 +435,13 @@ const TABLE = [
     symbol:
       '<path d="M-260-120h520v240h-520z" fill="none" stroke="#000" stroke-width="30" stroke-dasharray="130 80"/>',
     legend: deis(1, 0, "Study Area"),
+  },
+  {
+    id: "freight-sidings", // under the tracks of the DEIS, some of which are in the same place
+    name: "Sidings of existing freight customers",
+    group: "industry",
+    style: { ...line(SIDING, 8), "stroke-linejoin": "round" },
+    with: "freight-customers",
   },
   {
     id: "freight-tracks",
@@ -811,10 +818,10 @@ const TABLE = [
     id: "freight-customers",
     name: "Existing freight customers",
     group: "industry",
-    style: { ...LABEL, "font-size": 26, fill: "#222" },
+    style: { ...LABEL, "font-size": PLACE_NAME, fill: SIDING },
     parts: [],
-    symbol: `<path d="${FREIGHT_SIGN}" transform="scale(1.3)" fill="#222"/>`,
-    legend: project(31, "Freight customers, 2020, approximate (2022 study, Table 12)"),
+    symbol: swatch(SIDING, "", 30),
+    legend: project(31, "Freight customers and sidings, 2020 (MTA 2022 study, Table 12)"),
   },
   placeLayer("shopping", "Malls and shopping centers", 30),
   placeLayer("museum", "Museums", 29),

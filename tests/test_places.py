@@ -79,11 +79,26 @@ def test_customers_are_measured_along_the_line() -> None:
         way("street", "Second Street", (3000, 2000), (3000, 4000)),
     ]
     customers: list[freight.Customer] = [
-        {"number": 1, "title": "", "streets": ["First Street"], "along": 500, "side": "left"},
-        {"number": 2, "title": "", "streets": ["First Street"], "along": -500, "side": "right"},
+        {
+            "number": 1,
+            "name": "",
+            "about": "",
+            "streets": ["First Street"],
+            "along": 500,
+            "side": "left",
+        },
+        {
+            "number": 2,
+            "name": "",
+            "about": "",
+            "streets": ["First Street"],
+            "along": -500,
+            "side": "right",
+        },
         {
             "number": 3,
-            "title": "",
+            "name": "",
+            "about": "",
             "streets": ["First Street", "Second Street"],
             "along": 0,
             "side": "on",
@@ -96,7 +111,16 @@ def test_customers_are_measured_along_the_line() -> None:
     assert np.allclose(three, (2000, 2000), atol=1)
 
 
-def test_customers_have_the_numbers_in_their_titles() -> None:
+def test_customers_are_all_there() -> None:
     customers = load_toml(DATA / "freight-customers.toml", freight.Customers)["customer"]
     assert [each["number"] for each in customers] == list(range(1, 11))
-    assert all(each["title"].startswith(f"{each['number']}. ") for each in customers)
+    without = [each["number"] for each in customers if "tracks" not in each]
+    assert without == [3, 6, 7, 8]
+
+
+def test_a_customers_track_has_to_be_mapped() -> None:
+    track: Way = {"kind": "track", "id": 5, "tags": {}, "xy": [(0, 0), (9, 0)]}
+    [found] = freight.tracks_of([track], [5])
+    assert found.tolist() == [[0, 0], [9, 0]]
+    with pytest.raises(ValueError, match="6"):
+        freight.tracks_of([track], [5, 6])

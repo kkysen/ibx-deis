@@ -69,6 +69,7 @@ export const SHAPE_LAYERS = [
   "existing-lirr",
   "existing-lirr-under",
   "industrial-zones",
+  "freight-sidings",
 ] as const;
 export type ShapeLayer = (typeof SHAPE_LAYERS)[number];
 
