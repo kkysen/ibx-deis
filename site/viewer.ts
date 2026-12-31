@@ -19,6 +19,7 @@ const TAP = 8; // px
 export interface Events {
   moved: () => void; // on every frame of a gesture
   settled: () => void;
+  sharp: (ms: number) => void; // all drawn, and how long after it settled
   tap: (at: Point, touch: boolean) => void;
   hover: (at: Point | undefined) => void;
   enter: () => void;
@@ -30,6 +31,7 @@ export class Viewer {
   #sharp = 0; // the scale that there are tiles just for
   #size: Point = [1, 1];
   #settle = 0;
+  #waiting: number | undefined; // since when, if not all of it is sharp yet
   #frame = 0;
   #animation = 0;
   #pointers = new Map<number, Point>();
@@ -193,6 +195,10 @@ export class Viewer {
     this.overview.line(this.#canvas, { left, top, scale: device }, devicePixelRatio);
     const busy = String(!sharp);
     if (this.box.ariaBusy !== busy) this.box.ariaBusy = busy;
+    if (sharp && this.#waiting !== undefined) {
+      this.events.sharp(performance.now() - this.#waiting);
+      this.#waiting = undefined;
+    }
     if (device === this.#sharp) return;
     // Tiles for every scale on the way would never be done in time, but some near enough are.
     this.tiles.want([{ area: this.#around(), scale: 2 ** Math.round(Math.log2(device)) }]);
@@ -202,6 +208,7 @@ export class Viewer {
   #stop(): void {
     clearTimeout(this.#settle);
     this.#sharp = this.#camera.scale * devicePixelRatio;
+    this.#waiting = performance.now();
     this.#ask();
     this.#draw();
     this.events.moved();

@@ -3,7 +3,7 @@
 import { DECK_PATTERN, type GroupId, SWITCHES, type SwitchId, symbolSize } from "../map/layers.ts";
 import type { Station } from "../map/mapdata.ts";
 import { button, iconButton, make, options } from "./dom.ts";
-import { Navigation } from "./navigation.ts";
+import { Navigation, type Section } from "./navigation.ts";
 import * as words from "./strings.ts";
 import { HIDDEN_AT_FIRST, type State, slug } from "./view.ts";
 
@@ -15,6 +15,7 @@ export interface Actions {
   hidden: (hidden: ReadonlySet<SwitchId>) => void;
   simple: (simple: boolean) => void;
   save: (format: Format, longSide: number) => Promise<string>;
+  opened: (section: Section) => void;
 }
 
 const GROUPS = Object.keys(words.GROUPS) as GroupId[];
@@ -52,12 +53,15 @@ export class Panel {
     private readonly stations: readonly Station[],
     private readonly actions: Actions,
   ) {
-    this.navigation = new Navigation({
-      stations: this.#stationPart(),
-      layers: this.#layerPart(),
-      save: this.#savePart(),
-      about: this.#aboutPart(),
-    });
+    this.navigation = new Navigation(
+      {
+        stations: this.#stationPart(),
+        layers: this.#layerPart(),
+        save: this.#savePart(),
+        about: this.#aboutPart(),
+      },
+      this.actions.opened,
+    );
   }
 
   update({ station, sheet, hidden, detailed }: State): void {

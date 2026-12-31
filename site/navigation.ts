@@ -15,7 +15,7 @@ const SECTIONS = [
   ["save", words.SAVE],
   ["about", words.ABOUT],
 ] as const;
-type Section = (typeof SECTIONS)[number][0];
+export type Section = (typeof SECTIONS)[number][0];
 
 const bullet = () => make("img", { src: "icon.svg", alt: "", width: 36, height: 36 });
 
@@ -41,7 +41,10 @@ export class Navigation {
   #current: Section = "stations";
   #expanded = false;
 
-  constructor(private readonly sections: Record<Section, HTMLElement>) {
+  constructor(
+    private readonly sections: Record<Section, HTMLElement>,
+    opened: (section: Section) => void,
+  ) {
     this.#open.id = "open";
     this.#open.replaceChildren(bullet());
     this.#bullet.onclick = () => this.#title(this.#brand.classList.contains("small"), true);
@@ -68,7 +71,10 @@ export class Navigation {
           aria: { controls: section.id },
           onclick: () => {
             if (id === this.#current && !this.element.hidden && !SIDE.matches) this.close();
-            else this.show(id);
+            else {
+              opened(id);
+              this.show(id);
+            }
           },
         },
         icon(id),

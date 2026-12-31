@@ -4,6 +4,7 @@ import type { SwitchId } from "../map/layers.ts";
 import type { MapData, Point } from "../map/mapdata.ts";
 import { render } from "../map/render.ts";
 import { FONT } from "../map/text.ts";
+import { capture, drawn, layersChanged, mapClicked, startAnalytics, zoomed } from "./analytics.ts";
 import { button, iconButton, make } from "./dom.ts";
 import { FILES, newerFiles, switchTo } from "./files.ts";
 import { Overview } from "./overview.ts";
@@ -89,9 +90,15 @@ function start(
 
   let asked = 0;
   /** Shows what's at a point of the window, unless the pointer has moved on by the time that's known. */
-  const point = async (at: Point, reach: number, otherwise?: string) => {
+  const point = async (
+    at: Point,
+    reach: number,
+    otherwise?: string,
+    done?: (title: string | undefined) => void,
+  ) => {
     const ask = ++asked;
     const found = await tiles.hover(viewer.toMap(at), reach / viewer.scale);
+    done?.(found?.title);
     if (ask !== asked) return;
     const title = found?.title ?? otherwise;
     if (!title) {
@@ -116,14 +123,23 @@ function start(
       state = { ...state, view: viewer.view };
       panel.sizes((longSide) => pictureSize(onScreen(), longSide));
       drawBar();
+      zoomed(map.feet_per_pixel / viewer.scale);
       clearTimeout(written);
       // Safari refuses more than 100 changes to the address in 30 seconds.
       written = window.setTimeout(() => history.replaceState(null, "", `#${toHash(state)}`), 300);
     },
+    sharp: drawn,
     tap: (at, touch) => {
       const station = overview.stationAt(at, viewer.camera);
-      if (station) choose(slug(station.name));
-      else point(at, touch ? 16 : 5);
+      const spot = viewer.toMap(at);
+      if (station) {
+        mapClicked(spot, touch, "station", station.name);
+        choose(slug(station.name), "map");
+        return;
+      }
+      point(at, touch ? 16 : 5, undefined, (title) =>
+        mapClicked(spot, touch, title ? "shape" : "nothing", title),
+      );
     },
     hover: (at) => {
       const station = at && overview.stationAt(at, viewer.camera);
@@ -168,6 +184,24 @@ function start(
   };
 
   const save = async (format: Format, longSide: number): Promise<string> => {
+    const began = performance.now();
+    const done = (ok: boolean) =>
+      capture("picture_saved", {
+        format,
+        long_side: format === "png" ? longSide : undefined,
+        ok,
+        ms: Math.round(performance.now() - began),
+      });
+    try {
+      const saved = await savePicture(format, longSide);
+      done(true);
+      return saved;
+    } catch (error) {
+      done(false);
+      throw error;
+    }
+  };
+  const savePicture = async (format: Format, longSide: number): Promise<string> => {
     const around = within();
     const area = onScreen();
     const side = Math.max(area[2] - area[0], area[3] - area[1]) * viewer.scale;
@@ -196,32 +230,51 @@ function start(
     viewer.resize();
     viewer.show(viewer.whole);
   };
-  const choose = (station: string) => {
+  const choose = (station: string, from: "map" | "panel") => {
+    capture("station_chosen", { station, from });
     change({ station });
     viewer.resize();
     goToStation();
   };
   const panel = new Panel(stations, {
     station: (station) => {
-      if (station) choose(station);
+      if (station) choose(station, "panel");
       else wholeLine();
     },
     sheet: (only) => {
+      capture("control_used", { control: "sheet_only", on: only });
       if (only) change({ sheet: true });
       else change({}, ["sheet"]);
       goToStation();
     },
-    hidden: (hidden: ReadonlySet<SwitchId>) => change({ hidden }),
-    simple: (simple: boolean) => (simple ? change({}, ["detailed"]) : change({ detailed: true })),
+    hidden: (hidden: ReadonlySet<SwitchId>) => {
+      layersChanged(state.hidden, hidden);
+      change({ hidden });
+    },
+    simple: (simple: boolean) => {
+      capture("control_used", { control: "simplified", on: simple });
+      if (simple) change({}, ["detailed"]);
+      else change({ detailed: true });
+    },
     save,
+    opened: (section) => capture("section_opened", { section }),
   });
 
   const controls = make(
     "div",
     { className: "controls" },
-    iconButton("plus", words.ZOOM_IN, () => viewer.zoom(2)),
-    iconButton("minus", words.ZOOM_OUT, () => viewer.zoom(0.5)),
-    iconButton("fit", words.WHOLE_LINE, wholeLine),
+    iconButton("plus", words.ZOOM_IN, () => {
+      capture("control_used", { control: "zoom_in" });
+      viewer.zoom(2);
+    }),
+    iconButton("minus", words.ZOOM_OUT, () => {
+      capture("control_used", { control: "zoom_out" });
+      viewer.zoom(0.5);
+    }),
+    iconButton("fit", words.WHOLE_LINE, () => {
+      capture("control_used", { control: "whole_line" });
+      wholeLine();
+    }),
   );
   const credit = make(
     "a",
@@ -251,6 +304,7 @@ function start(
     if (!tooltip.element.hidden) hideTooltip();
     else if (!panel.navigation.element.hidden) panel.navigation.close();
   });
+  startAnalytics(opening(fromHash(location.hash, stations)));
   follow(false);
   void picture("context.webp").then((image) => {
     overview.context = image;
@@ -264,6 +318,8 @@ function start(
   // Until then, the stations' names are in another font.
   void document.fonts.load(`bold 1em ${FONT}`).then(() => viewer.redraw());
 }
+
+const opening = ({ station, view }: State) => ({ station, has_view: view !== undefined });
 
 const AT_FIRST = JSON.stringify([[...hiddenLayers(HIDDEN_AT_FIRST)], undefined, true]);
 

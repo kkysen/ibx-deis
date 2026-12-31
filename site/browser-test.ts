@@ -30,6 +30,14 @@ function station(start: string): { at: Point; id: string } {
 }
 
 const BASE = "/ibx-deis/";
+const PUBLISHED = "https://kkysen.github.io";
+
+/** An event as the page sends it. */
+interface Sent {
+  event: string;
+  properties: Readonly<Record<string, unknown>>;
+}
+
 const server = Bun.serve({
   port: 0,
   hostname: "127.0.0.1",
@@ -530,6 +538,86 @@ const checks: [string, () => Promise<void>][] = [
       await page.waitForSelector("#tooltip:not([hidden])");
       assert.match((await page.locator("#tooltip").textContent()) ?? "", /\w/);
       await page.close();
+    },
+  ],
+  [
+    "what the page is used for is counted, and only on its own site",
+    async () => {
+      const sent: Sent[] = [];
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      page.on("pageerror", (error) => errors.push(error.message));
+      // As if it were published and opened by a person. Nothing leaves this computer.
+      await page.addInitScript(() =>
+        Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }),
+      );
+      await page.route("**/*", async (route) => {
+        const url = new URL(route.request().url());
+        if (url.host === "us.i.posthog.com") {
+          sent.push(...route.request().postDataJSON().batch);
+          return route.fulfill({ json: {} });
+        }
+        if (url.origin !== PUBLISHED) return route.abort();
+        const path = join(DIST, url.pathname.slice(BASE.length) || "index.html");
+        return (await Bun.file(path).exists())
+          ? route.fulfill({ path })
+          : route.fulfill({ status: 404 });
+      });
+      const events = (name: string) =>
+        sent.filter(({ event }) => event === name).map(({ properties }) => properties);
+
+      await page.goto(PUBLISHED + BASE);
+      await settle(page);
+      await page.getByRole("button", { name: words.ZOOM_IN, exact: true }).click();
+      await page.getByRole("button", { name: words.LAYERS, exact: true }).click();
+      await page.locator('#panel input[value="severe"]').click();
+      await page.getByRole("button", { name: words.STATIONS, exact: true }).click();
+      await page.locator("#station").selectOption(station("Wilson").id);
+      await settle(page);
+      const { x, y } = await middle(page);
+      await page.mouse.click(x, y);
+      await page.getByRole("button", { name: words.SAVE, exact: true }).click();
+      await saved(page, "SVG");
+      await page.waitForTimeout(3500); // until the clicks are sent
+
+      const [opened] = events("$pageview");
+      assert.equal(opened?.site, "ibx-deis");
+      assert.equal(opened?.$device_type, "Desktop");
+      assert.ok(Number(events("map_ready")[0]?.ms) > 0);
+      assert.deepEqual(
+        events("control_used").map(({ control }) => control),
+        ["zoom_in"],
+      );
+      assert.deepEqual(events("layers_changed")[0]?.layers, ["severe"]);
+      assert.equal(events("layers_changed")[0]?.on, false);
+      assert.deepEqual(
+        events("section_opened").map(({ section }) => section),
+        ["layers", "stations", "save"],
+      );
+      assert.equal(events("station_chosen")[0]?.station, station("Wilson").id);
+      assert.equal(events("map_clicked").length, 1);
+      assert.equal(events("picture_saved")[0]?.format, "svg");
+      assert.equal(events("picture_saved")[0]?.ok, true);
+
+      await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+      await page.waitForTimeout(200);
+      const [spent] = events("time_spent");
+      assert.ok(Number(spent?.active_seconds) > 3);
+      assert.ok(Object.keys(spent?.zoom_seconds ?? {}).length >= 2, "only one zoom level");
+      assert.ok(Number(spent?.loads) > 0);
+      if (process.env.VERBOSE) console.log(JSON.stringify(sent, undefined, 1));
+      await page.close();
+
+      const local = await browser.newPage();
+      let asked = 0;
+      await local.route("https://us.i.posthog.com/**", (route) => {
+        asked++;
+        return route.abort();
+      });
+      await local.goto(address);
+      await settle(local);
+      await local.waitForTimeout(3500);
+      assert.equal(asked, 0, "a local copy sends events");
+      await local.close();
     },
   ],
 ];
