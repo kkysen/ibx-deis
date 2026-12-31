@@ -25,6 +25,7 @@ test("an address brings back the same view", () => {
     view: { at: [100, 200], span: 3000 },
     station: "8-av",
     sheet: true,
+    selected: { at: [101.5, 200.3], reach: 7.1 },
     hidden: new Set(["streets", "severe"] as const),
     detailed: true,
   };
@@ -32,7 +33,10 @@ test("an address brings back the same view", () => {
 });
 
 test("an address with nonsense in it still opens", () => {
-  const state = fromHash("#view=1,x,3&station=nowhere&sheet=1&hide=streets,nothing", STATIONS);
+  const state = fromHash(
+    "#view=1,x,3&station=nowhere&sheet=1&selected=1,2,-3&hide=streets,nothing",
+    STATIONS,
+  );
   expect(state).toEqual({ hidden: new Set([...HIDDEN_AT_FIRST, "streets"]) });
   expect(fromHash("", STATIONS)).toEqual({ hidden: HIDDEN_AT_FIRST });
   expect(fromHash("#view=1,2,0", STATIONS).view).toBeUndefined();

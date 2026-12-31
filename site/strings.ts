@@ -1,6 +1,7 @@
 /** Every word on the page that isn't in the map data or the map's own legends. */
 
 import type { GroupId, SwitchId } from "../map/layers.ts";
+import type { Load, Peak, Way } from "../map/mapdata.ts";
 
 export const TITLE = "IBX DEIS Map";
 export const AUTHOR = "by Khyber Sen (ETA)";
@@ -156,3 +157,62 @@ export const CODE = "Code on GitHub";
 
 export const EXPORT_CREDIT =
   "Unofficial. Data: MTA IBX DEIS and PEL study, © OpenStreetMap contributors, NYC MapPLUTO, NYCEDC";
+
+export const IBX_STATION = (name: string): string => `${name} (IBX)`;
+export const TRANSFERS = "IBX and subway transfers";
+export const TRANSFERS_NOTE =
+  "These are people changing between the IBX and each subway direction in the busiest hour, if the IBX is built.";
+export const CROWDING = "Crowding in the station";
+export const THIS_ENTRANCE = "Crowding at this entrance";
+export const CROWDING_NOTE =
+  "Percentages compare use in the busiest 15 minutes with the most it's designed for, so over 100% is too much. Letters are DEIS grades from A (free-flowing) to F (over capacity), and small numbers count the people passing through then.";
+export const CROWDING_CODES =
+  "Codes such as S1/M1 or P2/P4 are the MTA's own names for each stair. The DEIS doesn't say where in the station each one is.";
+export const LIKELY_ENTRANCE =
+  "The DEIS doesn't say where its stairs are, so we matched this entrance to this stair ourselves. The match is likely but not certain.";
+export const TRAINS = "Riders on subway lines";
+export const TRAINS_NOTE =
+  "This is the most riders aboard each line in one direction at any point during the busiest hour. That point may be far from this station.";
+export const BUSES = "Riders on nearby buses";
+export const BUSES_NOTE =
+  "This is the most riders aboard each bus route in one direction in the busiest hour, maybe far from here. It covers routes the DEIS studied that stop within a quarter mile of the IBX station.";
+export const Q35_NOTE =
+  "The DEIS's 2050 numbers for the Q35 bus appear to have eastbound and westbound swapped. We show them as printed.";
+export const NO_FORECASTS = "The DEIS has no forecast of subway transfers at this station.";
+export const CLICK_HINT =
+  "Choose a station or subway entrance near the IBX to see the DEIS's ridership forecasts for it.";
+export const RIDERSHIP_FAILED =
+  "The forecasts didn't load. Please check your connection and try again.";
+export const WEEKDAY = (riders: number): string =>
+  `Average weekday riders in 2024: ${riders.toLocaleString("en-US")}`;
+export const PAGES = (count: number): string =>
+  `Source: DEIS Appendix 5D, PDF page${count === 1 ? "" : "s"} `;
+export const TODAY = "Today";
+export const WITHOUT = "Without IBX";
+export const WITH = "With IBX";
+export const YEAR = "Forecast year";
+export const PEAK = "Rush hour";
+export const PEAKS: Record<Peak, string> = { am: "Morning", pm: "Evening" };
+export const DIRECTIONS: Record<Load["direction"], string> = {
+  N: "Northbound",
+  S: "Southbound",
+  E: "Eastbound",
+  W: "Westbound",
+};
+/** A stair or row of turnstiles, by the MTA's code for it, unless the DEIS describes it instead. */
+export const WAY = (kind: Way["kind"], code: string): string =>
+  code.includes(" ") ? code : `${WAYS[kind]} ${code}`;
+const WAYS: Record<Way["kind"], string> = {
+  stairs: "Stairs",
+  escalator: "Escalator",
+  turnstiles: "Turnstiles",
+};
+/** Where a stair goes, with the DEIS's abbreviations written out. */
+export const LEADS = (leads: string): string => {
+  const whole = leads
+    .replace(/\bNB\b/, "northbound")
+    .replace(/\bSB\b/, "southbound")
+    .replace("-Man", " (Manhattan)")
+    .replace("-Jam", " (Jamaica)");
+  return whole.charAt(0).toUpperCase() + whole.slice(1);
+};

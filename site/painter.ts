@@ -30,6 +30,7 @@ export interface Outlined {
 /** What the pointer is on. */
 export interface Found {
   title: string;
+  layers: LayerId[]; // that it's in, from the outermost
   shapes: Outlined[];
 }
 
@@ -250,7 +251,8 @@ export class Painter {
       parts.filter(({ hover }) => hover === "words").map(({ box }) => frame(box)),
     );
     const labels = [...frames].map((path): Outlined => ({ path, at: [0, 0] }));
-    return { title: hit.title, shapes: [...shapes, ...labels] };
+    const layers = this.header.layers[hit.layers] ?? [];
+    return { title: hit.title, layers, shapes: [...shapes, ...labels] };
   }
 
   /** What to outline of a thing. Many that look the same can be in one path, so it's only a part. */

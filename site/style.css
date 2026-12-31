@@ -392,6 +392,23 @@ h2 + .row {
   margin: 0.85rem 0;
   flex-wrap: wrap;
 }
+.choice {
+  display: flex;
+  flex: 1;
+  border-radius: 0.65rem;
+  background: var(--surface);
+}
+.choice button {
+  flex: 1;
+  padding: 0.35rem 0.4rem;
+  min-height: 2.25rem;
+  font-size: 0.8125rem;
+  color: var(--quiet);
+}
+.choice button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--tint);
+}
 #section-save .row button {
   flex: 1;
 }
@@ -440,6 +457,24 @@ input[type="checkbox"] {
 .symbol.blank {
   visibility: hidden;
 }
+/* The subway's bullets. */
+.routes {
+  display: inline-flex;
+  gap: 0.2rem;
+  vertical-align: middle;
+}
+.routes > span {
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
 .group {
   margin-top: 0.85rem;
 }
@@ -457,6 +492,55 @@ input[type="checkbox"] {
   opacity: 0.35;
 }
 
+#ridership {
+  margin-top: 0.5rem;
+  border-top: 1px solid var(--rule);
+  padding-top: 0.75rem;
+}
+#ridership h3 {
+  margin-top: 1.25rem;
+}
+#ridership .note {
+  margin: 0.35rem 0;
+  color: var(--quiet);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+thead {
+  color: var(--quiet);
+  font-size: 0.75rem;
+}
+:is(th, td) {
+  padding: 0.35rem 0 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: right;
+  vertical-align: top;
+}
+thead :is(th, td) {
+  vertical-align: bottom;
+}
+:is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+}
+td small,
+th small {
+  display: block;
+  color: var(--quiet);
+  font-size: 0.6875rem;
+  font-weight: 400;
+}
+td .over {
+  color: var(--accent);
+  font-weight: 700;
+}
 /* The map stays light, like the paper maps it comes from. */
 .workspace {
   grid-area: map;

@@ -3,7 +3,9 @@
 import { DECK_PATTERN, type GroupId, SWITCHES, type SwitchId, symbolSize } from "../map/layers.ts";
 import type { Station } from "../map/mapdata.ts";
 import { button, iconButton, make, options } from "./dom.ts";
+import type { When } from "./forecasts.ts";
 import { Navigation, type Section } from "./navigation.ts";
+import { Ridership } from "./ridership.ts";
 import * as words from "./strings.ts";
 import { HIDDEN_AT_FIRST, type State, slug } from "./view.ts";
 
@@ -16,6 +18,7 @@ export interface Actions {
   simple: (simple: boolean) => void;
   save: (format: Format, longSide: number) => Promise<string>;
   opened: (section: Section) => void;
+  when: (when: When) => void;
 }
 
 const GROUPS = Object.keys(words.GROUPS) as GroupId[];
@@ -40,6 +43,7 @@ function legendSymbol(symbol: string, [width, height]: readonly [number, number]
 
 export class Panel {
   readonly navigation: Navigation;
+  readonly ridership: Ridership;
   readonly #station = make("select", { id: "station" });
   readonly #only = make("input", { type: "checkbox", id: "only" });
   readonly #simple = make("input", { type: "checkbox", id: "simple" });
@@ -53,6 +57,7 @@ export class Panel {
     private readonly stations: readonly Station[],
     private readonly actions: Actions,
   ) {
+    this.ridership = new Ridership(this.actions.when);
     this.navigation = new Navigation(
       {
         stations: this.#stationPart(),
@@ -129,6 +134,7 @@ export class Panel {
         iconButton("right", words.NEXT_STATION, () => step(1)),
       ),
       make("label", { className: "check" }, this.#only, words.ONLY_STATION),
+      this.ridership.element,
     );
   }
 

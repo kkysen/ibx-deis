@@ -9,13 +9,26 @@ export interface View {
   span: number; // map pixels across the shorter side, so that a link suits any screen
 }
 
+/** What was clicked: the same spot finds the same thing again, on any screen. */
+export interface Selected {
+  at: Point;
+  reach: number; // map pixels: how far from the spot it can be
+}
+
 export interface State {
   view?: View;
   station?: string;
   sheet?: true; // whether only the DEIS map around the station shows
   hidden: ReadonlySet<SwitchId>;
+  selected?: Selected;
   detailed?: true; // whether the line stays as it is when zoomed far out, instead of being simplified
 }
+
+/** Rounded to what an address says, so that a link to it finds just what the click did. */
+export const selectedAt = ([x, y]: Point, reach: number): Selected => {
+  const round = (n: number) => Math.round(n * 10) / 10;
+  return { at: [round(x), round(y)], reach: Math.max(0.1, round(reach)) };
+};
 
 export const HIDDEN_AT_FIRST: ReadonlySet<SwitchId> = new Set(
   SWITCHES.map((layer) => layer.id).filter((id) => OFF_AT_FIRST.has(id)),
@@ -30,13 +43,14 @@ export const slug = (name: string): string =>
     .replaceAll(/[^a-z0-9]+/g, "-")
     .replaceAll(/^-|-$/g, "");
 
-export function toHash({ view, station, sheet, hidden, detailed }: State): string {
+export function toHash({ view, station, sheet, selected, hidden, detailed }: State): string {
   const parts: string[] = [];
   if (view) {
     parts.push(`view=${[...view.at, view.span].map((n) => Math.round(n)).join(",")}`);
   }
   if (station) parts.push(`station=${station}`);
   if (station && sheet) parts.push("sheet=1");
+  if (selected) parts.push(`selected=${[...selected.at, selected.reach].join(",")}`);
   const ids = SWITCHES.map((layer) => layer.id);
   const hide = ids.filter((id) => hidden.has(id) && !HIDDEN_AT_FIRST.has(id));
   const show = ids.filter((id) => !hidden.has(id) && HIDDEN_AT_FIRST.has(id));
@@ -56,10 +70,16 @@ export function fromHash(hash: string, stations: readonly Station[]): State {
     hidden: new Set(ids.filter((id) => hide.has(id) || (HIDDEN_AT_FIRST.has(id) && !show.has(id)))),
   };
   if (given.get("detailed") === "1") state.detailed = true;
-  const [x, y, span] = (given.get("view") ?? "").split(",").map(Number);
-  if (x !== undefined && y !== undefined && span !== undefined) {
-    if ([x, y, span].every(Number.isFinite) && span > 0) state.view = { at: [x, y], span };
-  }
+  /** A point, and a size that's more than nothing. */
+  const spot = (key: string): { at: Point; size: number } | undefined => {
+    const [x, y, size] = (given.get(key) ?? "").split(",").map(Number);
+    if (x === undefined || y === undefined || size === undefined) return undefined;
+    return [x, y, size].every(Number.isFinite) && size > 0 ? { at: [x, y], size } : undefined;
+  };
+  const view = spot("view");
+  if (view) state.view = { at: view.at, span: view.size };
+  const selected = spot("selected");
+  if (selected) state.selected = { at: selected.at, reach: selected.size };
   const station = stations.find(({ name }) => slug(name) === given.get("station"));
   if (station) {
     state.station = slug(station.name);

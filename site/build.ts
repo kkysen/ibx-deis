@@ -83,6 +83,8 @@ for (const file of [from, ...others, join(here, "icon.svg")]) {
   const folder = LOADED.has(basename(file)) ? inside : out;
   await Bun.write(join(folder, basename(file)), Bun.file(file));
 }
+// The page only needs this part of the map's data, and only once there's a station to show.
+await Bun.write(join(inside, "forecasts.json"), JSON.stringify(map.forecasts));
 const hash = new Bun.CryptoHasher("sha256").update(page);
 for (const name of (await readdir(inside, { recursive: true })).sort()) {
   const file = Bun.file(join(inside, name));

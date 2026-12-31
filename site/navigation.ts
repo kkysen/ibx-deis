@@ -117,6 +117,11 @@ export class Navigation {
     }
   }
 
+  /** Whether this section shows now. */
+  shows(id: Section): boolean {
+    return !this.element.hidden && this.#current === id;
+  }
+
   show(id: Section): void {
     this.#current = id;
     this.#open.hidden = true;

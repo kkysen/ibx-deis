@@ -34,6 +34,7 @@ export class Viewer {
   #waiting: number | undefined; // since when, if not all of it is sharp yet
   #frame = 0;
   #animation = 0;
+  #going: View | undefined; // where it's moving to by itself
   #pointers = new Map<number, Point>();
   #pressed: { at: Point; moved: boolean } | undefined;
 
@@ -87,14 +88,21 @@ export class Viewer {
     return { at: [this.page[0] / 2, this.page[1] / 2], span: Math.min(wide, tall) / scale };
   }
 
-  show(view: View, smooth = true): void {
+  /** Stops moving by itself. */
+  #halt(): void {
     cancelAnimationFrame(this.#animation);
+    this.#going = undefined;
+  }
+
+  show(view: View, smooth = true): void {
+    this.#halt();
     const to = this.#cameraFor(view);
     if (!smooth || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       this.#camera = to;
       this.#stop();
       return;
     }
+    this.#going = view;
     const from = this.#camera;
     const middle = this.middle;
     const start = this.#toMap(middle);
@@ -110,6 +118,7 @@ export class Viewer {
       const y = start[1] + (view.at[1] - start[1]) * gone;
       this.#move({ left: x - middle[0] / scale, top: y - middle[1] / scale, scale });
       if (part < 1) this.#animation = requestAnimationFrame(step);
+      else this.#going = undefined;
     };
     this.#animation = requestAnimationFrame(step);
   }
@@ -258,7 +267,7 @@ export class Viewer {
       "wheel",
       (event) => {
         event.preventDefault();
-        cancelAnimationFrame(this.#animation);
+        this.#halt();
         const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 30 : 1;
         // A trackpad's pinch comes as a wheel with Ctrl held, in much smaller steps.
         const speed = event.ctrlKey ? 0.01 : 0.002;
@@ -269,7 +278,7 @@ export class Viewer {
     );
     box.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
-      cancelAnimationFrame(this.#animation);
+      this.#halt();
       box.setPointerCapture(event.pointerId);
       const at = this.#at(event);
       this.#pointers.set(event.pointerId, at);
@@ -347,14 +356,15 @@ export class Viewer {
 
   /** Keep the same place in view when a panel opens or the phone turns. */
   resize(): void {
-    const { view, whole } = this;
+    const { whole } = this;
+    const going = this.#going;
+    const view = going ?? this.view;
     const [width, height] = this.#size;
     this.#measure();
     if (width === this.#size[0] && height === this.#size[1]) return;
-    cancelAnimationFrame(this.#animation);
     const fitted =
       Math.abs(view.span - whole.span) < 1 &&
       Math.hypot(view.at[0] - whole.at[0], view.at[1] - whole.at[1]) < 1;
-    this.show(fitted ? this.whole : view, false);
+    this.show(fitted ? this.whole : view, going !== undefined);
   }
 }

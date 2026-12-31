@@ -46,6 +46,9 @@ export interface Events {
   control_used: { control: Control; on?: boolean };
   /** The panel, which on a phone is what the buttons at the bottom open. */
   section_opened: { section: string };
+  /** The tables of a station or an entrance, by what they're about, and which numbers they show. */
+  ridership_shown: { about: string; entrance: boolean };
+  ridership_changed: { year: string; peak: string };
   picture_saved: { format: string; long_side: number | undefined; ok: boolean; ms: number };
   link_clicked: { href: string };
   time_spent: Spent & Partial<Loads>;

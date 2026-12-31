@@ -1,7 +1,7 @@
 import { type Box, shared, touches } from "../map/boxes.ts";
 import type { Header } from "../map/ink.ts";
-import type { SwitchId } from "../map/layers.ts";
-import type { MapData, Point } from "../map/mapdata.ts";
+import type { LayerId, SwitchId } from "../map/layers.ts";
+import type { Forecasts, MapData, Point } from "../map/mapdata.ts";
 import { render } from "../map/render.ts";
 import { FONT } from "../map/text.ts";
 import {
@@ -16,6 +16,7 @@ import {
 } from "./analytics.ts";
 import { button, iconButton, make } from "./dom.ts";
 import { file, newerFiles, switchTo } from "./files.ts";
+import { type Subject, subjectOf } from "./forecasts.ts";
 import { Overview } from "./overview.ts";
 import { type Format, Panel } from "./panel.ts";
 import { download, FONTS, fontCss, svgBlob, toPng } from "./save.ts";
@@ -28,8 +29,10 @@ import {
   HIDDEN_AT_FIRST,
   hiddenLayers,
   pictureSize,
+  type Selected,
   type State,
   scaleBar,
+  selectedAt,
   sheetOf,
   slug,
   stationInView,
@@ -97,9 +100,64 @@ function start(
     bar.style.width = `${toPixels(map, feet) * viewer.scale}px`;
   };
 
+  /** Says in the address what shows, once it has stayed the same for a moment. */
+  const write = () => {
+    clearTimeout(written);
+    // Safari refuses more than 100 changes to the address in 30 seconds.
+    written = window.setTimeout(() => history.replaceState(null, "", `#${toHash(state)}`), 300);
+  };
+
+  let forecasts: Promise<Forecasts> | undefined;
+  const loadForecasts = (): Promise<Forecasts> => {
+    forecasts ??= file("forecasts.json").then((found) => found.json());
+    forecasts.catch(() => {
+      forecasts = undefined; // so that it's asked for again
+    });
+    return forecasts;
+  };
+  let tables = 0;
+  let about = "";
+  /** Shows the tables of what's selected, or else of the station that's chosen. Says if there are any. */
+  const showTables = async (): Promise<boolean> => {
+    const now = ++tables;
+    const thing = selected;
+    const station = stationNow();
+    if (!thing && !station) {
+      about = "";
+      panel.ridership.clear();
+      return false;
+    }
+    try {
+      const all = await loadForecasts();
+      if (now !== tables) return false;
+      const own = thing && subjectOf(thing, thing.spot, all, stations);
+      const chosen: Subject | undefined = station && { kind: "ibx", name: station.name };
+      const subject = own === undefined ? chosen : own;
+      if (!subject) {
+        about = "";
+        panel.ridership.clear();
+        return false;
+      }
+      const entrance = subject.kind === "entrance";
+      const next = JSON.stringify([subject.kind, subject.name, entrance && subject.way.code]);
+      if (next !== about) {
+        about = next;
+        panel.ridership.show(all, subject);
+        capture("ridership_shown", { about: subject.name, entrance });
+      }
+      return subject === own;
+    } catch {
+      if (now === tables) {
+        about = "";
+        panel.ridership.clear(words.RIDERSHIP_FAILED);
+      }
+      return false;
+    }
+  };
+
   let asked = 0;
   /** What was clicked, and where on the map. It stays until something else is, or it's dismissed. */
-  let selected: { title: string; spot: Point } | undefined;
+  let selected: { title: string; layers: readonly LayerId[]; spot: Point } | undefined;
   let selecting = false; // while what was clicked isn't known yet
   /** Shows what's at a point of the window, unless the pointer has moved on by the time that's known. */
   const point = async (at: Point) => {
@@ -113,21 +171,39 @@ function start(
     viewer.outline(found.shapes);
     tooltip.show(found.title, at);
   };
-  /** Selects what's at a point of the window, and gives its title. */
-  const select = async (at: Point, reach: number, otherwise?: string) => {
+  /** Selects what's at a spot of the map, and gives its title. */
+  const select = async (spot: Selected, otherwise?: string) => {
     const ask = ++asked;
-    const spot = viewer.toMap(at);
     selecting = true;
-    const found = await tiles.hover(spot, reach / viewer.scale);
+    const found = await tiles.hover(spot.at, spot.reach);
     if (ask !== asked) return found?.title;
     hideTooltip();
-    if (found?.title) {
-      selected = { title: found.title, spot };
-      viewer.outline(found.shapes);
-      follow();
-    } else if (otherwise) tooltip.show(otherwise, at);
-    return found?.title;
+    if (!found?.title) {
+      if (otherwise) tooltip.show(otherwise, viewer.toScreen(spot.at));
+      return undefined;
+    }
+    const { title, layers } = found;
+    selected = { title, layers, spot: spot.at };
+    state = { ...state, selected: spot };
+    write();
+    viewer.outline(found.shapes);
+    follow();
+    const own = asked;
+    void showTables().then((any) => any && own === asked && openTables(spot.at));
+    return title;
   };
+  /** Opens the panel at the tables, and keeps what they're about in what's left of the window. */
+  const openTables = (spot: Point) => {
+    if (panel.navigation.shows("stations")) return;
+    panel.navigation.show("stations");
+    viewer.resize();
+    const [x, y] = viewer.toScreen(spot);
+    const inside = x > 0 && y > 0 && x < box.clientWidth && y < box.clientHeight;
+    if (!inside) viewer.show({ ...viewer.view, at: spot });
+  };
+  /** What a touch or click at a point of the window can select. */
+  const under = (at: Point, reach: number): Selected =>
+    selectedAt(viewer.toMap(at), reach / viewer.scale);
   /** Keeps the tooltip of what's selected beside it, for as long as that's in the window. */
   const follow = () => {
     if (!selected) return;
@@ -137,8 +213,14 @@ function start(
   };
   const hideTooltip = () => {
     asked++;
-    selected = undefined;
     selecting = false;
+    if (selected) {
+      selected = undefined;
+      const { selected: _, ...rest } = state;
+      state = rest;
+      write();
+      void showTables();
+    }
     tooltip.hide();
     viewer.outline([]);
   };
@@ -157,9 +239,7 @@ function start(
       const widest = toPixels(map, NEAR_FEET);
       const middle = stationInView(viewer.view, viewer.area, stations, widest);
       stationInMiddle(middle && slug(middle.name));
-      clearTimeout(written);
-      // Safari refuses more than 100 changes to the address in 30 seconds.
-      written = window.setTimeout(() => history.replaceState(null, "", `#${toHash(state)}`), 300);
+      write();
     },
     sharp: drawn,
     tap: (at, touch) => {
@@ -170,7 +250,7 @@ function start(
         choose(slug(station.name), "map");
         return;
       }
-      void select(at, touch ? 16 : 5).then((title) =>
+      void select(under(at, touch ? 16 : 5)).then((title) =>
         mapClicked(spot, touch, title ? "shape" : "nothing", title),
       );
     },
@@ -184,7 +264,7 @@ function start(
       } else if (at) void point(at);
       else hideTooltip();
     },
-    enter: () => void select(viewer.middle, 16, words.NOTHING_HERE),
+    enter: () => void select(under(viewer.middle, 16), words.NOTHING_HERE),
     whole: () => wholeLine(),
   });
 
@@ -195,6 +275,7 @@ function start(
     state = next;
     stationSelected(state.station);
     panel.update(state);
+    void showTables();
     const shown = { hidden: hiddenLayers(state.hidden), within: within() };
     const simple = !state.detailed;
     const now = JSON.stringify([[...shown.hidden], shown.within, simple]);
@@ -267,6 +348,7 @@ function start(
   };
   const choose = (station: string, from: "map" | "panel") => {
     capture("station_chosen", { station, from });
+    hideTooltip(); // or the tables would still be about what's selected
     change({ station });
     viewer.resize();
     goToStation();
@@ -293,6 +375,7 @@ function start(
     },
     save,
     opened: (section) => capture("section_opened", { section }),
+    when: (when) => capture("ridership_changed", { ...when }),
   });
 
   const controls = make(
@@ -324,12 +407,14 @@ function start(
 
   const open = (smooth: boolean) => {
     state = fromHash(location.hash, stations);
-    const { view } = state; // which `change` replaces with the one on screen
+    // `change` replaces the view with the one on screen, and forgets what was selected.
+    const { view, selected: spot } = state;
     change({});
     viewer.resize();
     if (view) viewer.show(view, smooth);
     else if (state.station) goToStation(smooth);
     else viewer.show(viewer.whole, smooth);
+    if (spot) void select(spot);
   };
   window.addEventListener("hashchange", () => {
     open(true);

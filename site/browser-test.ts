@@ -11,7 +11,8 @@ import { dirname, join } from "node:path";
 import { chromium, type Download, type Page } from "playwright-core";
 import type { Ink } from "../map/ink.ts";
 import { SWITCHES } from "../map/layers.ts";
-import type { MapData, Point } from "../map/mapdata.ts";
+import type { MapData, Peak, Point, Year } from "../map/mapdata.ts";
+import { fullness } from "./forecasts.ts";
 import * as words from "./strings.ts";
 import { HIDDEN_AT_FIRST, slug } from "./view.ts";
 
@@ -307,7 +308,10 @@ const checks: [string, () => Promise<void>][] = [
         await page
           .getByText(/^IBX platform at Brooklyn Army Terminal \(~3\d\d ft long, ~\d\d ft wide\)$/)
           .waitFor();
+        // The station's forecasts open, which leaves less room for the map.
+        await page.getByRole("button", { name: words.CLOSE_PANEL }).tap();
         await page.keyboard.press("Escape");
+        await settle(page);
       }
       await page.close();
     },
@@ -564,6 +568,107 @@ const checks: [string, () => Promise<void>][] = [
       await same("showing the whole line");
       await page.keyboard.press("Escape");
       await tooltip.waitFor({ state: "hidden" });
+      await page.close();
+    },
+  ],
+  [
+    "clicking an entrance shows its forecasts, and a link to it opens them again",
+    async () => {
+      const wilson = map.forecasts.stations.find(({ name }) => name === "Wilson Av");
+      const doorway = wilson?.doorways[0];
+      const stair = wilson?.ways.find(({ code }) => code === doorway?.code);
+      assert.ok(doorway && stair);
+      const page = await open(1300, 850, `#view=${doorway.at.map(Math.round).join(",")},500`);
+      await page.getByRole("button", { name: words.LAYERS, exact: true }).click();
+      const { x, y } = await middle(page);
+      await page.mouse.click(x, y);
+      const tables = page.locator("#ridership");
+      const own = (each: Page) =>
+        each.getByRole("table", { name: words.THIS_ENTRANCE }).locator("tbody tr").first();
+      await own(page).waitFor(); // which switches from the layers to the stations
+      const full = (year: Year, peak: Peak) => {
+        const use = stair.built[year]?.[peak];
+        assert.ok(use);
+        return fullness(use);
+      };
+      assert.ok((await own(page).textContent())?.includes(full("2035", "am")));
+      const bullet = tables.locator("h2 .routes > span");
+      assert.equal(await bullet.textContent(), "L");
+      const titles = tables.locator("h3");
+      assert.deepEqual(await titles.allTextContents(), [words.THIS_ENTRANCE]);
+      const color = await bullet.evaluate((each) => getComputedStyle(each).backgroundColor);
+      assert.equal(color, "rgb(167, 169, 172)"); // the L's own gray
+      await tables.getByRole("button", { name: "2050" }).click();
+      await tables.getByRole("button", { name: words.PEAKS.pm }).click();
+      assert.ok((await own(page).textContent())?.includes(full("2050", "pm")));
+      await settle(page);
+      await shot(page, "entrance");
+      const link = hash(page);
+      assert.match(link, /selected=/);
+
+      for (const [wide, tall] of [
+        [1300, 850],
+        [390, 844],
+      ] as const) {
+        const again = await open(wide, tall, link);
+        await own(again).waitFor();
+        assert.match((await again.locator("#tooltip").textContent()) ?? "", /^Wilson Av: /);
+        assert.ok(await again.locator("#tooltip").isVisible());
+        assert.match(hash(again), /selected=/);
+        await shot(again, `entrance-${wide}`);
+        await again.close();
+      }
+      await page.locator("#map").focus();
+      await page.keyboard.press("Escape");
+      await own(page).waitFor({ state: "detached" });
+      await settle(page);
+      assert.ok(!hash(page).includes("selected"), hash(page));
+      await page.close();
+    },
+  ],
+  [
+    "only the station itself shows all of its forecasts, and an entrance without any shows none",
+    async () => {
+      const at = map.marks["existing-entrances"]?.find(({ title }) =>
+        title?.startsWith("Avenue I: Stair, NW corner of McDonald Ave and Avenue J"),
+      )?.at;
+      assert.ok(at);
+      const page = await open(1300, 850, `#view=${at.map(Math.round).join(",")},300`);
+      const { x, y } = await middle(page);
+      await page.mouse.click(x, y);
+      await page
+        .locator("#tooltip")
+        .filter({ hasText: /^Avenue I: Stair/ })
+        .waitFor();
+      await settle(page);
+      assert.equal(await page.locator("#ridership h3").count(), 0);
+      await page.close();
+
+      const name = await nameOf("Avenue I");
+      const whole = await open(1300, 850, `#view=${name.map(Math.round).join(",")},600`);
+      const spot = await middle(whole);
+      await whole.mouse.click(spot.x, spot.y);
+      await whole.getByRole("table", { name: words.TRAINS }).waitFor();
+      const found = await whole.locator("#ridership h3").allTextContents();
+      assert.deepEqual(found, [words.TRANSFERS, words.CROWDING, words.TRAINS]);
+      await whole.close();
+    },
+  ],
+  [
+    "a chosen IBX station shows its transfers and buses",
+    async () => {
+      const page = await open(1300, 850, `#station=${station("Flatbush").id}`);
+      const rows = (name: string) => page.getByRole("table", { name }).locator("tbody tr");
+      await rows(words.BUSES).first().waitFor();
+      assert.equal(await rows(words.TRANSFERS).count(), 1);
+      assert.ok((await rows(words.BUSES).count()) > 8);
+      const inner = await page
+        .locator("#section-stations")
+        .evaluate((section) => section.scrollWidth - section.clientWidth);
+      assert.equal(inner, 0, "the tables are too wide");
+      await shot(page, "ibx-station");
+      await page.locator("#station").selectOption(station("Eliot").id);
+      await page.getByText(words.NO_FORECASTS).waitFor();
       await page.close();
     },
   ],

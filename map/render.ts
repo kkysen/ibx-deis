@@ -106,7 +106,7 @@ const COLORS: Readonly<Record<string, string>> = {
   "#fccc0a": "NQRW",
 };
 const LOOP = "Loop: "; // how the label of one of the curves starts
-const routeColor = (route: string): string =>
+export const routeColor = (route: string): string =>
   Object.keys(COLORS).find((color) => COLORS[color]?.includes(route)) ?? "#808183";
 
 function text(words: string, [x, y]: Point, more: Attributes = {}): Element {
@@ -263,6 +263,9 @@ function deisLabels(map: MapData): Item[] {
   });
 }
 
+/** The color of the letter in a route's bullet. */
+export const letterColor = (route: string): string => ("NQRW".includes(route) ? "#000" : "#fff");
+
 function stopName(stop: PlacedStop): Item {
   const { lines, system, routes, box } = stop;
   const title = system === "ibx" ? lines.map((line) => line.text).join(" ") : "";
@@ -271,7 +274,6 @@ function stopName(stop: PlacedStop): Item {
     const x = left + BULLET + i * BULLET_STEP;
     const y = top + lines.length * STOP_LINE + BULLET + 6;
     const color = system === "ibx" ? IBX_PINK : routeColor(route);
-    const dark = "NQRW".includes(route);
     return [
       {
         tag: "circle",
@@ -280,7 +282,7 @@ function stopName(stop: PlacedStop): Item {
       text(route, [x, y + 16], {
         "font-size": 46,
         "text-anchor": "middle",
-        fill: dark ? "#000" : "#fff",
+        fill: letterColor(route),
         stroke: "none",
       }),
     ];
