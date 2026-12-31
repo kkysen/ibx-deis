@@ -5,7 +5,7 @@ import type { MapData, Point } from "../map/mapdata.ts";
 import { render } from "../map/render.ts";
 import { FONT } from "../map/text.ts";
 import { button, iconButton, make } from "./dom.ts";
-import { FILES, isOld } from "./files.ts";
+import { FILES, newerFiles, switchTo } from "./files.ts";
 import { Overview } from "./overview.ts";
 import { type Format, Panel } from "./panel.ts";
 import { download, FONTS, fontCss, svgBlob, toPng } from "./save.ts";
@@ -37,14 +37,19 @@ async function wholeMap(): Promise<MapData> {
   return found.json();
 }
 
-function start(map: Header, box: HTMLElement, main: HTMLElement): void {
+function start(
+  map: Header,
+  box: HTMLElement,
+  main: HTMLElement,
+  opened: Promise<string | undefined>,
+): void {
   const canvas = make("canvas", { aria: { hidden: "true" } });
   box.append(canvas);
   const tiles = new Tiles(map, FONTS, {
     finished: () => viewer.redraw(),
     failed: () => {
       status.hidden = false;
-      void isOld().then((old) => old && location.reload());
+      void newerFiles().then((newest) => newest && switchTo(newest));
     },
   });
   const overview = new Overview(map);
@@ -56,7 +61,7 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
     button(words.RELOAD, () => location.reload()),
   );
   const checkVersion = async () => {
-    if (document.visibilityState === "visible" && (await isOld())) update.hidden = false;
+    if (document.visibilityState === "visible" && (await newerFiles())) update.hidden = false;
   };
   const stations = alongLine(map.stations);
   const tooltip = new Tooltip(box);
@@ -251,8 +256,10 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
     overview.context = image;
     viewer.redraw();
   });
-  // Browsers can open a page they kept, and a page can stay open for days.
-  void checkVersion();
+  void opened.then((newest) => {
+    if (newest && !switchTo(newest)) update.hidden = false;
+  });
+  // A page can stay open for days, but it shouldn't load again by itself while it's in use.
   document.addEventListener("visibilitychange", checkVersion);
   // Until then, the stations' names are in another font.
   void document.fonts.load(`bold 1em ${FONT}`).then(() => viewer.redraw());
@@ -266,6 +273,8 @@ async function picture(file: string): Promise<ImageBitmap> {
   return createImageBitmap(await found.blob());
 }
 
+// Browsers can open an old page that they kept.
+const opened = newerFiles();
 const page = make("main");
 const box = make("div", {
   id: "map",
@@ -287,4 +296,4 @@ if (commitTime) {
   });
 }
 const header: Header = JSON.parse(document.getElementById("header")?.textContent ?? "");
-start(header, box, page);
+start(header, box, page, opened);

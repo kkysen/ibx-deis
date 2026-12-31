@@ -7,12 +7,20 @@
 
 export const FILES = new URL(".", import.meta.url).href;
 
-/** Whether there's a newer version, whose files have replaced this one's. */
-export async function isOld(): Promise<boolean> {
+/** The folder of the newest version, if that isn't this one. */
+export async function newerFiles(): Promise<string | undefined> {
   const page = location.pathname + location.search;
   // This also replaces the page that the browser kept, so that loading it again gets the new one.
   const found = await fetch(page, { cache: "no-cache" }).catch(() => undefined);
-  if (!found?.ok) return false;
-  const folder = new URL(FILES).pathname.split("/").at(-2) ?? "";
-  return !(await found.text()).includes(folder);
+  if (!found?.ok) return undefined;
+  const [newest] = /files-[^/"]+/.exec(await found.text()) ?? [];
+  return newest && !FILES.endsWith(`/${newest}/`) ? newest : undefined;
+}
+
+/** Switches to a newer version, or returns false if that was already tried and got an old one again. */
+export function switchTo(newest: string): boolean {
+  if (sessionStorage.getItem("switched-to") === newest) return false;
+  sessionStorage.setItem("switched-to", newest);
+  location.reload();
+  return true;
 }

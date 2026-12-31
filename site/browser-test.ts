@@ -343,6 +343,50 @@ const checks: [string, () => Promise<void>][] = [
     },
   ],
   [
+    "an old page that still works switches to the new version by itself, in the same place",
+    async () => {
+      const page = await browser.newPage();
+      const index = await Bun.file(join(DIST, "index.html")).text();
+      await page.route("**/files-old/**", async (route) => {
+        const url = route.request().url().replace("files-old", folder);
+        await route.fulfill({ response: await route.fetch({ url }) });
+      });
+      let asked = 0;
+      await page.route(address, (route) => {
+        const old = route.request().isNavigationRequest() && asked++ === 0;
+        const body = old ? index.replaceAll(folder, "files-old") : index;
+        return route.fulfill({ contentType: "text/html", body });
+      });
+      const { id } = station("Utica");
+      await page.goto(`${address}#station=${id}`);
+      await page.waitForSelector(`script[src^="${folder}/"]`, { state: "attached" });
+      await settle(page);
+      assert.equal(asked, 2);
+      assert.ok(hash(page).includes(`station=${id}`), hash(page));
+      assert.ok(await page.locator(".update").isHidden());
+      await page.close();
+    },
+  ],
+  [
+    "a page that keeps getting an old version doesn't keep loading",
+    async () => {
+      const page = await browser.newPage();
+      const index = await Bun.file(join(DIST, "index.html")).text();
+      let asked = 0;
+      await page.route(address, (route) => {
+        const opening = route.request().isNavigationRequest();
+        if (opening) asked++;
+        const body = opening ? index : index.replaceAll(folder, "files-new");
+        return route.fulfill({ contentType: "text/html", body });
+      });
+      await page.goto(address);
+      await page.locator(".update").waitFor();
+      await settle(page);
+      assert.equal(asked, 2);
+      await page.close();
+    },
+  ],
+  [
     "a page left open offers to reload to a new version",
     async () => {
       for (const [width, height] of [
