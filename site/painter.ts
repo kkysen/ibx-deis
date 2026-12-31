@@ -37,8 +37,9 @@ export interface Found {
 export const IBX_REACH = 1.5;
 
 /** Whether a point is on a line of lettering that isn't turned, and starts where it's drawn. */
-function onWords({ at: [left, base] = [0, 0], words }: Ink, [x, y]: Point): boolean {
+function onWords({ at: [left, base] = [0, 0], words, box }: Ink, [x, y]: Point): boolean {
   if (!words) return false;
+  if (words.length === undefined) return inside([x, y, x, y], box);
   const { size: tall, length = 0 } = words;
   const right = left + length;
   return x >= left && x <= right && y >= base - tall && y <= base + tall / 4;
@@ -197,7 +198,7 @@ export class Painter {
       ...[0, ...steps(reach)].map((near): [Ink[], number] => [areas, near]),
     ];
     for (const [among, near] of tries) {
-      const found = this.#at(canvas, among, at, near, shown);
+      const found = this.#at(canvas, among, inks, at, near, shown);
       if (found) return found;
     }
     return undefined;
@@ -207,6 +208,7 @@ export class Painter {
   #at(
     canvas: Canvas,
     inks: readonly Ink[],
+    all: readonly Ink[], // which have the other parts of what's found
     [x, y]: Point,
     near: number,
     shown: Shown,
@@ -238,14 +240,22 @@ export class Painter {
         (ink.hover === "words" ? near === 0 && onWords(ink, [x, y]) : touched(ink)),
     );
     if (!hit?.title) return undefined;
-    const parts = hit.group === undefined ? [hit] : inks.filter(({ group }) => group === hit.group);
+    const parts =
+      hit.group === undefined
+        ? [hit]
+        : all.filter(({ group, layers }) => group === hit.group && shows[layers]);
     const shapes = parts.flatMap((ink) => this.#outlined(ink, (path) => touched(ink, path)));
-    return { title: hit.title, shapes };
+    // The words of a label are all in the same frame.
+    const frames = new Set(
+      parts.filter(({ hover }) => hover === "words").map(({ box }) => frame(box)),
+    );
+    const labels = [...frames].map((path): Outlined => ({ path, at: [0, 0] }));
+    return { title: hit.title, shapes: [...shapes, ...labels] };
   }
 
   /** What to outline of a thing. Many that look the same can be in one path, so it's only a part. */
   #outlined(ink: Ink, touched: (path: Path2D) => boolean): Outlined[] {
-    if (ink.path === undefined) return [];
+    if (ink.path === undefined || ink.words) return [];
     const { fill, stroke, width = 1 } = this.header.styles[ink.style] ?? {};
     const all = ink.path.split(/(?=M)/);
     const its = all.filter((part) => touched(new Path2D(part)));
@@ -262,6 +272,10 @@ export class Painter {
     return [{ path: [outer, ...holes].join(""), at }];
   }
 }
+
+/** A path around a label. */
+const frame = ([left, top, right, bottom]: Box): string =>
+  `M${left} ${top}L${right} ${top}L${right} ${bottom}L${left} ${bottom}z`;
 
 const size = ([left, top, right, bottom]: Box): number => (right - left) * (bottom - top);
 

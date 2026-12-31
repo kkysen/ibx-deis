@@ -9,6 +9,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { chromium, type Download, type Page } from "playwright-core";
+import type { Ink } from "../map/ink.ts";
 import { SWITCHES } from "../map/layers.ts";
 import type { MapData, Point } from "../map/mapdata.ts";
 import * as words from "./strings.ts";
@@ -27,6 +28,18 @@ function station(start: string): { at: Point; id: string } {
   const found = map.stations.find(({ name }) => name.startsWith(start));
   if (!found) throw new Error(`no station starts with ${start}`);
   return { at: found.at, id: slug(found.name) };
+}
+
+/** The middle of the first line of a label. */
+async function nameOf(text: string): Promise<Point> {
+  for (const file of new Bun.Glob("cells/*.json").scanSync(join(DIST, folder ?? ""))) {
+    const inks: Ink[] = await Bun.file(join(DIST, folder ?? "", file)).json();
+    const name = inks.find(({ words: line, hover }) => line?.text === text && hover === "words");
+    if (!name?.at) continue;
+    const { size = 0, length = 0 } = name.words ?? {};
+    return [name.at[0] + length / 2, name.at[1] - size / 3];
+  }
+  throw new Error(`no label says ${text}`);
 }
 
 const BASE = "/ibx-deis/";
@@ -486,6 +499,30 @@ const checks: [string, () => Promise<void>][] = [
       await page.mouse.move(5, 5);
       await page.waitForSelector("#tooltip", { state: "hidden" });
       assert.ok(!(await differs(page)), "the outline stays");
+      await page.close();
+    },
+  ],
+  [
+    "a label and what it names highlight each other",
+    async () => {
+      const at: Point = [2015, 24802]; // one of the platforms at Brooklyn Army Terminal
+      const page = await open(1300, 850, `#view=${at.join(",")},1200`);
+      const { x, y } = await middle(page);
+      await differs(page, true);
+      const tooltip = page.locator("#tooltip");
+      await page.mouse.move(x, y);
+      await tooltip.waitFor();
+      const title = await tooltip.textContent();
+      assert.match(title ?? "", /^IBX platform at Brooklyn Army Terminal/);
+      await differs(page, true); // with both outlined
+      await shot(page, "label");
+      const name = await nameOf("Brooklyn Army Terminal");
+      const scale = 850 / 1200;
+      await page.mouse.move(5, 5);
+      await tooltip.waitFor({ state: "hidden" });
+      await page.mouse.move(x + (name[0] - at[0]) * scale, y + (name[1] - at[1]) * scale);
+      await tooltip.waitFor();
+      assert.ok(!(await differs(page)), "the name highlights something else than the platform");
       await page.close();
     },
   ],

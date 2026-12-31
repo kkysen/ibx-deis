@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { away, type Box, bounds, pathBox, touches } from "./boxes.ts";
+import { ink } from "./ink.ts";
 import { LAYERS, type Layer, LIFT, STAIRS, SWITCHES, switched } from "./layers.ts";
 import { LEGEND_BOXES } from "./legends.ts";
 import {
@@ -422,4 +423,50 @@ test("the Temporal Separation outline runs beside its line", () => {
     [100, -105],
     [0, -105],
   ]);
+});
+
+describe("a label and what it names", () => {
+  const [left, top, right, bottom] = [100, 100, 1500, 1200];
+  const outline = `M${left} ${top}L${right} ${top}L${right} ${bottom}L${left} ${bottom}z`;
+  const map: MapData = {
+    ...MAP,
+    shapes: {
+      "existing-boxes": [
+        { d: outline, title: "36 St" },
+        { d: "M100 5000L200 5000L200 5100z", title: "Elsewhere" },
+      ],
+      "option-1-reflective": [
+        { d: "M300 310L400 310L400 320L300 320z", title: "Reflective wall" },
+        { d: "M900 310L950 310L950 320L900 320z", title: "Reflective wall" },
+      ],
+    },
+  };
+  const all = ink(map).cells.flat();
+  const words = (text: string) => all.find((each) => each.words?.text === text);
+  const partsOf = (group: number | undefined) =>
+    all.filter((each) => group !== undefined && each.group === group);
+
+  test("are one thing, with the same hover text", () => {
+    const name = words("36 St");
+    expect(name).toMatchObject({ title: "36 St", hover: "words" });
+    expect(partsOf(name?.group).some(({ path }) => path?.includes("L1500"))).toBe(true);
+    const wall = words("NW1");
+    expect(wall?.title).toBe("Reflective wall");
+    const paths = partsOf(wall?.group).flatMap(({ path }) => path ?? []);
+    expect(paths).toHaveLength(1);
+    expect(paths[0]).toContain("300 310");
+  });
+
+  test("only the name can be hit, and not the whole box around it and its bullets", () => {
+    const bullets = partsOf(words("36 St")?.group).filter(({ words: letter }) =>
+      ["D", "N"].includes(letter?.text ?? ""),
+    );
+    expect(bullets.map(({ hover }) => hover)).toEqual(["none", "none"]);
+  });
+
+  test("a label whose thing isn't on the map can't be hit", () => {
+    const { cells } = ink({ ...map, shapes: {} });
+    const name = cells.flat().find((each) => each.words?.text === "36 St");
+    expect(name?.hover).toBe("none");
+  });
 });

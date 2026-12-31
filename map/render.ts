@@ -45,6 +45,7 @@ import {
 import { type Attributes, attributes, type Element, serialize } from "./svg.ts";
 import { ends, outline } from "./temporal.ts";
 import { boldWidth, FONT, type Measure } from "./text.ts";
+import { stopKey, type Tied, type Ties, tiesOf } from "./ties.ts";
 import { tiled } from "./tiles.ts";
 
 export interface Options {
@@ -74,9 +75,12 @@ export interface Item {
   element: Element;
   box: () => Box;
   label?: true; // which is no use cut in half
+  of?: string; // the same for a label and what it names, to highlight them together
 }
 
 const label = (element: Element, box: Box): Item => ({ element, box: () => box, label: true });
+
+const tied = (item: Item, of: string | undefined): Item => (of ? { ...item, of } : item);
 
 const HALO: Attributes = {
   stroke: "#fff",
@@ -217,15 +221,22 @@ const placeName = ({ text: words, box }: PlacedName): Item =>
     box,
   );
 
-function wallNames(map: MapData, layer: "option-1-names" | "option-2-names", measure: Measure) {
+function wallNames(
+  map: MapData,
+  layer: "option-1-names" | "option-2-names",
+  ties: Ties,
+  measure: Measure,
+): Item[] {
   const bridges = (
     ["bridges-new", "bridges-replace", "bridges-parallel", "bridges-modify"] as const
   )
     .flatMap((kind) => map.marks[kind] ?? [])
     .map((mark) => mark.at);
-  return spread(map.marks[layer] ?? [], bridges, measure).map(({ text: name, at: [x, y], box }) =>
-    label(text(name, [x, y + 9], HALO), box),
-  );
+  const names = map.marks[layer] ?? [];
+  return spread(names, bridges, measure).map(({ text: name, at: [x, y], box }, i) => {
+    const mark = names[i];
+    return tied(label(text(name, [x, y + 9], HALO), box), mark && ties.get(mark));
+  });
 }
 
 function deisLabels(map: MapData): Item[] {
@@ -252,7 +263,8 @@ function deisLabels(map: MapData): Item[] {
   });
 }
 
-function stopName({ lines, system, routes, box }: PlacedStop): Item {
+function stopName(stop: PlacedStop): Item {
+  const { lines, system, routes, box } = stop;
   const title = system === "ibx" ? lines.map((line) => line.text).join(" ") : "";
   const [left, top] = box;
   const bullets = routes.flatMap((route, i): Element[] => {
@@ -279,7 +291,7 @@ function stopName({ lines, system, routes, box }: PlacedStop): Item {
       lengthAdjust: "spacingAndGlyphs",
     }),
   );
-  return label({ tag: "g", title, children: [...words, ...bullets] }, box);
+  return tied(label({ tag: "g", title, children: [...words, ...bullets] }, box), stopKey(stop));
 }
 
 interface PlacedCurve {
@@ -288,7 +300,7 @@ interface PlacedCurve {
 }
 
 function curves(map: MapData, measure: Measure): PlacedCurve[] {
-  return map.curves.map(({ lines, middle: [mx, my], text: words, offset, size }) => {
+  return map.curves.map(({ lines, middle: [mx, my], text: words, offset, size }, i) => {
     const [x, y] = [mx + offset[0], my + offset[1]];
     const [w, h] = [measure(words, size) + size * 0.7, size * 1.45];
     const box: Box = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
@@ -320,7 +332,7 @@ function curves(map: MapData, measure: Measure): PlacedCurve[] {
       items: [
         ...tracks,
         label({ tag: "g", attributes: { "font-size": size }, children: callout }, labelBox),
-      ],
+      ].map((item) => tied(item, `curve ${i}`)),
       box,
     };
   });
@@ -358,7 +370,7 @@ function temporal({ temporal_separation: stretch }: MapData, measure: Measure): 
   }
   const { words, at, box } = stretchName(stretch, measure);
   items.push(label(text(words, at, HALO), box));
-  return items;
+  return items.map((item) => tied(item, "temporal"));
 }
 
 /** The name of the stretch, above its middle. */
@@ -389,6 +401,7 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
     reserved,
     measure,
   );
+  const ties = tiesOf(map, stops);
   const kinds = Object.keys(PLACES) as PlaceKind[];
   const near = kinds.map((kind) => ({
     kind,
@@ -404,8 +417,12 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
     measure,
   );
   const placeItems = (kind: PlaceKind): Item[] => [
-    ...(near.find((each) => each.kind === kind)?.places ?? []).map((mark) => placeSign(kind, mark)),
-    ...(placed[named.findIndex((each) => each.kind === kind)] ?? []).map(placeName),
+    ...(near.find((each) => each.kind === kind)?.places ?? []).map((mark, i) =>
+      tied(placeSign(kind, mark), `${kind} ${i}`),
+    ),
+    ...(placed[named.findIndex((each) => each.kind === kind)] ?? []).map((name, i) =>
+      tied(placeName(name), `${kind} ${i}`),
+    ),
   ];
   const names = (system: PlacedStop["system"]) =>
     stops.filter((stop) => stop.system === system).map(stopName);
@@ -420,16 +437,14 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
     "existing-subway-names": names("subway"),
     "existing-lirr-names": names("lirr"),
     "ibx-stations": names("ibx"),
-    "speed-limit": marks("speed-limit").map(({ label: words = "", at }) =>
-      label(text(words, at, { "text-anchor": "start", ...HALO }), [
-        at[0],
-        at[1] - 48,
-        at[0] + measure(words, 48),
-        at[1] + 10,
-      ]),
-    ),
-    "option-1-names": wallNames(map, "option-1-names", measure),
-    "option-2-names": wallNames(map, "option-2-names", measure),
+    "speed-limit": marks("speed-limit").map((mark) => {
+      const { label: words = "", at } = mark;
+      const box: Box = [at[0], at[1] - 48, at[0] + measure(words, 48), at[1] + 10];
+      const name = text(words, at, { "text-anchor": "start", ...HALO });
+      return tied(label(name, box), ties.get(mark));
+    }),
+    "option-1-names": wallNames(map, "option-1-names", ties, measure),
+    "option-2-names": wallNames(map, "option-2-names", ties, measure),
     "temporal-separation": temporal(map, measure),
     "curve-radii": curved.flatMap((curve) => curve.items),
     "freight-customers": marks("freight-customers").map(customer),
@@ -445,7 +460,7 @@ function extras(map: MapData, withLegends: boolean, measure: Measure) {
     "bridges-parallel": marks("bridges-parallel").map(bridge),
     "bridges-modify": marks("bridges-modify").map(bridge),
   };
-  return items;
+  return { items, ties };
 }
 
 /** A layer's shapes, when the table doesn't say: those with its own name. */
@@ -468,7 +483,7 @@ export function drawn(map: MapData, options: Options = {}): Drawn[] {
   const keepHidden = options.keepHidden || legends;
   const page: Box = [0, 0, map.width, map.height];
   const area = options.area ?? page;
-  const found = extras(map, legends, measure);
+  const { items: found, ties } = extras(map, legends, measure);
 
   const crops = options.area !== undefined || within !== undefined;
   const reach = within ?? page;
@@ -484,7 +499,10 @@ export function drawn(map: MapData, options: Options = {}): Drawn[] {
   const contents = ({ id, hover: layerHover, parts }: KnownLayer): Item[] => {
     const [first = [], ...rest] = (parts ?? shapesOf(id)).map(
       ({ from, style = {}, hover: partHover }) => {
-        let all = map.shapes[from] ?? [];
+        let all: Tied[] = (map.shapes[from] ?? []).map((each) => {
+          const of = ties.get(each);
+          return of ? { ...each, of } : each;
+        });
         if (from === "platforms") {
           all = all.map((platform) => {
             const station = platformStation(platform.d, map.stations);
@@ -497,7 +515,9 @@ export function drawn(map: MapData, options: Options = {}): Drawn[] {
           });
         }
         const shapes = options.joined ? tiled(all) : all;
-        return shapes.map(({ d, title = partHover }) => shape(d, style, title, layerHover));
+        return shapes.map(({ d, title = partHover, of }) =>
+          tied(shape(d, style, title, layerHover), of),
+        );
       },
     );
     return [first, found[id] ?? [], ...rest].flat().filter(kept);

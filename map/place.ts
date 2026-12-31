@@ -208,6 +208,7 @@ export interface PlacedStop {
   lines: readonly { text: string; width: number }[];
   system: "ibx" | "subway" | "lirr";
   routes: readonly string[];
+  at: Point; // the station itself
   box: Box;
 }
 
@@ -307,7 +308,7 @@ export function placeStops(map: MapData, reserved: readonly Box[], measure: Meas
       .flat();
     const box = place(at, size, { page, taken, dots, others, important, platform });
     taken.push(box);
-    return { lines, system, routes, box };
+    return { lines, system, routes, at, box };
   });
 }
 

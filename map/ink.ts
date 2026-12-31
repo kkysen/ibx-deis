@@ -54,7 +54,7 @@ export interface Ink {
   title?: string;
   hover?: "none" | "stroke" | "words"; // what of it the pointer can hit, if not all that's painted
   kind?: Kind;
-  group?: number; // things with the same one are parts of one, such as a curve and its label
+  group?: number; // things with the same one are parts of one, such as a station and its name
 }
 
 export interface Header {
@@ -156,20 +156,36 @@ class Inks {
   readonly layers: LayerId[][] = [];
   readonly all: Ink[] = [];
   readonly #known = new Map<string, number>();
+  readonly #tied = new Map<string, number>(); // the group of each thing that has a label
   #groups = 0;
 
   add({ layer, items, inner }: Drawn, inherited: Attributes = {}, outer: LayerId[] = []): void {
     const attributes = { ...inherited, ...layer.style };
     const ids = [...outer, layer.id];
     const layers = this.layers.push(ids) - 1;
-    for (const { element, box } of items) {
+    for (const { element, box, of } of items) {
       const first = this.all.length;
-      this.#element(element, attributes, box(), layer, layers, layer.hover);
-      if (element.tag !== "g") continue;
-      const group = this.#groups++;
+      const named = of !== undefined && layer.id !== "curve-radii"; // whose labels have a frame
+      this.#element(element, attributes, box(), layer, layers, layer.hover, [0, 0], named);
+      if (element.tag !== "g" && of === undefined) continue;
+      const group = (of !== undefined && this.#tied.get(of)) || ++this.#groups;
+      if (of !== undefined) this.#tied.set(of, group);
       for (const each of this.all.slice(first)) each.group = group;
     }
     for (const each of inner) this.add(each, attributes, ids);
+  }
+
+  /** Gives a label the hover text of what it names, if that's on the map. */
+  name(): void {
+    const titles = new Map<number, string>();
+    for (const { group, title } of this.all) {
+      if (group !== undefined && title && !titles.has(group)) titles.set(group, title);
+    }
+    for (const each of this.all) {
+      const title = each.group === undefined ? undefined : titles.get(each.group);
+      if (title && !each.title) each.title = title;
+      if (!title && each.hover === "words") each.hover = "none"; // as nothing here has its name
+    }
   }
 
   #style(of: Attributes): number {
@@ -189,6 +205,7 @@ class Inks {
     layers: number,
     hover: string | undefined,
     from: readonly [number, number] = [0, 0],
+    named = false, // whether its words can be hit, being the name of something
   ): void {
     const own = element.attributes ?? {};
     const all: Attributes = { ...inherited, ...own };
@@ -197,13 +214,14 @@ class Inks {
     const [x, y] = [from[0] + move[0], from[1] + move[1]];
     if (element.tag === "g") {
       for (const child of element.children ?? []) {
-        this.#element(child, all, box, layer, layers, title, [x, y]);
+        // The letter in a route's bullet can't be hit, but the bullet around it can.
+        const letter = child.tag === "text" && child.attributes?.textLength === undefined;
+        this.#element(child, all, box, layer, layers, title, [x, y], named && !letter);
       }
       return;
     }
     const isText = element.tag === "text";
     const kind = kindOf(layer.id);
-    const isName = layer.id === "ibx-stations"; // whose names can be hit, as other text can't
     const style = this.#style(all);
     const reach = (this.styles[style]?.width ?? 0) / 2;
     const at = isText ? [x + Number(own.x ?? 0), y + Number(own.y ?? 0)] : [x, y];
@@ -256,12 +274,11 @@ class Inks {
         },
       }),
       ...(title && { title }),
-      ...(((isText && !isName) ||
-        UNDER_THE_POINTER.has(layer.id) ||
+      ...(((!named && (isText || UNDER_THE_POINTER.has(layer.id))) ||
         all["pointer-events"] === "none") && {
         hover: "none" as const,
       }),
-      ...(isText && isName && { hover: "words" as const }),
+      ...(isText && named && { hover: "words" as const }),
       ...(kind && { kind }),
       ...(own["pointer-events"] === "stroke" && { hover: "stroke" as const }),
     });
@@ -272,6 +289,7 @@ class Inks {
 export function ink(map: MapData): { header: Header; cells: Ink[][] } {
   const inks = new Inks();
   for (const each of drawn(map, { legends: false, keepHidden: true, joined: true })) inks.add(each);
+  inks.name();
   const cells = new Map<string, Ink[]>();
   const groups = new Map<number, Ink[]>(); // the cell that each is in, all together
   for (const each of inks.all) {
