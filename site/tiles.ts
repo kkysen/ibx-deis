@@ -8,6 +8,7 @@
 import { type Box, touches } from "../map/boxes.ts";
 import type { Header } from "../map/ink.ts";
 import type { Point } from "../map/mapdata.ts";
+import { FILES } from "./files.ts";
 import type { Found, Shown } from "./painter.ts";
 import type { HoverJob, Reply, Start, TileJob } from "./worker.ts";
 
@@ -107,9 +108,9 @@ export class Tiles {
     this.#page = [header.width, header.height];
     const count = Math.max(1, Math.min(WORKERS, (navigator.hardwareConcurrency || 2) - 1));
     this.#workers = Array.from({ length: count }, (_, by) => {
-      const worker = new Worker(new URL("worker.js", document.baseURI), { type: "module" });
+      const worker = new Worker(new URL("worker.js", FILES), { type: "module" });
       worker.onmessage = ({ data }: MessageEvent<Reply>) => this.#receive(data, by);
-      const start: Start = { kind: "start", header, base: document.baseURI, fonts };
+      const start: Start = { kind: "start", header, base: FILES, fonts };
       worker.postMessage(start);
       return { worker, busy: 0 };
     });

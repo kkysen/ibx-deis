@@ -5,6 +5,7 @@ import type { MapData, Point } from "../map/mapdata.ts";
 import { render } from "../map/render.ts";
 import { FONT } from "../map/text.ts";
 import { iconButton, make } from "./dom.ts";
+import { FILES, reloadIfOld } from "./files.ts";
 import { Overview } from "./overview.ts";
 import { type Format, Panel } from "./panel.ts";
 import { download, FONTS, fontCss, svgBlob, toPng } from "./save.ts";
@@ -31,7 +32,7 @@ const STATION_FEET = 1600; // across the shorter side, when a station is chosen
 
 /** The map itself, which only saving a picture needs. */
 async function wholeMap(): Promise<MapData> {
-  const found = await fetch("map.json");
+  const found = await fetch(new URL("map.json", FILES));
   if (!found.ok) throw new Error(`map.json: ${found.status}`);
   return found.json();
 }
@@ -43,6 +44,7 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
     finished: () => viewer.redraw(),
     failed: () => {
       status.hidden = false;
+      void reloadIfOld();
     },
   });
   const overview = new Overview(map);
@@ -247,7 +249,7 @@ function start(map: Header, box: HTMLElement, main: HTMLElement): void {
 const AT_FIRST = JSON.stringify([[...hiddenLayers(HIDDEN_AT_FIRST)], undefined, true]);
 
 async function picture(file: string): Promise<ImageBitmap> {
-  const found = await fetch(file);
+  const found = await fetch(new URL(file, FILES));
   if (!found.ok) throw new Error(`${file}: ${found.status}`);
   return createImageBitmap(await found.blob());
 }

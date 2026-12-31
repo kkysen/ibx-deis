@@ -5,7 +5,7 @@
 
 import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { chromium, type Download, type Page } from "playwright-core";
@@ -18,7 +18,10 @@ const executablePath = process.env.CHROME;
 if (!executablePath) throw new Error("set $CHROME to a Chrome or Chromium program");
 const shots = process.argv[2];
 
-const map: MapData = await Bun.file(join(import.meta.dir, "dist", "map.json")).json();
+const DIST = join(import.meta.dir, "dist");
+const folder = (await readdir(DIST)).find((name) => name.startsWith("files-"));
+if (!folder) throw new Error("the page isn't built");
+const map: MapData = await Bun.file(join(DIST, folder, "map.json")).json();
 /** A station by the start of its name, however the rest of it is written. */
 function station(start: string): { at: Point; id: string } {
   const found = map.stations.find(({ name }) => name.startsWith(start));
@@ -318,6 +321,25 @@ const checks: [string, () => Promise<void>][] = [
       await page.getByLabel(words.SIMPLE).click();
       assert.ok(await differs(page), "the line is still simplified");
       assert.match(hash(page), /detailed=1/);
+      await page.close();
+    },
+  ],
+  [
+    "a page from before an update loads itself again",
+    async () => {
+      const page = await browser.newPage();
+      const index = await Bun.file(join(DIST, "index.html")).text();
+      // The first answer is what a browser kept, and its files are gone.
+      let asked = 0;
+      await page.route(address, (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          body: asked++ ? index : index.replaceAll(folder, "files-old"),
+        }),
+      );
+      await page.goto(address);
+      await page.waitForSelector('#map[aria-busy="false"]');
+      assert.equal(asked, 2);
       await page.close();
     },
   ],

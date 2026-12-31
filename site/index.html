@@ -16,9 +16,17 @@
     <meta property="og:image:alt" content="{{PREVIEW}}" />
     <meta name="twitter:card" content="summary_large_image" />
 {{PNG_ICONS}}    <link rel="icon" href="icon.svg" type="image/svg+xml" />
-    <link rel="preload" href="overview.webp" as="fetch" crossorigin />
-    <link rel="stylesheet" href="style.css" />
-    <script type="module" src="main.js"></script>
+    <link rel="preload" href="{{FILES}}/overview.webp" as="fetch" crossorigin />
+    <link rel="stylesheet" href="{{FILES}}/style.css" />
+    <script>
+      // A page that the browser kept can name files that an update has replaced.
+      window.reloadOnce = () => {
+        if (sessionStorage.getItem("reloaded") === "{{FILES}}") return;
+        sessionStorage.setItem("reloaded", "{{FILES}}");
+        location.reload();
+      }
+    </script>
+    <script type="module" src="{{FILES}}/main.js" onerror="reloadOnce()"></script>
   </head>
   <body>
     <details class="version">

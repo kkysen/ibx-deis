@@ -1,6 +1,7 @@
 /**
  * `bun site/build.ts map.json [file ...]` builds the page into `site/dist/`,
- * next to copies of the files, the favicon, and the map split into cells.
+ * next to copies of the files and the favicon.
+ * What the page itself loads, such as the map split into cells, is in a folder named by its contents.
  *
  * Bun can't draw SVG, so PNG favicons are drawn elsewhere from `site/icon.svg`
  * and passed as files named `icon-32.png` (32px) and `apple-touch-icon.png` (180px).
@@ -8,7 +9,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { rm } from "node:fs/promises";
+import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { ink } from "../map/ink.ts";
 import type { MapData } from "../map/mapdata.ts";
@@ -33,15 +34,19 @@ const commitDate = git("log", "-1", "--format=%cI");
 const modified = git("status", "--porcelain") !== "";
 const out = join(here, "dist");
 await rm(out, { recursive: true, force: true });
+const inside = join(out, "files"); // until its name is known
+await mkdir(inside, { recursive: true });
 await Bun.build({
   entrypoints: ["main.ts", "worker.ts", "style.css"].map((name) => join(here, name)),
-  outdir: out,
+  outdir: inside,
   target: "browser",
   loader: { ".woff2": "file" }, // or the stylesheet would have them inside
   minify: true,
   publicPath: "./",
   naming: { entry: "[name].[ext]", asset: "[name].[ext]" },
 });
+/** Which of the given files the page loads, rather than linking to. */
+const LOADED = new Set(["map.json", "overview.webp", "context.webp"]);
 const fill = {
   SITE, // previews of links need whole addresses
   PREVIEW: words.PREVIEW,
@@ -71,10 +76,18 @@ const map: MapData = await Bun.file(from).json();
 const { header, cells } = ink(map);
 // Nothing in it can end the element that it's in.
 page = page.replace('"{{HEADER}}"', () => JSON.stringify(header).replaceAll("<", "\\u003c"));
-await Bun.write(join(out, "index.html"), page);
 for (const [i, cell] of cells.entries()) {
-  await Bun.write(join(out, "cells", `${i}.json`), JSON.stringify(cell));
+  await Bun.write(join(inside, "cells", `${i}.json`), JSON.stringify(cell));
 }
 for (const file of [from, ...others, join(here, "icon.svg")]) {
-  await Bun.write(join(out, basename(file)), Bun.file(file));
+  const folder = LOADED.has(basename(file)) ? inside : out;
+  await Bun.write(join(folder, basename(file)), Bun.file(file));
 }
+const hash = new Bun.CryptoHasher("sha256").update(page);
+for (const name of (await readdir(inside, { recursive: true })).sort()) {
+  const file = Bun.file(join(inside, name));
+  if (await file.exists()) hash.update(name).update(await file.arrayBuffer());
+}
+const folder = `files-${hash.digest("hex").slice(0, 12)}`;
+await rename(inside, join(out, folder));
+await Bun.write(join(out, "index.html"), page.replaceAll("{{FILES}}", folder));
