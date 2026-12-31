@@ -23,6 +23,8 @@ type Bools = NDArray[np.bool_]
 type Spots = Floats | Sequence[Point]
 
 HEIGHT = 30000  # the map's height in pixels, which the joined sheets are shrunk to
+# Map pixels past every side of the page that the web page shows too, as `site/overview.ts` has it.
+MARGIN = 5000
 
 
 class Layers(TypedDict):
@@ -139,10 +141,10 @@ def on_page(point: Point, size: tuple[int, int]) -> bool:
     return 0 < point[0] < size[0] and 0 < point[1] < size[1]
 
 
-def touches_page(points: Floats, size: tuple[int, int]) -> bool:
-    """Whether the box around some points overlaps the page."""
+def touches_page(points: Floats, size: tuple[int, int], margin: float = 0) -> bool:
+    """Whether the box around some points overlaps the page, or a margin around it."""
     low, high = points.min(axis=0), points.max(axis=0)
-    return bool((high >= 0).all() and (low <= size).all())
+    return bool((high >= -margin).all() and (low <= np.add(size, margin)).all())
 
 
 def path_data(points: Spots, *, close: bool = False) -> str:

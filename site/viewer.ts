@@ -199,7 +199,7 @@ export class Viewer {
     const { left, top, scale } = this.#camera;
     const device = scale * devicePixelRatio;
     const sharp = this.tiles.draw(this.#canvas, { left, top, scale: device });
-    this.overview.streets(this.#canvas, { left, top, scale: device });
+    this.overview.surroundings(this.#canvas, { left, top, scale: device });
     outline(this.#canvas, this.#outlined, { left, top, scale: device }, devicePixelRatio);
     this.overview.line(this.#canvas, { left, top, scale: device }, devicePixelRatio);
     const busy = String(!sharp);

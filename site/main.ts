@@ -430,6 +430,10 @@ function start(
     overview.context = image;
     viewer.redraw();
   });
+  void file("beyond.json").then(async (found) => {
+    overview.tracks = await found.json();
+    viewer.redraw();
+  });
   void opened.then((newest) => {
     if (newest && !switchTo(newest)) update.hidden = false;
   });

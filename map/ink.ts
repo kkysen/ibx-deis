@@ -5,7 +5,7 @@
  * It's split into cells by place, so that a view of one part needs only a few of them.
  */
 
-import type { Box } from "./boxes.ts";
+import { type Box, inside } from "./boxes.ts";
 import { cut } from "./cut.ts";
 import type { KnownLayer, LayerId } from "./layers.ts";
 import type { MapData, Station } from "./mapdata.ts";
@@ -285,8 +285,18 @@ class Inks {
   }
 }
 
-/** The whole map with every layer, as a header and the cells it lists. */
-export function ink(map: MapData): { header: Header; cells: Ink[][] } {
+/** A track that goes on past the edge of the map's page, where only the surroundings are. */
+export type Beyond = Pick<Ink, "style" | "layers"> & { path: string };
+
+const RAIL: ReadonlySet<LayerId> = new Set<LayerId>([
+  "existing-subway",
+  "existing-subway-under",
+  "existing-lirr",
+  "existing-lirr-under",
+]);
+
+/** The whole map with every layer, as a header and the cells it lists, and what's past its edges. */
+export function ink(map: MapData): { header: Header; cells: Ink[][]; beyond: Beyond[] } {
   const inks = new Inks();
   for (const each of drawn(map, { legends: false, keepHidden: true, joined: true })) inks.add(each);
   inks.name();
@@ -306,7 +316,13 @@ export function ink(map: MapData): { header: Header; cells: Ink[][] } {
     if (each.group !== undefined) groups.set(each.group, cell);
   }
   const all = [...cells.values()];
+  const page: Box = [0, 0, map.width, map.height];
+  const beyond = inks.all.flatMap(({ path, box, style, layers }): Beyond[] => {
+    const isTrack = inks.layers[layers]?.some((id) => RAIL.has(id));
+    return path && isTrack && !inside(box, page) ? [{ path, style, layers }] : [];
+  });
   return {
+    beyond,
     cells: all,
     header: {
       width: map.width,

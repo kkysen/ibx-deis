@@ -73,7 +73,7 @@ const icons = Object.entries(PNG_ICONS)
   .map(([name, attributes]) => `    <link ${attributes} href="${name}" />\n`);
 page = page.replace("{{PNG_ICONS}}", () => icons.join(""));
 const map: MapData = await Bun.file(from).json();
-const { header, cells } = ink(map);
+const { header, cells, beyond } = ink(map);
 // Nothing in it can end the element that it's in.
 page = page.replace('"{{HEADER}}"', () => JSON.stringify(header).replaceAll("<", "\\u003c"));
 for (const [i, cell] of cells.entries()) {
@@ -83,6 +83,7 @@ for (const file of [from, ...others, join(here, "icon.svg")]) {
   const folder = LOADED.has(basename(file)) ? inside : out;
   await Bun.write(join(folder, basename(file)), Bun.file(file));
 }
+await Bun.write(join(inside, "beyond.json"), JSON.stringify(beyond));
 // The page only needs this part of the map's data, and only once there's a station to show.
 await Bun.write(join(inside, "forecasts.json"), JSON.stringify(map.forecasts));
 const hash = new Bun.CryptoHasher("sha256").update(page);

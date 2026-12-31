@@ -17,6 +17,7 @@ from shapely.geometry.base import BaseGeometry
 from ibx_deis.existing.rail import load
 from ibx_deis.files import load_json
 from ibx_deis.geometry import (
+    MARGIN,
     Affine,
     Floats,
     Layers,
@@ -33,8 +34,7 @@ from ibx_deis.mapdata import Shape
 from ibx_deis.sources.land import Land
 from ibx_deis.step import Inputs
 
-# The page's `site/overview.ts` has the margin too, and `map/layers.ts` the colors and the width.
-MARGIN = 5000  # map pixels on every side
+# `map/layers.ts` has the colors and the width too.
 SCALE = 25  # map pixels per pixel of the picture
 PAPER = "#e9eef3"
 WATER = "#c3d7e8"

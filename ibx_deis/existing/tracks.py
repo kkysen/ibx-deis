@@ -21,6 +21,7 @@ from shapely.ops import unary_union
 
 from ibx_deis.existing import app, rail
 from ibx_deis.geometry import (
+    MARGIN,
     Affine,
     Floats,
     Layers,
@@ -317,7 +318,9 @@ def run(inputs: Inputs, out: Path) -> None:
     drawn: list[Shape] = []
     for way in rail.load(inputs["osm"]):
         points, tags = affine.to_pixels(way["xy"]), way["tags"]
-        if way["kind"] == "street" or is_path(tags) or not touches_page(points, size):
+        # The web page shows some of what's around the map, where tracks go on too.
+        margin = MARGIN if way["kind"] == "track" else 0
+        if way["kind"] == "street" or is_path(tags) or not touches_page(points, size, margin):
             continue
         name = tags.get("name", "")
         if way["kind"] == "track":

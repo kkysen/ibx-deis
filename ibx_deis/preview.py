@@ -9,9 +9,9 @@ import numpy as np
 from PIL import Image, ImageFont
 from pyproj import Transformer
 
-from ibx_deis.backdrop import MARGIN, PAPER
+from ibx_deis.backdrop import PAPER
 from ibx_deis.files import load_json
-from ibx_deis.geometry import Affine, Floats, dense, load_affine, rings
+from ibx_deis.geometry import MARGIN, Affine, Floats, dense, load_affine, rings
 from ibx_deis.mapdata import MapData, Point, ShapeLayer
 from ibx_deis.render import draw, fonts_in
 from ibx_deis.sources.land import Land

@@ -4,7 +4,7 @@
  */
 
 import { type Box, overlap } from "../map/boxes.ts";
-import type { Header } from "../map/ink.ts";
+import type { Beyond, Header } from "../map/ink.ts";
 import { IBX_PINK } from "../map/layers.ts";
 import type { Point, Station } from "../map/mapdata.ts";
 import { FONT } from "../map/text.ts";
@@ -16,7 +16,7 @@ import { alongLine } from "./view.ts";
 const FAR = 0.05;
 /** And below which its own station names are too small to read. */
 const NAMES_FAR = 0.08;
-/** Around the map's page, on every side of the picture that `ibx_deis/backdrop.py` draws. */
+/** Around the map's page, on every side: what `ibx_deis/geometry.py` calls the same. */
 const MARGIN = 5000;
 const LAND = "#e9eef3"; // as in `map/layers.ts`, for what's past the picture too
 const ROUTE = { width: 5, edge: 2 }; // page pixels
@@ -28,11 +28,14 @@ export class Overview {
   readonly #route: Path2D;
   readonly #page: Point;
   readonly #stations: readonly Station[];
+  readonly #header: Pick<Header, "styles" | "layers">;
   #context: ImageBitmap | undefined;
+  #tracks: { path: Path2D; of: Beyond }[] = [];
   #shown: Shown = { hidden: new Set() };
   #simple = true;
 
-  constructor({ width, height, route, stations }: Header) {
+  constructor({ width, height, route, stations, styles, layers }: Header) {
+    this.#header = { styles, layers };
     this.#page = [width, height];
     this.#route = new Path2D(route);
     this.#stations = alongLine(stations);
@@ -40,6 +43,11 @@ export class Overview {
 
   set context(image: ImageBitmap) {
     this.#context = image;
+  }
+
+  /** The existing tracks that go on past the page. */
+  set tracks(tracks: readonly Beyond[]) {
+    this.#tracks = tracks.map((of) => ({ path: new Path2D(of.path), of }));
   }
 
   /** `simple` is whether to draw the route and its stations at all. */
@@ -54,10 +62,10 @@ export class Overview {
     return this.#simple && scale < NAMES_FAR && !within && !hidden.has("ibx-tracks");
   }
 
-  /** The streets past the edges of the page, which has its own. */
-  streets(canvas: CanvasRenderingContext2D, { left, top, scale }: Camera): void {
-    const image = this.#context;
-    if (!image || this.#shown.within || this.#shown.hidden.has("other-streets")) return;
+  /** The streets and tracks past the edges of the page, which has its own. */
+  surroundings(canvas: CanvasRenderingContext2D, { left, top, scale }: Camera): void {
+    const { within, hidden } = this.#shown;
+    if (within) return;
     // As the tiles round them, so that there's no seam.
     const x = Math.round(-left * scale);
     const y = Math.round(-top * scale);
@@ -68,10 +76,36 @@ export class Overview {
     canvas.rect(0, 0, canvas.canvas.width, canvas.canvas.height);
     canvas.rect(x, y, Math.round(wide), Math.round(tall));
     canvas.clip("evenodd");
-    canvas.fillStyle = LAND;
-    canvas.fillRect(0, 0, canvas.canvas.width, canvas.canvas.height);
-    canvas.imageSmoothingQuality = "high";
-    canvas.drawImage(image, x - past, y - past, wide + 2 * past, tall + 2 * past);
+    if (this.#context && !hidden.has("other-streets")) {
+      canvas.fillStyle = LAND;
+      canvas.fillRect(0, 0, canvas.canvas.width, canvas.canvas.height);
+      canvas.imageSmoothingQuality = "high";
+      canvas.drawImage(this.#context, x - past, y - past, wide + 2 * past, tall + 2 * past);
+    }
+    // They end where the streets do.
+    canvas.beginPath();
+    canvas.rect(x - past, y - past, wide + 2 * past, tall + 2 * past);
+    canvas.clip();
+    canvas.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
+    for (const { path, of } of this.#tracks) {
+      if (this.#header.layers[of.layers]?.some((id) => hidden.has(id))) continue;
+      const {
+        stroke,
+        width = 1,
+        join,
+        cap,
+        dash,
+        strokeOpacity = 1,
+      } = this.#header.styles[of.style] ?? {};
+      if (!stroke) continue;
+      canvas.strokeStyle = stroke;
+      canvas.globalAlpha = strokeOpacity;
+      canvas.lineWidth = width;
+      canvas.lineJoin = join ?? "miter";
+      canvas.lineCap = cap ?? "butt";
+      canvas.setLineDash(dash ?? []);
+      canvas.stroke(path);
+    }
     canvas.restore();
   }
 

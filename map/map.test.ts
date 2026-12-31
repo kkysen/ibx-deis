@@ -470,3 +470,19 @@ describe("a label and what it names", () => {
     expect(name?.hover).toBe("none");
   });
 });
+
+test("tracks past the edge of the page are listed apart from the rest", () => {
+  const right = MAP.width;
+  const crossing = `M${right - 100} 500L${right + 900} 500`;
+  const outside = `M${right + 900} 500L${right + 2000} 500`;
+  const shapes: MapData["shapes"] = {
+    "existing-subway": [{ d: "M100 500L900 500" }, { d: crossing }],
+    "existing-lirr": [{ d: outside }],
+    streets: [{ d: crossing }],
+  };
+  const { header, beyond } = ink({ ...MAP, shapes });
+  const found = beyond.map(({ path, layers }) => [header.layers[layers]?.at(-1), path]);
+  expect(found).toHaveLength(2);
+  expect(found).toContainEqual(["existing-subway", crossing]);
+  expect(found).toContainEqual(["existing-lirr", outside]);
+});
